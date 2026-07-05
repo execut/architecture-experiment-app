@@ -14,7 +14,7 @@ import (
     "architecture-bricks/contract"
 )
 
-var DatabaseURL string
+var DatabaseURL string = "postgres://postgres@localhost:15433/products?sslmode=disable"
 
 func NewApplication(ctx context.Context) (contract.Application, error) {
     return NewApplicationByVariant(ctx, os.Getenv("APP_VARIANT"))
