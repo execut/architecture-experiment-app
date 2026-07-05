@@ -57,6 +57,10 @@ printf 'PRODUCT_NEW_NAME=%s\n' "$product_new_name"
 
 for variant_dir in app/*/; do
     variant="$(basename "$variant_dir")"
+    if [[ "$variant" == "registry" ]]; then
+        continue
+    fi
+
     variant="${variant//-/_}"
 
     export APP_VARIANT="$variant"
