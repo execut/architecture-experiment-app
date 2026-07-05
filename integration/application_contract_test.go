@@ -108,23 +108,8 @@ func testApplicationBusinessTasks(t *testing.T, variant string) {
 		})
 	}
 
-	// Задача 3: получать историю действий с товаром.
+	// Задача 3: обновлять название товара и возвращать ошибку, если название не изменилось.
 	if maxTaskNo >= 3 {
-		t.Run("when_get_product_history_then_action_history_returned", func(t *testing.T) {
-			history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
-
-			require.NoError(t, err)
-			require.Len(t, history, 1)
-			require.Equal(t, contract.EventProductCreated, history[0].Event)
-			require.Equal(t, testhelper.TestProductName, history[0].Name)
-
-			_, err = application.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
-			require.ErrorIs(t, err, contract.ErrInvalidProductID)
-		})
-	}
-
-	// Задача 4: обновлять название товара и возвращать ошибку, если название не изменилось.
-	if maxTaskNo >= 4 {
 		t.Run("when_update_product_name_then_name_updated", func(t *testing.T) {
 			err := application.UpdateProduct(ctx, contract.UpdateProduct{
 				ProductID: productID,
@@ -162,8 +147,8 @@ func testApplicationBusinessTasks(t *testing.T, variant string) {
 		})
 	}
 
-	// Задача 5: одобрять товар с uuid модератора и причиной одобрения "Moderator".
-	if maxTaskNo >= 5 {
+	// Задача 4: одобрять товар с uuid модератора и причиной одобрения "Moderator".
+	if maxTaskNo >= 4 {
 		t.Run("when_approve_product_with_moderator_uuid_then_product_approved", func(t *testing.T) {
 			err := application.ApproveProduct(ctx, contract.ApproveProduct{
 				ProductID:   productID,
@@ -180,8 +165,8 @@ func testApplicationBusinessTasks(t *testing.T, variant string) {
 		})
 	}
 
-	// Задача 6: отклонять товар с uuid модератора и причиной отклонения "Moderator".
-	if maxTaskNo >= 6 {
+	// Задача 5: отклонять товар с uuid модератора и причиной отклонения "Moderator".
+	if maxTaskNo >= 5 {
 		t.Run("when_reject_product_with_moderator_uuid_then_product_rejected", func(t *testing.T) {
 			err := application.RejectProduct(ctx, contract.RejectProduct{
 				ProductID:   productID,
@@ -198,11 +183,50 @@ func testApplicationBusinessTasks(t *testing.T, variant string) {
 		})
 	}
 
-	// Задача 7: автоматически одобрять товары с названием Кот и Собака с причиной "Auto".
-	if maxTaskNo >= 7 {
+	// Задача 6: автоматически одобрять товары с названием Кот и Собака с причиной "Auto".
+	if maxTaskNo >= 6 {
 		t.Run("when_create_cat_or_dog_product_then_product_auto_approved", func(t *testing.T) {
 			testApplicationProductAutoApprove(t, ctx, databaseURL, application, userID, testhelper.TestProductNameCat)
 			testApplicationProductAutoApprove(t, ctx, databaseURL, application, userID, testhelper.TestProductNameDog)
+		})
+	}
+
+	// Задача 7: получать историю действий с товаром.
+	if maxTaskNo >= 7 {
+		t.Run("when_get_product_history_then_action_history_returned", func(t *testing.T) {
+			history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+			require.NoError(t, err)
+			require.Len(t, history, 4)
+			for i := range history {
+				require.NotEmpty(t, history[i].ID)
+				history[i].ID = ""
+			}
+			require.Equal(t, []contract.ProductHistoryRow{
+				{
+					Event: contract.EventProductCreated,
+					Name:  testhelper.TestProductName,
+				},
+				{
+					Event: contract.EventProductUpdated,
+					Name:  updatedName,
+				},
+				{
+					Event:         contract.EventProductApproved,
+					ModeratorID:   moderatorID,
+					Name:          updatedName,
+					ApproveReason: contract.ProductApproveReasonModerator,
+				},
+				{
+					Event:           contract.EventProductRejected,
+					ModeratorID:     moderatorID,
+					Name:            updatedName,
+					RejectionReason: contract.ProductRejectionReasonModerator,
+				},
+			}, history)
+
+			_, err = application.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
+			require.ErrorIs(t, err, contract.ErrInvalidProductID)
 		})
 	}
 }
