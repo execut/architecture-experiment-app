@@ -8,5 +8,6 @@ type Application interface {
 	ApproveProduct(ctx context.Context, params ApproveProduct) error
 	RejectProduct(ctx context.Context, params RejectProduct) error
 	GetProduct(ctx context.Context, params GetProduct) (Product, error)
+	PendingProducts(ctx context.Context, params PendingProducts) ([]Product, error)
 	ProductHistory(ctx context.Context, params ProductHistory) ([]ProductHistoryRow, error)
 }

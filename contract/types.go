@@ -57,6 +57,8 @@ type GetProduct struct {
 	ProductID string
 }
 
+type PendingProducts struct{}
+
 type ProductHistory struct {
 	ProductID string
 }

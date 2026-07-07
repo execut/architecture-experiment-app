@@ -229,6 +229,168 @@ func testApplicationBusinessTasks(t *testing.T, variant string) {
 			require.ErrorIs(t, err, contract.ErrInvalidProductID)
 		})
 	}
+
+	// Задача 8: не одобрять повторно уже одобренный товар.
+	if maxTaskNo >= 8 {
+		t.Run("when_approve_already_approved_product_then_error_returned_and_history_not_changed", func(t *testing.T) {
+			approvedProductID := uuid.NewString()
+			t.Cleanup(func() {
+				testhelper.CleanupProduct(t, ctx, databaseURL, approvedProductID)
+			})
+			testApplicationCreateProduct(t, ctx, application, approvedProductID, userID, "Approved")
+			err := application.ApproveProduct(ctx, contract.ApproveProduct{
+				ProductID:   approvedProductID,
+				ModeratorID: moderatorID,
+			})
+			require.NoError(t, err)
+			historyBefore, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: approvedProductID})
+			require.NoError(t, err)
+
+			err = application.ApproveProduct(ctx, contract.ApproveProduct{
+				ProductID:   approvedProductID,
+				ModeratorID: moderatorID,
+			})
+
+			require.ErrorIs(t, err, contract.ErrProductAlreadyApproved)
+			historyAfter, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: approvedProductID})
+			require.NoError(t, err)
+			require.Equal(t, historyBefore, historyAfter)
+		})
+	}
+
+	// Задача 9: не отклонять повторно уже отклонённый товар.
+	if maxTaskNo >= 9 {
+		t.Run("when_reject_already_rejected_product_then_error_returned_and_history_not_changed", func(t *testing.T) {
+			rejectedProductID := uuid.NewString()
+			t.Cleanup(func() {
+				testhelper.CleanupProduct(t, ctx, databaseURL, rejectedProductID)
+			})
+			testApplicationCreateProduct(t, ctx, application, rejectedProductID, userID, "Rejected")
+			err := application.RejectProduct(ctx, contract.RejectProduct{
+				ProductID:   rejectedProductID,
+				ModeratorID: moderatorID,
+			})
+			require.NoError(t, err)
+			historyBefore, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: rejectedProductID})
+			require.NoError(t, err)
+
+			err = application.RejectProduct(ctx, contract.RejectProduct{
+				ProductID:   rejectedProductID,
+				ModeratorID: moderatorID,
+			})
+
+			require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+			historyAfter, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: rejectedProductID})
+			require.NoError(t, err)
+			require.Equal(t, historyBefore, historyAfter)
+		})
+	}
+
+	// Задача 10: после изменения названия одобренный товар снова ожидает модерации.
+	if maxTaskNo >= 10 {
+		t.Run("when_update_approved_product_name_then_product_returns_to_pending_moderation", func(t *testing.T) {
+			approvedProductID := uuid.NewString()
+			t.Cleanup(func() {
+				testhelper.CleanupProduct(t, ctx, databaseURL, approvedProductID)
+			})
+			testApplicationCreateProduct(t, ctx, application, approvedProductID, userID, "Old approved")
+			err := application.ApproveProduct(ctx, contract.ApproveProduct{
+				ProductID:   approvedProductID,
+				ModeratorID: moderatorID,
+			})
+			require.NoError(t, err)
+
+			err = application.UpdateProduct(ctx, contract.UpdateProduct{
+				ProductID: approvedProductID,
+				UserID:    userID,
+				Name:      "New approved",
+			})
+
+			require.NoError(t, err)
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: approvedProductID})
+			require.NoError(t, err)
+			require.Equal(t, contract.ProductStatusPending, product.Status)
+			require.Empty(t, product.ApproveReason)
+		})
+	}
+
+	// Задача 11: после изменения названия отклонённый товар снова ожидает модерации.
+	if maxTaskNo >= 11 {
+		t.Run("when_update_rejected_product_name_then_product_returns_to_pending_moderation", func(t *testing.T) {
+			rejectedProductID := uuid.NewString()
+			t.Cleanup(func() {
+				testhelper.CleanupProduct(t, ctx, databaseURL, rejectedProductID)
+			})
+			testApplicationCreateProduct(t, ctx, application, rejectedProductID, userID, "Old rejected")
+			err := application.RejectProduct(ctx, contract.RejectProduct{
+				ProductID:   rejectedProductID,
+				ModeratorID: moderatorID,
+			})
+			require.NoError(t, err)
+
+			err = application.UpdateProduct(ctx, contract.UpdateProduct{
+				ProductID: rejectedProductID,
+				UserID:    userID,
+				Name:      "New rejected",
+			})
+
+			require.NoError(t, err)
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: rejectedProductID})
+			require.NoError(t, err)
+			require.Equal(t, contract.ProductStatusPending, product.Status)
+			require.Empty(t, product.RejectionReason)
+		})
+	}
+
+	// Задача 12: получать список товаров, ожидающих модерации.
+	if maxTaskNo >= 12 {
+		t.Run("when_get_pending_products_then_only_products_waiting_for_moderation_returned", func(t *testing.T) {
+			pendingProductID := uuid.NewString()
+			approvedProductID := uuid.NewString()
+			rejectedProductID := uuid.NewString()
+			t.Cleanup(func() {
+				testhelper.CleanupProducts(t, ctx, databaseURL, []string{pendingProductID, approvedProductID, rejectedProductID})
+			})
+			testApplicationCreateProduct(t, ctx, application, pendingProductID, userID, "Pending")
+			testApplicationCreateProduct(t, ctx, application, approvedProductID, userID, "Approved list")
+			testApplicationCreateProduct(t, ctx, application, rejectedProductID, userID, "Rejected list")
+			err := application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedProductID, ModeratorID: moderatorID})
+			require.NoError(t, err)
+			err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedProductID, ModeratorID: moderatorID})
+			require.NoError(t, err)
+
+			products, err := application.PendingProducts(ctx, contract.PendingProducts{})
+
+			require.NoError(t, err)
+			require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
+			require.NotContains(t, products, contract.Product{ID: approvedProductID, Name: "Approved list", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+			require.NotContains(t, products, contract.Product{ID: rejectedProductID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+		})
+	}
+
+	// Задача 13: корректно обрабатывать лишние пробелы в названии товара.
+	if maxTaskNo >= 13 {
+		t.Run("when_create_or_update_product_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+			spacedProductID := uuid.NewString()
+			t.Cleanup(func() {
+				testhelper.CleanupProduct(t, ctx, databaseURL, spacedProductID)
+			})
+
+			err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: spacedProductID, UserID: userID, Name: "  Coffee  "})
+
+			require.NoError(t, err)
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: spacedProductID})
+			require.NoError(t, err)
+			require.Equal(t, "Coffee", product.Name)
+
+			err = application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: spacedProductID, UserID: userID, Name: "  Green   Tea  "})
+
+			require.NoError(t, err)
+			product, err = application.GetProduct(ctx, contract.GetProduct{ProductID: spacedProductID})
+			require.NoError(t, err)
+			require.Equal(t, "Green Tea", product.Name)
+		})
+	}
 }
 
 func testTaskNo(t testing.TB) int {
@@ -236,15 +398,34 @@ func testTaskNo(t testing.TB) int {
 
 	value := os.Getenv("TASK_NO")
 	if value == "" {
-		return 7
+		return 13
 	}
 
 	taskNo, err := strconv.Atoi(value)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, taskNo, 1)
-	require.LessOrEqual(t, taskNo, 7)
+	require.LessOrEqual(t, taskNo, 13)
 
 	return taskNo
+}
+
+func testApplicationCreateProduct(
+	t *testing.T,
+	ctx context.Context,
+	application contract.Application,
+	productID string,
+	userID string,
+	name string,
+) {
+	t.Helper()
+
+	err := application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      name,
+	})
+
+	require.NoError(t, err)
 }
 
 func testApplicationProductAutoApprove(
