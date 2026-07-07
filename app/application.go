@@ -10,7 +10,7 @@ import (
     "strings"
 
     "architecture-bricks/app/registry"
-    _ "architecture-bricks/app/v3-ddd-light/products"
+    _ "architecture-bricks/app/v0-stub/products"
     "architecture-bricks/contract"
 )
 
