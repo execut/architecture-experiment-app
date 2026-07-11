@@ -20,23 +20,17 @@ import (
 func TestApplication_BusinessTasks(t *testing.T) {
 	t.Parallel()
 
-	for _, variant := range testhelper.TestApplicationVariantList(t) {
-		t.Run("when_use_"+variant+"_variant_then_business_tasks_completed", func(t *testing.T) {
-			t.Parallel()
-
-			testApplicationBusinessTasks(t, variant)
-		})
-	}
+	testApplicationBusinessTasks(t)
 }
 
-func testApplicationBusinessTasks(t *testing.T, variant string) {
+func testApplicationBusinessTasks(t *testing.T) {
 	t.Helper()
 
 	databaseURL := testhelper.TestDatabaseURL(t)
 	ctx := context.Background()
 	testhelper.WaitDB(t, ctx, databaseURL)
 
-	application := testhelper.NewTestApplication(t, ctx, variant)
+	application := testhelper.NewTestApplication(t, ctx)
 	productID := uuid.NewString()
 	userID := uuid.NewString()
 	moderatorID := uuid.NewString()
@@ -85,7 +79,7 @@ func testApplicationBusinessTasks(t *testing.T, variant string) {
 			})
 			require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
 
-			testConcurrentCreate(t, variant)
+			testConcurrentCreate(t)
 		})
 	}
 
@@ -143,7 +137,7 @@ func testApplicationBusinessTasks(t *testing.T, variant string) {
 			})
 			require.ErrorIs(t, err, contract.ErrProductNotFound)
 
-			testConcurrentUpdate(t, variant)
+			testConcurrentUpdate(t)
 		})
 	}
 
@@ -473,14 +467,14 @@ func testApplicationProductAutoApprove(
 	require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
 }
 
-func testConcurrentCreate(t *testing.T, variant string) {
+func testConcurrentCreate(t *testing.T) {
 	t.Helper()
 
 	databaseURL := testhelper.TestDatabaseURL(t)
 	ctx := context.Background()
 	testhelper.WaitDB(t, ctx, databaseURL)
 
-	application := testhelper.NewTestApplication(t, ctx, variant)
+	application := testhelper.NewTestApplication(t, ctx)
 	productID := uuid.NewString()
 	userID := uuid.NewString()
 	t.Cleanup(func() {
@@ -524,18 +518,18 @@ func testConcurrentCreate(t *testing.T, variant string) {
 	if failed {
 		t.FailNow()
 	}
-	assert.Equal(t, 1, successCount, "ровно одна горутина должна создать продукт при %s", variant)
-	assert.Equal(t, goroutines-1, alreadyExistsCount, "остальные горутины должны получить ErrProductAlreadyExists при %s", variant)
+	assert.Equal(t, 1, successCount, "ровно одна горутина должна создать продукт")
+	assert.Equal(t, goroutines-1, alreadyExistsCount, "остальные горутины должны получить ErrProductAlreadyExists")
 }
 
-func testConcurrentUpdate(t *testing.T, variant string) {
+func testConcurrentUpdate(t *testing.T) {
 	t.Helper()
 
 	databaseURL := testhelper.TestDatabaseURL(t)
 	ctx := context.Background()
 	testhelper.WaitDB(t, ctx, databaseURL)
 
-	application := testhelper.NewTestApplication(t, ctx, variant)
+	application := testhelper.NewTestApplication(t, ctx)
 	productID := uuid.NewString()
 	userID := uuid.NewString()
 	t.Cleanup(func() {
@@ -586,9 +580,7 @@ func testConcurrentUpdate(t *testing.T, variant string) {
 	if failed {
 		t.FailNow()
 	}
-	assert.GreaterOrEqual(t, successCount, 1, "хотя бы одна горутина должна успешно обновить продукт при %s", variant)
-	if testhelper.SupportsConflict(variant) {
-		assert.GreaterOrEqual(t, conflictCount, 1, "хотя бы одна горутина должна получить ErrProductAlreadyChanged при %s", variant)
-	}
-	assert.Equal(t, goroutines, successCount+conflictCount, "все горутины должны либо обновить продукт, либо получить конфликт при %s", variant)
+	assert.GreaterOrEqual(t, successCount, 1, "хотя бы одна горутина должна успешно обновить продукт")
+	assert.GreaterOrEqual(t, conflictCount, 1, "хотя бы одна горутина должна получить ErrProductAlreadyChanged")
+	assert.Equal(t, goroutines, successCount+conflictCount, "все горутины должны либо обновить продукт, либо получить конфликт")
 }

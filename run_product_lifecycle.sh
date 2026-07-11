@@ -55,45 +55,27 @@ printf 'USER_ID=%s\n' "$user_id"
 printf 'PRODUCT_NAME=%s\n' "$product_name"
 printf 'PRODUCT_NEW_NAME=%s\n' "$product_new_name"
 
-for variant_dir in app/*/; do
-    variant="$(basename "$variant_dir")"
-    if [[ "$variant" == "registry" ]]; then
-        continue
-    fi
+printf '\n1. History before product creation\n'
+go run ./cmd product history --id "$product_id"
 
-    variant="${variant//-/_}"
+printf '\n2. Create product\n'
+go run ./cmd product create --id "$product_id" --user-id "$user_id" --name "$product_name"
 
-    export APP_VARIANT="$variant"
+printf '\n3. Get created product\n'
+go run ./cmd product get --id "$product_id"
 
-    variant_product_id="${PRODUCT_ID:-$(new_uuid)}"
-    variant_user_id="${USER_ID:-$(new_uuid)}"
+printf '\n4. History after product creation\n'
+go run ./cmd product history --id "$product_id"
 
-    printf '\n========================================\n'
-    printf 'Variant: %s\n' "$APP_VARIANT"
-    printf '========================================\n'
+printf '\n5. Update product name\n'
+go run ./cmd product update --id "$product_id" --user-id "$user_id" --name "$product_new_name"
 
-    printf '\n1. History before product creation\n'
-    go run ./cmd product history --id "$variant_product_id"
+printf '\n6. Get updated product\n'
+go run ./cmd product get --id "$product_id"
 
-    printf '\n2. Create product\n'
-    go run ./cmd product create --id "$variant_product_id" --user-id "$variant_user_id" --name "$product_name"
+printf '\n7. History after product update\n'
+go run ./cmd product history --id "$product_id"
 
-    printf '\n3. Get created product\n'
-    go run ./cmd product get --id "$variant_product_id"
+printf '\n'
 
-    printf '\n4. History after product creation\n'
-    go run ./cmd product history --id "$variant_product_id"
-
-    printf '\n5. Update product name\n'
-    go run ./cmd product update --id "$variant_product_id" --user-id "$variant_user_id" --name "$product_new_name"
-
-    printf '\n6. Get updated product\n'
-    go run ./cmd product get --id "$variant_product_id"
-
-    printf '\n7. History after product update\n'
-    go run ./cmd product history --id "$variant_product_id"
-
-    printf '\n'
-done
-
-printf 'All product lifecycles completed\n'
+printf 'Product lifecycle completed\n'
