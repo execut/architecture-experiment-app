@@ -13,9 +13,14 @@ import (
 )
 
 const (
-	TestProductName    = "Coffee"
-	TestProductNameCat = "Кот"
-	TestProductNameDog = "Собака"
+	TestProductName        = "Coffee"
+	TestProductNameCat     = "Кот"
+	TestProductNameDog     = "Собака"
+	TestProductCategory    = "Drinks"
+	TestProductCategoryNew = "Food"
+	TestProductPrice       = uint64(1500)
+	TestProductQuantity    = uint64(100)
+	TestLowStockThreshold  = uint64(10)
 )
 
 func NewTestApplication(t testing.TB, ctx context.Context) contract.Application {

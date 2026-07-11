@@ -5,6 +5,12 @@ CREATE TABLE product (
     status TEXT NOT NULL DEFAULT 'pending',
     approve_reason TEXT,
     rejection_reason TEXT,
+    category TEXT NOT NULL DEFAULT '',
+    price BIGINT NOT NULL DEFAULT 0,
+    quantity BIGINT NOT NULL DEFAULT 0,
+    low_stock_threshold BIGINT NOT NULL DEFAULT 0,
+    deleted_at TIMESTAMPTZ,
+    blocked_at TIMESTAMPTZ,
     version INT NOT NULL DEFAULT 1
 );
 

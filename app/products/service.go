@@ -15,6 +15,22 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
     return &Service{}, nil
 }
 
+func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    return nil
+}
+
+func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    return nil
+}
+
+func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    return nil
+}
+
+func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
+    return nil
+}
+
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
     return nil
 }
@@ -23,11 +39,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     return nil
 }
 
-func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
     return nil
 }
 
-func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
+    return nil
+}
+
+func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
+    return nil
+}
+
+func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
     return nil
 }
 
@@ -39,6 +63,22 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
     return nil, nil
 }
 
+func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
+    return nil, nil
+}
+
+func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
+    return nil, nil
+}
+
+func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
+    return nil, nil
+}
+
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
     return nil, nil
+}
+
+func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
+    return contract.ModerationStats{}, nil
 }
