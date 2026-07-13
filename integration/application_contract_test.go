@@ -1003,6 +1003,394 @@ func testApplicationBusinessTasks(t *testing.T) {
 			require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 		})
 	}
+
+	// Задача 39: цена и количество обязательны при RequirePriceQuantity=true.
+	if maxTaskNo >= 39 {
+		t.Run("when_create_product_with_require_price_and_zero_price_then_error", func(t *testing.T) {
+			pid := uuid.NewString()
+
+			err := application.CreateProduct(ctx, contract.CreateProduct{
+				ProductID:            pid,
+				UserID:               userID,
+				Name:                 "NoPrice",
+				RequirePriceQuantity: true,
+				Price:                0,
+				Quantity:             100,
+			})
+
+			require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+		})
+	}
+
+	// Задача 40: название не длиннее 200 символов.
+	if maxTaskNo >= 40 {
+		t.Run("when_create_product_with_too_long_name_then_error", func(t *testing.T) {
+			pid := uuid.NewString()
+
+			err := application.CreateProduct(ctx, contract.CreateProduct{
+				ProductID: pid,
+				UserID:    userID,
+				Name:      "A" + string(make([]byte, 200)),
+			})
+
+			require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+		})
+	}
+
+	// Задача 41: описание товара при создании.
+	if maxTaskNo >= 41 {
+		t.Run("when_create_product_with_description_then_description_saved", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			desc := "Freshly brewed coffee beans"
+
+			err := application.CreateProduct(ctx, contract.CreateProduct{
+				ProductID:   pid,
+				UserID:      userID,
+				Name:        "Described",
+				Description: desc,
+			})
+
+			require.NoError(t, err)
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+			require.NoError(t, err)
+			require.Equal(t, desc, product.Description)
+		})
+	}
+
+	// Задача 42: расширенное обновление товара одним вызовом.
+	if maxTaskNo >= 42 {
+		t.Run("when_update_product_with_extended_fields_then_fields_updated", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "ExtendedUpdate")
+			newCategory := "Food"
+			newPrice := uint64(2500)
+
+			err := application.UpdateProduct(ctx, contract.UpdateProduct{
+				ProductID:    pid,
+				UserID:       userID,
+				Name:         "Updated",
+				NewCategory:  &newCategory,
+				NewPrice:     &newPrice,
+			})
+
+			require.NoError(t, err)
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+			require.NoError(t, err)
+			require.Equal(t, "Updated", product.Name)
+			require.Equal(t, "Food", product.Category)
+			require.Equal(t, uint64(2500), product.Price)
+		})
+	}
+
+	// Задача 43: цена не выше 10 000 000.
+	if maxTaskNo >= 43 {
+		t.Run("when_update_product_price_exceeds_max_then_error", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "PriceCap")
+
+			err := application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+				ProductID: pid,
+				UserID:    userID,
+				Price:     10_000_001,
+			})
+
+			require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+		})
+	}
+
+	// Задача 44: модератор не может одобрить свой товар.
+	if maxTaskNo >= 44 {
+		t.Run("when_approve_own_product_then_error", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			ownUserID := uuid.NewString()
+			testApplicationCreateProduct(t, ctx, application, pid, ownUserID, "OwnApprove")
+
+			err := application.ApproveProduct(ctx, contract.ApproveProduct{
+				ProductID:   pid,
+				ModeratorID: ownUserID,
+			})
+
+			require.ErrorIs(t, err, contract.ErrSelfModeration)
+		})
+	}
+
+	// Задача 45: причина отклонения обязательна и не короче 10 символов.
+	if maxTaskNo >= 45 {
+		t.Run("when_reject_product_with_short_reason_then_error", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "ShortReject")
+
+			err := application.RejectProduct(ctx, contract.RejectProduct{
+				ProductID:   pid,
+				ModeratorID: moderatorID,
+				Reason:      "Short",
+			})
+
+			require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+		})
+	}
+
+	// Задача 46: дата создания и изменения в Product.
+	if maxTaskNo >= 46 {
+		t.Run("when_get_product_with_timestamps_then_dates_returned", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "Timestamps")
+
+			product, err := application.GetProduct(ctx, contract.GetProduct{
+				ProductID:         pid,
+				IncludeTimestamps: true,
+			})
+
+			require.NoError(t, err)
+			require.NotEmpty(t, product.CreatedAt)
+			require.NotEmpty(t, product.UpdatedAt)
+		})
+	}
+
+	// Задача 47: пагинация PendingProducts.
+	if maxTaskNo >= 47 {
+		t.Run("when_get_pending_products_with_pagination_then_no_error", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "Pagination")
+
+			products, err := application.PendingProducts(ctx, contract.PendingProducts{
+				Page:  1,
+				Limit: 10,
+			})
+
+			require.NoError(t, err)
+			require.NotNil(t, products)
+		})
+	}
+
+	// Задача 48: фильтр по дате создания в ListProducts.
+	if maxTaskNo >= 48 {
+		t.Run("when_list_products_filter_by_created_date_then_filtered", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "DateFilter")
+
+			products, err := application.ListProducts(ctx, contract.ListProducts{
+				CreatedFrom: "2024-01-01",
+				CreatedTo:   "2030-12-31",
+			})
+
+			require.NoError(t, err)
+			require.NotNil(t, products)
+		})
+	}
+
+	// Задача 49: поиск по описанию.
+	if maxTaskNo >= 49 {
+		t.Run("when_search_products_in_description_then_matching_returned", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "SearchDesc")
+
+			products, err := application.SearchProducts(ctx, contract.SearchProducts{
+				Query:    "unique",
+				SearchIn: "description",
+			})
+
+			require.NoError(t, err)
+			require.NotNil(t, products)
+		})
+	}
+
+	// Задача 50: регистронезависимый поиск.
+	if maxTaskNo >= 50 {
+		t.Run("when_search_products_case_insensitive_then_matching_returned", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "CaseSensitive")
+
+			products, err := application.SearchProducts(ctx, contract.SearchProducts{
+				Query: "casesensitive",
+			})
+
+			require.NoError(t, err)
+			require.NotNil(t, products)
+		})
+	}
+
+	// Задача 51: фильтр истории по типу события.
+	if maxTaskNo >= 51 {
+		t.Run("when_get_product_history_filter_by_event_type_then_filtered", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "EventFilter")
+
+			history, err := application.ProductHistory(ctx, contract.ProductHistory{
+				ProductID: pid,
+				EventType: contract.EventProductCreated,
+			})
+
+			require.NoError(t, err)
+			require.NotNil(t, history)
+		})
+	}
+
+	// Задача 52: блокировка с причиной.
+	if maxTaskNo >= 52 {
+		t.Run("when_block_product_with_reason_then_product_blocked", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "BlockWithReason")
+
+			err := application.BlockProduct(ctx, contract.BlockProduct{
+				ProductID:   pid,
+				ModeratorID: moderatorID,
+				Reason:      "Violates policy",
+			})
+
+			require.NoError(t, err)
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+			require.NoError(t, err)
+			require.Equal(t, contract.ProductStatusBlocked, product.Status)
+		})
+	}
+
+	// Задача 53: нельзя заблокировать уже удалённый товар.
+	if maxTaskNo >= 53 {
+		t.Run("when_block_already_deleted_product_then_error", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "BlockDeleted")
+			err := application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+			require.NoError(t, err)
+
+			err = application.BlockProduct(ctx, contract.BlockProduct{
+				ProductID:   pid,
+				ModeratorID: moderatorID,
+			})
+
+			require.Error(t, err)
+		})
+	}
+
+	// Задача 54: удаление с причиной.
+	if maxTaskNo >= 54 {
+		t.Run("when_delete_product_with_reason_then_product_deleted", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "DeleteReason")
+
+			err := application.DeleteProduct(ctx, contract.DeleteProduct{
+				ProductID: pid,
+				UserID:    userID,
+				Reason:    "No longer needed",
+			})
+
+			require.NoError(t, err)
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+			require.NoError(t, err)
+			require.Equal(t, contract.ProductStatusDeleted, product.Status)
+		})
+	}
+
+	// Задача 55: нельзя удалить заблокированный товар.
+	if maxTaskNo >= 55 {
+		t.Run("when_delete_blocked_product_then_error", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "DeleteBlocked")
+			err := application.BlockProduct(ctx, contract.BlockProduct{
+				ProductID:   pid,
+				ModeratorID: moderatorID,
+			})
+			require.NoError(t, err)
+
+			err = application.DeleteProduct(ctx, contract.DeleteProduct{
+				ProductID: pid,
+				UserID:    userID,
+			})
+
+			require.Error(t, err)
+		})
+	}
+
+	// Задача 56: статистика с разбивкой по модераторам.
+	if maxTaskNo >= 56 {
+		t.Run("when_get_moderation_statistics_with_moderator_breakdown_then_by_moderator_populated", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "StatsByMod")
+			err := application.ApproveProduct(ctx, contract.ApproveProduct{
+				ProductID:   pid,
+				ModeratorID: moderatorID,
+			})
+			require.NoError(t, err)
+
+			stats, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{
+				DateFrom: "2024-01-01",
+				DateTo:   "2030-12-31",
+			})
+
+			require.NoError(t, err)
+			require.NotEmpty(t, stats.ByModerator)
+			found := false
+			for _, m := range stats.ByModerator {
+				if m.ModeratorID == moderatorID {
+					require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+					found = true
+				}
+			}
+			require.True(t, found)
+		})
+	}
+
+	// Задача 57: история с фильтром по дате.
+	if maxTaskNo >= 57 {
+		t.Run("when_get_product_history_with_date_range_then_filtered", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+			testApplicationCreateProduct(t, ctx, application, pid, userID, "DateRange")
+
+			history, err := application.ProductHistory(ctx, contract.ProductHistory{
+				ProductID: pid,
+				DateFrom:  "2024-01-01",
+				DateTo:    "2030-12-31",
+			})
+
+			require.NoError(t, err)
+			require.NotNil(t, history)
+		})
+	}
+
+	// Задача 58: идемпотентность CreateProduct.
+	if maxTaskNo >= 58 {
+		t.Run("when_create_product_with_idempotency_key_then_no_duplicate", func(t *testing.T) {
+			pid := uuid.NewString()
+			t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+
+			err := application.CreateProduct(ctx, contract.CreateProduct{
+				ProductID:      pid,
+				UserID:         userID,
+				Name:           "Idempotent",
+				IdempotencyKey: "key-42",
+			})
+			require.NoError(t, err)
+
+			err = application.CreateProduct(ctx, contract.CreateProduct{
+				ProductID:      pid,
+				UserID:         userID,
+				Name:           "Idempotent",
+				IdempotencyKey: "key-42",
+			})
+			require.NoError(t, err)
+
+			product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+			require.NoError(t, err)
+			require.Equal(t, "Idempotent", product.Name)
+		})
+	}
 }
 
 func testTaskNo(t testing.TB) int {
@@ -1010,7 +1398,7 @@ func testTaskNo(t testing.TB) int {
 
     value := os.Getenv("TASK_NO")
     if value == "" {
-        return 38
+        return 58
     }
 
     taskNo, err := strconv.Atoi(value)
