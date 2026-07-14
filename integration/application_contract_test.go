@@ -1331,6 +1331,7 @@ func testApplicationBusinessTasks(t *testing.T) {
             require.NoError(t, err)
             require.Len(t, history, 2)
             require.Equal(t, contract.EventProductDeleted, history[1].Event)
+            require.Equal(t, "No longer needed", history[1].Reason)
         })
     }
 

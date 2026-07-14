@@ -173,6 +173,7 @@ type ProductHistoryRow struct {
 	Price             uint64
 	Quantity          uint64
 	Category          string
+	Reason            string // task 54: причина удаления
 }
 
 type ModerationStatistics struct {
