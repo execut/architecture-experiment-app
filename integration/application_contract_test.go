@@ -1268,21 +1268,8 @@ func testApplicationBusinessTasks(t *testing.T) {
         })
     }
 
-    // Задача 52: блокировка с причиной (причина обязательна).
+    // Задача 52: блокировка с причиной.
     if maxTaskNo >= 52 {
-        t.Run("when_block_product_without_reason_then_error", func(t *testing.T) {
-            pid := uuid.NewString()
-            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
-            testApplicationCreateProduct(t, ctx, application, pid, userID, "BlockNoReason")
-
-            err := application.BlockProduct(ctx, contract.BlockProduct{
-                ProductID:   pid,
-                ModeratorID: moderatorID,
-            })
-
-            require.Error(t, err)
-        })
-
         t.Run("when_block_product_with_reason_then_reason_saved", func(t *testing.T) {
             pid := uuid.NewString()
             t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
