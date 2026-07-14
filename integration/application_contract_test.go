@@ -1195,8 +1195,23 @@ func testApplicationBusinessTasks(t *testing.T) {
     if maxTaskNo >= 49 {
         t.Run("when_search_products_in_description_then_matching_returned", func(t *testing.T) {
             pid := uuid.NewString()
-            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
-            testApplicationCreateProduct(t, ctx, application, pid, userID, "SearchDesc")
+            otherPid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProducts(t, ctx, databaseURL, []string{pid, otherPid}) })
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID:   pid,
+                UserID:      userID,
+                Name:        "SearchDesc",
+                Description: "This is a unique description",
+            })
+            require.NoError(t, err)
+
+            err = application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID:   otherPid,
+                UserID:      userID,
+                Name:        "OtherProduct",
+                Description: "Some other description",
+            })
+            require.NoError(t, err)
 
             products, err := application.SearchProducts(ctx, contract.SearchProducts{
                 Query:    "unique",
