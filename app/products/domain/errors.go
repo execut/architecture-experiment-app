@@ -15,4 +15,5 @@ var (
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
     ErrProductNotDeleted      = errors.New("product not deleted")
+    ErrProductNotBlocked      = errors.New("product not blocked")
 )

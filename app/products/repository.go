@@ -427,6 +427,11 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "moderator_id": e.ModeratorID.String(),
             "version":      event.Version().Value(),
         }
+    case domain.ProductUnblocked:
+        eventType = "product_unblocked"
+        payload = map[string]any{
+            "version": event.Version().Value(),
+        }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())
     }

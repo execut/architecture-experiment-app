@@ -106,6 +106,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductAlreadyDeleted
     case errors.Is(err, domain.ErrProductNotDeleted):
         return contract.ErrProductNotDeleted
+    case errors.Is(err, domain.ErrProductNotBlocked):
+        return contract.ErrProductNotBlocked
     default:
         return err
     }
@@ -338,6 +340,24 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    product := domain.NewProduct(productID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.Unblock(); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 
