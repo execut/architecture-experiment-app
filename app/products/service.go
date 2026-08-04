@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
 
     "architecture-bricks/contract"
@@ -40,14 +41,51 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
-    _, err := s.pool.Exec(ctx, `INSERT INTO product (id, name, user_id) VALUES ($1, $2, $3)`,
-        params.ProductID, params.Name, params.UserID)
+    status := contract.ProductStatusPending
+    approveReason := ""
+    if params.Name == "Кот" || params.Name == "Собака" {
+        status = contract.ProductStatusApproved
+        approveReason = string(contract.ProductApproveReasonAuto)
+    }
+
+    _, err := s.pool.Exec(ctx,
+        `INSERT INTO product (id, name, user_id, status, approve_reason) VALUES ($1, $2, $3, $4, $5)`,
+        params.ProductID, params.Name, params.UserID, status, approveReason)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
             return contract.ErrProductAlreadyExists
         }
 
+        return err
+    }
+
+    if err := s.writeEvent(ctx, params.ProductID, contract.EventProductCreated, map[string]any{"name": params.Name}); err != nil {
+        return err
+    }
+
+    if status == contract.ProductStatusApproved {
+        if err := s.writeEvent(ctx, params.ProductID, contract.EventProductAutoApproved, map[string]any{
+            "name":           params.Name,
+            "approve_reason": approveReason,
+        }); err != nil {
+            return err
+        }
+    }
+
+    return nil
+}
+
+func (s *Service) writeEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error {
+    data, err := json.Marshal(payload)
+    if err != nil {
+        return err
+    }
+
+    _, err = s.pool.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), entryID, string(eventType), data)
+    if err != nil {
         return err
     }
 
@@ -175,7 +213,40 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    rows, err := s.pool.Query(ctx,
+        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
+        params.ProductID)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var result []contract.ProductHistoryRow
+    for rows.Next() {
+        var row contract.ProductHistoryRow
+        var id, event string
+        var payload []byte
+        if err := rows.Scan(&id, &event, &payload); err != nil {
+            return nil, err
+        }
+
+        row.ID = id
+        row.Event = contract.ProductEvent(event)
+
+        var data struct {
+            Name          string `json:"name"`
+            ApproveReason string `json:"approve_reason"`
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return nil, err
+        }
+
+        row.Name = data.Name
+        row.ApproveReason = contract.ProductApproveReason(data.ApproveReason)
+        result = append(result, row)
+    }
+
+    return result, rows.Err()
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
