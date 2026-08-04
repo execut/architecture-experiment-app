@@ -522,9 +522,17 @@ func (r *repository) productOrderBy(filter domain.ProductFilter) string {
     return column + " " + order
 }
 
-func (r *repository) SearchProducts(ctx context.Context, query string) ([]domain.Product, error) {
+func (r *repository) SearchProducts(ctx context.Context, query, searchIn string) ([]domain.Product, error) {
+    where := "name ILIKE $1"
+    switch searchIn {
+    case "description":
+        where = "description ILIKE $1"
+    case "all":
+        where = "(name ILIKE $1 OR description ILIKE $1)"
+    }
+
     rows, err := r.pool.Query(ctx,
-        `SELECT id, user_id, name, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE name ILIKE $1 ORDER BY id`,
+        `SELECT id, user_id, name, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE `+where+` ORDER BY id`,
         "%"+query+"%",
     )
     if err != nil {
