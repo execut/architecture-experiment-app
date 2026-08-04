@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -137,8 +138,8 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]contract.Produc
     return r.listByStatus(ctx, "rejected")
 }
 
-func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64) ([]contract.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]contract.Product, error) {
+    query := `
         SELECT id,
                user_id,
                name,
@@ -155,7 +156,22 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
           AND ($2 = '' OR category = $2)
           AND ($3 = 0 OR price >= $3)
           AND ($4 = 0 OR price <= $4)
-    `, status, category, priceFrom, priceTo)
+    `
+    switch sortBy {
+    case "price":
+        query += " ORDER BY price"
+    case "created_at":
+        query += " ORDER BY created_at"
+    }
+    if strings.Contains(query, "ORDER BY") {
+        if strings.EqualFold(sortOrder, "desc") {
+            query += " DESC"
+        } else {
+            query += " ASC"
+        }
+    }
+
+    rows, err := r.pool.Query(ctx, query, status, category, priceFrom, priceTo)
     if err != nil {
         return nil, err
     }
