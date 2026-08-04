@@ -19,6 +19,7 @@ var (
     ErrProductAlreadyChanged = errors.New("product already changed by other request")
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
+    ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -29,6 +30,7 @@ const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
+    ProductStatusDeleted  ProductStatus = "deleted"
 )
 
 type ProductApproveReason string
@@ -165,6 +167,20 @@ func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
 
+// Delete помечает товар как удалённый.
+func (p *Product) Delete(userID string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductDeleted{
+        ID:     p.id,
+        UserID: userID,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventsdomain.Event {
     return p.events
 }
@@ -198,6 +214,10 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
     case ProductRejected:
         p.status = ProductStatusRejected
         p.rejectionReason = e.Reason
+    case ProductDeleted:
+        p.status = ProductStatusDeleted
+        p.approveReason = ""
+        p.rejectionReason = ""
     }
 
     p.version = event.Version()

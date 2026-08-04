@@ -82,6 +82,10 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.saveRejectedProduct(ctx, e, event.Version()); err != nil {
                 return err
             }
+        case domain.ProductDeleted:
+            if err := r.saveDeletedProduct(ctx, e, event.Version()); err != nil {
+                return err
+            }
         }
     }
 
@@ -199,6 +203,25 @@ func (r *repository) saveRejectedProduct(
     }
 
     return r.saveEvent(ctx, event.ID, "product_rejected", event)
+}
+
+func (r *repository) saveDeletedProduct(
+    ctx context.Context,
+    event domain.ProductDeleted,
+    version int64,
+) error {
+    tag, err := r.pool.Exec(ctx,
+        `UPDATE product SET status = 'deleted', deleted_at = NOW(), approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $1 AND version = $2`,
+        event.ID, version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    return r.saveEvent(ctx, event.ID, "product_deleted", event)
 }
 
 func (r *repository) mapSaveError(err error) error {
