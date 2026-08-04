@@ -10,6 +10,8 @@ type ProductFilter struct {
     PriceTo   uint64
     SortBy    string
     SortOrder string
+    CreatedFrom string
+    CreatedTo   string
 }
 
 // ModerationStats — статистика модерации за период.

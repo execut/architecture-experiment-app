@@ -334,6 +334,8 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         PriceTo:   params.PriceTo,
         SortBy:    params.SortBy,
         SortOrder: params.SortOrder,
+        CreatedFrom: params.CreatedFrom,
+        CreatedTo:   params.CreatedTo,
     })
     if err != nil {
         return nil, mapDomainError(err)
