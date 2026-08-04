@@ -183,6 +183,17 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    product, err := s.repository.GetByID(ctx, params.ProductID)
+    if err != nil {
+        return mapUnblockProductError(err)
+    }
+
+    product.Unblock()
+
+    if err := s.repository.Update(ctx, product); err != nil {
+        return mapUnblockProductError(err)
+    }
+
     return nil
 }
 
@@ -395,6 +406,17 @@ func mapRestoreProductError(err error) error {
 }
 
 func mapBlockProductError(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrProductNotFound):
+        return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductAlreadyChanged):
+        return contract.ErrProductAlreadyChanged
+    default:
+        return err
+    }
+}
+
+func mapUnblockProductError(err error) error {
     switch {
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound

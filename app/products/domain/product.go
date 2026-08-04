@@ -200,6 +200,11 @@ func (p *Product) Block() {
     p.Version++
 }
 
+func (p *Product) Unblock() {
+    p.Status = ProductStatusPending
+    p.Version++
+}
+
 func (p *Product) Reject(reason ProductRejectionReason, moderatorID string) error {
     if p.Status == ProductStatusRejected {
         return ErrProductAlreadyRejected
