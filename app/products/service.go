@@ -510,9 +510,15 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         return nil, contract.ErrInvalidProductID
     }
 
-    rows, err := s.pool.Query(ctx,
-        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
-        params.ProductID)
+    query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
+    var args []any = []any{params.ProductID}
+    if params.EventType != "" {
+        query += fmt.Sprintf(` AND event = $%d`, len(args)+1)
+        args = append(args, string(params.EventType))
+    }
+    query += ` ORDER BY created_at, id`
+
+    rows, err := s.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
