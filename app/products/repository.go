@@ -41,7 +41,7 @@ func (r *Repository) Create(ctx context.Context, product *domain.Product) error 
         _ = tx.Rollback(ctx)
     }()
 
-    _, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    _, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, version, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
         product.ID, product.Name, product.UserID, product.Category, product.Price, product.Quantity, product.LowStockThreshold, product.Description, product.Status, product.ApproveReason, product.Version)
     if err != nil {
         var pgErr *pgconn.PgError
@@ -72,8 +72,8 @@ func (r *Repository) Create(ctx context.Context, product *domain.Product) error 
 
 func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Product, error) {
     var product domain.Product
-    err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`, id).
-        Scan(&product.ID, &product.Name, &product.UserID, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Version)
+    err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(updated_at, created_at), version FROM product WHERE id = $1`, id).
+        Scan(&product.ID, &product.Name, &product.UserID, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.UpdatedAt, &product.Version)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -95,7 +95,7 @@ func (r *Repository) Update(ctx context.Context, product *domain.Product) error 
         _ = tx.Rollback(ctx)
     }()
 
-    commandTag, err := tx.Exec(ctx, `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, quantity = $6, category = $7, description = $8, version = version + 1 WHERE id = $9 AND version = $10`,
+    commandTag, err := tx.Exec(ctx, `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, quantity = $6, category = $7, description = $8, updated_at = NOW(), version = version + 1 WHERE id = $9 AND version = $10`,
         product.Name, product.Status, product.ApproveReason, product.RejectionReason, product.Price, product.Quantity, product.Category, product.Description, product.ID, product.Version-1)
     if err != nil {
         return err

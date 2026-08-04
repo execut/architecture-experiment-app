@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "time"
 
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
@@ -209,7 +210,13 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, mapGetProductError(err)
     }
 
-    return mapProduct(*product), nil
+    result := mapProduct(*product)
+    if params.IncludeTimestamps {
+        result.CreatedAt = product.CreatedAt.Format(time.RFC3339)
+        result.UpdatedAt = product.UpdatedAt.Format(time.RFC3339)
+    }
+
+    return result, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

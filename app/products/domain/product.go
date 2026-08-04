@@ -3,6 +3,7 @@ package domain
 import (
     "errors"
     "strings"
+    "time"
 
     "github.com/google/uuid"
 )
@@ -62,6 +63,8 @@ type Product struct {
     Status            ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
+    CreatedAt       time.Time
+    UpdatedAt       time.Time
     Version         int
     events          []Event
 }
