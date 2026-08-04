@@ -137,6 +137,18 @@ func (r *productRepository) List(ctx context.Context, filter domain.ListFilter) 
         argIndex++
     }
 
+    if filter.PriceFrom > 0 {
+        conditions = append(conditions, fmt.Sprintf("price >= $%d", argIndex))
+        args = append(args, filter.PriceFrom)
+        argIndex++
+    }
+
+    if filter.PriceTo > 0 {
+        conditions = append(conditions, fmt.Sprintf("price <= $%d", argIndex))
+        args = append(args, filter.PriceTo)
+        argIndex++
+    }
+
     if len(conditions) > 0 {
         query += " WHERE " + strings.Join(conditions, " AND ")
     }
