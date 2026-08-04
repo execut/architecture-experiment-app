@@ -4,6 +4,7 @@ import (
     "context"
     "errors"
     "strings"
+    "time"
 
     "architecture-bricks/contract"
 
@@ -40,8 +41,8 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
     }
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, user_id, name, status, approve_reason, category, price, quantity, description)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        INSERT INTO product (id, user_id, name, status, approve_reason, category, price, quantity, description, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
     `, productID, userID, name, status, approveReason, category, price, quantity, description)
     if err != nil {
         var pgErr *pgconn.PgError
@@ -535,6 +536,57 @@ func (r *ProductRepository) Get(ctx context.Context, productID uuid.UUID) (contr
     product, _, err := r.GetWithVersion(ctx, productID)
 
     return product, err
+}
+
+func (r *ProductRepository) GetWithTimestamps(ctx context.Context, productID uuid.UUID) (contract.Product, error) {
+    var product contract.Product
+    var createdAt time.Time
+    var updatedAt *time.Time
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id,
+               user_id,
+               name,
+               status,
+               COALESCE(approve_reason, ''),
+               COALESCE(rejection_reason, ''),
+               category,
+               price,
+               quantity,
+               low_stock_threshold,
+               description,
+               created_at,
+               updated_at
+        FROM product
+        WHERE id = $1
+    `, productID).Scan(
+        &product.ID,
+        &product.UserID,
+        &product.Name,
+        &product.Status,
+        &product.ApproveReason,
+        &product.RejectionReason,
+        &product.Category,
+        &product.Price,
+        &product.Quantity,
+        &product.LowStockThreshold,
+        &product.Description,
+        &createdAt,
+        &updatedAt,
+    )
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.Product{}, contract.ErrProductNotFound
+    }
+    if err != nil {
+        return contract.Product{}, err
+    }
+
+    product.CreatedAt = createdAt.Format(time.RFC3339)
+    if updatedAt != nil {
+        product.UpdatedAt = updatedAt.Format(time.RFC3339)
+    }
+
+    return product, nil
 }
 
 func (r *ProductRepository) GetWithVersion(ctx context.Context, productID uuid.UUID) (contract.Product, int, error) {

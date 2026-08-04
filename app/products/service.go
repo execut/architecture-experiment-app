@@ -286,6 +286,10 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, contract.ErrInvalidProductID
     }
 
+    if params.IncludeTimestamps {
+        return s.productRepository.GetWithTimestamps(ctx, productID)
+    }
+
     return s.productRepository.Get(ctx, productID)
 }
 
