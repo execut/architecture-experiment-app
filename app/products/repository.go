@@ -23,7 +23,7 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
     return &ProductRepository{pool: pool}
 }
 
-func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.UUID, name string, category string, price uint64, quantity uint64, autoApprove bool) error {
+func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.UUID, name string, category string, price uint64, quantity uint64, description string, autoApprove bool) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -40,9 +40,9 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
     }
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, user_id, name, status, approve_reason, category, price, quantity)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    `, productID, userID, name, status, approveReason, category, price, quantity)
+        INSERT INTO product (id, user_id, name, status, approve_reason, category, price, quantity, description)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `, productID, userID, name, status, approveReason, category, price, quantity, description)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolationCode {

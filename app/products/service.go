@@ -64,7 +64,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     autoApprove := name == "Кот" || name == "Собака"
 
-    return s.productRepository.Create(ctx, productID, userID, name, params.Category, params.Price, params.Quantity, autoApprove)
+    return s.productRepository.Create(ctx, productID, userID, name, params.Category, params.Price, params.Quantity, params.Description, autoApprove)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
