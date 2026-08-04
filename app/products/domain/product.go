@@ -243,13 +243,19 @@ func (p *Product) Approve(reason ProductApproveReason, moderatorID string) error
     return nil
 }
 
-func (p *Product) Delete() error {
+func (p *Product) Delete(reason string) error {
     if p.Status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
     }
 
     p.Status = ProductStatusDeleted
     p.Version++
+
+    p.events = append(p.events, Event{
+        ID:     uuid.NewString(),
+        Type:   EventProductDeleted,
+        Reason: reason,
+    })
 
     return nil
 }
