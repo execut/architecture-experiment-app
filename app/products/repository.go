@@ -56,7 +56,14 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
 }
 
 func (r *ProductRepository) Get(ctx context.Context, productID uuid.UUID) (contract.Product, error) {
+    product, _, err := r.GetWithVersion(ctx, productID)
+
+    return product, err
+}
+
+func (r *ProductRepository) GetWithVersion(ctx context.Context, productID uuid.UUID) (contract.Product, int, error) {
     var product contract.Product
+    var version int
 
     err := r.pool.QueryRow(ctx, `
         SELECT id,
@@ -69,7 +76,8 @@ func (r *ProductRepository) Get(ctx context.Context, productID uuid.UUID) (contr
                price,
                quantity,
                low_stock_threshold,
-               description
+               description,
+               version
         FROM product
         WHERE id = $1
     `, productID).Scan(
@@ -84,13 +92,46 @@ func (r *ProductRepository) Get(ctx context.Context, productID uuid.UUID) (contr
         &product.Quantity,
         &product.LowStockThreshold,
         &product.Description,
+        &version,
     )
     if errors.Is(err, pgx.ErrNoRows) {
-        return contract.Product{}, contract.ErrProductNotFound
+        return contract.Product{}, 0, contract.ErrProductNotFound
     }
     if err != nil {
-        return contract.Product{}, err
+        return contract.Product{}, 0, err
     }
 
-    return product, nil
+    return product, version, nil
+}
+
+func (r *ProductRepository) UpdateName(ctx context.Context, productID uuid.UUID, name string, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET name = $1, version = version + 1, updated_at = NOW()
+        WHERE id = $2 AND version = $3
+    `, name, productID, version)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)
+    `, uuid.New(), productID, string(contract.EventProductUpdated), map[string]any{"name": name})
+    if err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
 }
