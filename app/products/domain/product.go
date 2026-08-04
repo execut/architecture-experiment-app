@@ -30,7 +30,16 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price Price, quantity Quantity, lowStockThreshold LowStockThreshold) {
+func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price Price, quantity Quantity, lowStockThreshold LowStockThreshold, requirePriceQuantity bool) error {
+    if requirePriceQuantity {
+        if price.Value() == 0 {
+            return ErrProductPriceRequired
+        }
+        if quantity.Value() == 0 {
+            return ErrProductQuantityRequired
+        }
+    }
+
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductCreated{
         ProductID:         p.id,
         UserID:            userID,
@@ -47,6 +56,8 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
             ApproveReason: NewAutoApproveReason(),
         }))
     }
+
+    return nil
 }
 
 func isAutoApprovable(name ProductName) bool {

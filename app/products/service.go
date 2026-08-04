@@ -73,7 +73,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     product := domain.NewProduct(productID)
-    product.Create(userID, name, category, price, quantity, lowStockThreshold)
+    if err := product.Create(userID, name, category, price, quantity, lowStockThreshold, params.RequirePriceQuantity); err != nil {
+        return mapDomainError(err)
+    }
 
     if err := s.repository.Create(ctx, product); err != nil {
         return mapDomainError(err)
@@ -108,6 +110,10 @@ func mapDomainError(err error) error {
         return contract.ErrProductNotDeleted
     case errors.Is(err, domain.ErrProductNotBlocked):
         return contract.ErrProductNotBlocked
+    case errors.Is(err, domain.ErrProductPriceRequired):
+        return contract.ErrProductPriceRequired
+    case errors.Is(err, domain.ErrProductQuantityRequired):
+        return contract.ErrProductQuantityRequired
     default:
         return err
     }
