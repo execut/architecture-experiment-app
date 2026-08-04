@@ -440,8 +440,22 @@ func (r *repository) LoadHistory(ctx context.Context, productID string) ([]domai
     return entries, rows.Err()
 }
 
-func (r *repository) PendingProducts(ctx context.Context) ([]domain.Product, error) {
-    return r.productsByStatus(ctx, "pending")
+func (r *repository) PendingProducts(ctx context.Context, page, limit uint64) ([]domain.Product, error) {
+    if limit == 0 {
+        return r.productsByStatus(ctx, "pending")
+    }
+
+    offset := (page - 1) * limit
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, user_id, name, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = 'pending' ORDER BY id LIMIT $1 OFFSET $2`,
+        limit, offset,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return r.scanProductRows(rows)
 }
 
 func (r *repository) RejectedProducts(ctx context.Context) ([]domain.Product, error) {

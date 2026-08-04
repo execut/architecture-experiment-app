@@ -299,7 +299,7 @@ func toContractRejectionReason(reason domain.ProductRejectionReason) contract.Pr
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.repository.PendingProducts(ctx)
+    products, err := s.repository.PendingProducts(ctx, params.Page, params.Limit)
     if err != nil {
         return nil, mapDomainError(err)
     }
