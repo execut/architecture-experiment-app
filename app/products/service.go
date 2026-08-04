@@ -294,14 +294,15 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyDeleted
     }
 
-    _, err := s.pool.Exec(ctx,
+    if _, err := s.pool.Exec(ctx,
         `UPDATE product SET status = $1 WHERE id = $2`,
-        contract.ProductStatusDeleted, params.ProductID)
-    if err != nil {
+        contract.ProductStatusDeleted, params.ProductID); err != nil {
         return err
     }
 
-    return nil
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductDeleted, map[string]any{
+        "reason": params.Reason,
+    })
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
