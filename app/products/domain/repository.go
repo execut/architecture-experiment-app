@@ -2,6 +2,12 @@ package domain
 
 import "context"
 
+// ProductFilter — параметры фильтрации списка товаров.
+type ProductFilter struct {
+    Status   string
+    Category string
+}
+
 // Repository — интерфейс для загрузки и сохранения агрегата Product.
 type Repository interface {
     Load(ctx context.Context, product *Product) error
@@ -9,6 +15,6 @@ type Repository interface {
     LoadHistory(ctx context.Context, productID string) ([]HistoryEntry, error)
     PendingProducts(ctx context.Context) ([]Product, error)
     RejectedProducts(ctx context.Context) ([]Product, error)
-    ListProducts(ctx context.Context, status string) ([]Product, error)
+    ListProducts(ctx context.Context, filter ProductFilter) ([]Product, error)
     SearchProducts(ctx context.Context, query string) ([]Product, error)
 }

@@ -442,8 +442,17 @@ func (r *repository) RejectedProducts(ctx context.Context) ([]domain.Product, er
     return r.productsByStatus(ctx, "rejected")
 }
 
-func (r *repository) ListProducts(ctx context.Context, status string) ([]domain.Product, error) {
-    return r.productsByStatus(ctx, status)
+func (r *repository) ListProducts(ctx context.Context, filter domain.ProductFilter) ([]domain.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, user_id, name, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE ($1 = '' OR status = $1) AND ($2 = '' OR category = $2) ORDER BY id`,
+        filter.Status, filter.Category,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return r.scanProductRows(rows)
 }
 
 func (r *repository) SearchProducts(ctx context.Context, query string) ([]domain.Product, error) {
