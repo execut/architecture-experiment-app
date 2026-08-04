@@ -95,6 +95,7 @@ type ProductRejected struct {
 type ProductDeleted struct {
     ID     string
     UserID string
+    Reason string
 }
 
 // ProductRestored — событие о восстановлении товара.

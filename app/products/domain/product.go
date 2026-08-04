@@ -222,7 +222,7 @@ func normalizeName(name string) string {
 }
 
 // Delete помечает товар как удалённый.
-func (p *Product) Delete(userID string) error {
+func (p *Product) Delete(userID, reason string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
     }
@@ -230,6 +230,7 @@ func (p *Product) Delete(userID string) error {
     p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductDeleted{
         ID:     p.id,
         UserID: userID,
+        Reason: reason,
     }))
 
     return nil

@@ -438,6 +438,12 @@ func (r *repository) LoadHistory(ctx context.Context, productID, eventType strin
                 return nil, err
             }
             entry.Reason = ev.Reason
+        case domain.EventProductDeleted:
+            var ev domain.ProductDeleted
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.Reason = ev.Reason
         }
 
         entries = append(entries, entry)
