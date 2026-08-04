@@ -128,6 +128,56 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]contract.Produc
     return r.listByStatus(ctx, "rejected")
 }
 
+func (r *ProductRepository) List(ctx context.Context, status string) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id,
+               user_id,
+               name,
+               status,
+               COALESCE(approve_reason, ''),
+               COALESCE(rejection_reason, ''),
+               category,
+               price,
+               quantity,
+               low_stock_threshold,
+               description
+        FROM product
+        WHERE ($1 = '' OR status = $1)
+    `, status)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]contract.Product, 0)
+    for rows.Next() {
+        var product contract.Product
+
+        if err := rows.Scan(
+            &product.ID,
+            &product.UserID,
+            &product.Name,
+            &product.Status,
+            &product.ApproveReason,
+            &product.RejectionReason,
+            &product.Category,
+            &product.Price,
+            &product.Quantity,
+            &product.LowStockThreshold,
+            &product.Description,
+        ); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
 func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id,
