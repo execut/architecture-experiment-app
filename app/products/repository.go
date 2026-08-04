@@ -215,6 +215,10 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
         product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductDeleted{}))
     }
 
+    if domain.ProductStatus(status) == domain.StatusBlocked {
+        product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductBlocked{}))
+    }
+
     product.CleanEventList()
 
     return product, nil
@@ -416,6 +420,12 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
         payload = map[string]any{
             "quantity": e.Quantity.Value(),
             "version":  event.Version().Value(),
+        }
+    case domain.ProductBlocked:
+        eventType = "product_blocked"
+        payload = map[string]any{
+            "moderator_id": e.ModeratorID.String(),
+            "version":      event.Version().Value(),
         }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())

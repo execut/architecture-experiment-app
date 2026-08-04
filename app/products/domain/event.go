@@ -53,3 +53,8 @@ type ProductPriceChanged struct {
 type ProductQuantityChanged struct {
     Quantity Quantity
 }
+
+// ProductBlocked — событие блокировки товара.
+type ProductBlocked struct {
+    ModeratorID ModeratorID
+}

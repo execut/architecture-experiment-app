@@ -129,6 +129,14 @@ func (p *Product) UpdateQuantity(quantity Quantity) error {
     return nil
 }
 
+func (p *Product) Block(moderatorID ModeratorID) error {
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductBlocked{
+        ModeratorID: moderatorID,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventdomain.Event {
     return p.events
 }
@@ -172,6 +180,8 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.price = payload.Price
     case ProductQuantityChanged:
         p.quantity = payload.Quantity
+    case ProductBlocked:
+        p.status = StatusBlocked
     }
 
     p.version = event.Version()
