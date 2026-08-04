@@ -47,7 +47,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
-    return s.productRepository.Create(ctx, productID, userID, params.Name)
+    autoApprove := params.Name == "Кот" || params.Name == "Собака"
+
+    return s.productRepository.Create(ctx, productID, userID, params.Name, autoApprove)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -174,7 +176,12 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    productID, err := uuid.Parse(params.ProductID)
+    if err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
+    return s.productRepository.ProductHistory(ctx, productID)
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

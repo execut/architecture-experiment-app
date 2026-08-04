@@ -22,7 +22,7 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
     return &ProductRepository{pool: pool}
 }
 
-func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.UUID, name string) error {
+func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.UUID, name string, autoApprove bool) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -31,10 +31,17 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
         _ = tx.Rollback(ctx)
     }()
 
+    status := "pending"
+    approveReason := ""
+    if autoApprove {
+        status = "approved"
+        approveReason = string(contract.ProductApproveReasonAuto)
+    }
+
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, user_id, name, status)
-        VALUES ($1, $2, $3, 'pending')
-    `, productID, userID, name)
+        INSERT INTO product (id, user_id, name, status, approve_reason)
+        VALUES ($1, $2, $3, $4, $5)
+    `, productID, userID, name, status, approveReason)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolationCode {
@@ -52,7 +59,65 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
         return err
     }
 
+    if autoApprove {
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4)
+        `, uuid.New(), productID, string(contract.EventProductAutoApproved), map[string]any{
+            "name":           name,
+            "approve_reason": string(contract.ProductApproveReasonAuto),
+        })
+        if err != nil {
+            return err
+        }
+    }
+
     return tx.Commit(ctx)
+}
+
+func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.UUID) ([]contract.ProductHistoryRow, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at
+    `, productID)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    history := make([]contract.ProductHistoryRow, 0)
+    for rows.Next() {
+        var row contract.ProductHistoryRow
+        var event string
+        var payload map[string]any
+
+        if err := rows.Scan(&row.ID, &event, &payload); err != nil {
+            return nil, err
+        }
+
+        row.Event = contract.ProductEvent(event)
+        if name, ok := payload["name"].(string); ok {
+            row.Name = name
+        }
+        if moderatorID, ok := payload["moderator_id"].(string); ok {
+            row.ModeratorID = moderatorID
+        }
+        if approveReason, ok := payload["approve_reason"].(string); ok {
+            row.ApproveReason = contract.ProductApproveReason(approveReason)
+        }
+        if rejectionReason, ok := payload["rejection_reason"].(string); ok {
+            row.RejectionReason = contract.ProductRejectionReason(rejectionReason)
+        }
+
+        history = append(history, row)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return history, nil
 }
 
 func (r *ProductRepository) Get(ctx context.Context, productID uuid.UUID) (contract.Product, error) {
