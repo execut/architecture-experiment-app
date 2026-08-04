@@ -4,10 +4,12 @@ import "context"
 
 // ProductFilter — параметры фильтрации списка товаров.
 type ProductFilter struct {
-    Status   string
-    Category string
+    Status    string
+    Category  string
     PriceFrom uint64
     PriceTo   uint64
+    SortBy    string
+    SortOrder string
 }
 
 // Repository — интерфейс для загрузки и сохранения агрегата Product.
