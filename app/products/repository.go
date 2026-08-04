@@ -170,6 +170,41 @@ func (r *ProductRepository) ListPending(ctx context.Context) ([]contract.Product
     return products, nil
 }
 
+func (r *ProductRepository) Restore(ctx context.Context, productID uuid.UUID, name string, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET status = 'pending',
+            deleted_at = NULL,
+            version = version + 1,
+            updated_at = NOW()
+        WHERE id = $1 AND version = $2
+    `, productID, version)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)
+    `, uuid.New(), productID, string(contract.EventProductRestored), map[string]any{"name": name})
+    if err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
 func (r *ProductRepository) Delete(ctx context.Context, productID uuid.UUID, name string, version int) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {

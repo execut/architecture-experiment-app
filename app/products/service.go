@@ -174,7 +174,21 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
-    return nil
+    productID, err := uuid.Parse(params.ProductID)
+    if err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    product, version, err := s.productRepository.GetWithVersion(ctx, productID)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.Restore(ctx, productID, product.Name, version)
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
