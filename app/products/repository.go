@@ -193,7 +193,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error)
     return products, rows.Err()
 }
 
-func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64) ([]domain.Product, error) {
+func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
     query := `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product`
     args := []any{}
     conditions := []string{}
@@ -222,7 +222,16 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
         query += ` WHERE ` + strings.Join(conditions, ` AND `)
     }
 
-    query += ` ORDER BY id`
+    if sortBy != "" {
+        order := "ASC"
+        if strings.EqualFold(sortOrder, "desc") {
+            order = "DESC"
+        }
+
+        query += ` ORDER BY ` + sortBy + ` ` + order
+    } else {
+        query += ` ORDER BY id`
+    }
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
