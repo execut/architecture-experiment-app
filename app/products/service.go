@@ -604,5 +604,30 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
         return contract.ModerationStats{}, err
     }
 
+    rows, err := s.pool.Query(ctx,
+        `SELECT payload->>'moderator_id' AS moderator_id,
+                COUNT(*) FILTER (WHERE event = $1) AS approved,
+                COUNT(*) FILTER (WHERE event = $2) AS rejected
+         FROM event
+         WHERE event IN ($1, $2) AND created_at::date BETWEEN $3::date AND $4::date
+         GROUP BY payload->>'moderator_id'`,
+        contract.EventProductApproved, contract.EventProductRejected, params.DateFrom, params.DateTo)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    for rows.Next() {
+        var stat contract.ModeratorStat
+        if err := rows.Scan(&stat.ModeratorID, &stat.TotalApproved, &stat.TotalRejected); err != nil {
+            return contract.ModerationStats{}, err
+        }
+
+        stats.ByModerator = append(stats.ByModerator, stat)
+    }
+    if err := rows.Err(); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
     return stats, nil
 }
