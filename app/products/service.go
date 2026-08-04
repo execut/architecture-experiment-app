@@ -384,6 +384,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason: contract.ProductRejectionReason(entry.RejectionReason),
             Price:           entry.Price,
             Quantity:        entry.Quantity,
+            Reason:          entry.Reason,
         })
     }
 

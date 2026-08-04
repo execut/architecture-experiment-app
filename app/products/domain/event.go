@@ -27,6 +27,7 @@ type HistoryEntry struct {
     RejectionReason ProductRejectionReason
     Price           uint64
     Quantity        uint64
+    Reason          string
 }
 
 // ProductCreated — событие о создании товара.

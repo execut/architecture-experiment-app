@@ -432,6 +432,12 @@ func (r *repository) LoadHistory(ctx context.Context, productID, eventType strin
             }
             entry.ID = ""
             entry.Quantity = ev.Quantity
+        case domain.EventProductBlocked:
+            var ev domain.ProductBlocked
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.Reason = ev.Reason
         }
 
         entries = append(entries, entry)
