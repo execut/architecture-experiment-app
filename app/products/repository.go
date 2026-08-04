@@ -174,3 +174,42 @@ func (r *ProductRepository) Approve(ctx context.Context, productID uuid.UUID, mo
 
     return tx.Commit(ctx)
 }
+
+func (r *ProductRepository) Reject(ctx context.Context, productID uuid.UUID, moderatorID uuid.UUID, name string, reason string, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET status = 'rejected',
+            rejection_reason = $1,
+            version = version + 1,
+            updated_at = NOW()
+        WHERE id = $2 AND version = $3
+    `, reason, productID, version)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)
+    `, uuid.New(), productID, string(contract.EventProductRejected), map[string]any{
+        "name":             name,
+        "rejection_reason": reason,
+        "moderator_id":     moderatorID,
+    })
+    if err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
