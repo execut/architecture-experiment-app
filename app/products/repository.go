@@ -74,6 +74,10 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.saveApprovedProduct(ctx, e, event.Version()); err != nil {
                 return err
             }
+        case domain.ProductAutoApproved:
+            if err := r.saveAutoApprovedProduct(ctx, e, event.Version()); err != nil {
+                return err
+            }
         case domain.ProductRejected:
             if err := r.saveRejectedProduct(ctx, e, event.Version()); err != nil {
                 return err
@@ -159,6 +163,25 @@ func (r *repository) saveApprovedProduct(
     return r.saveEvent(ctx, event.ID, "product_approved", event)
 }
 
+func (r *repository) saveAutoApprovedProduct(
+    ctx context.Context,
+    event domain.ProductAutoApproved,
+    version int64,
+) error {
+    tag, err := r.pool.Exec(ctx,
+        `UPDATE product SET status = 'approved', approve_reason = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+        string(event.Reason), event.ID, version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    return r.saveEvent(ctx, event.ID, "product_auto_approved", event)
+}
+
 func (r *repository) saveRejectedProduct(
     ctx context.Context,
     event domain.ProductRejected,
@@ -185,4 +208,68 @@ func (r *repository) mapSaveError(err error) error {
     }
 
     return err
+}
+
+func (r *repository) LoadHistory(ctx context.Context, productID string) ([]domain.HistoryEntry, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
+        productID,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    entries := make([]domain.HistoryEntry, 0)
+    for rows.Next() {
+        var (
+            id        string
+            eventName string
+            payload   []byte
+        )
+        if err := rows.Scan(&id, &eventName, &payload); err != nil {
+            return nil, err
+        }
+
+        entry := domain.HistoryEntry{ID: id, Event: domain.EventName(eventName)}
+        switch entry.Event {
+        case domain.EventProductCreated:
+            var ev domain.ProductCreated
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.Name = ev.Name
+        case domain.EventProductUpdated:
+            var ev domain.ProductUpdated
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.Name = ev.Name
+        case domain.EventProductApproved:
+            var ev domain.ProductApproved
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.ModeratorID = ev.ModeratorID
+            entry.ApproveReason = ev.Reason
+        case domain.EventProductAutoApproved:
+            var ev domain.ProductAutoApproved
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.Name = ev.Name
+            entry.ApproveReason = ev.Reason
+        case domain.EventProductRejected:
+            var ev domain.ProductRejected
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.ModeratorID = ev.ModeratorID
+            entry.RejectionReason = ev.Reason
+        }
+
+        entries = append(entries, entry)
+    }
+
+    return entries, rows.Err()
 }

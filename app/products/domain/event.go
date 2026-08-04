@@ -1,5 +1,26 @@
 package domain
 
+// EventName — имя бизнес-события.
+type EventName string
+
+const (
+    EventProductCreated      EventName = "product_created"
+    EventProductUpdated      EventName = "product_updated"
+    EventProductApproved     EventName = "product_approved"
+    EventProductAutoApproved EventName = "product_auto_approved"
+    EventProductRejected     EventName = "product_rejected"
+)
+
+// HistoryEntry — запись истории действий с товаром.
+type HistoryEntry struct {
+    ID              string
+    Event           EventName
+    ModeratorID     string
+    Name            string
+    ApproveReason   ProductApproveReason
+    RejectionReason ProductRejectionReason
+}
+
 // ProductCreated — событие о создании товара.
 type ProductCreated struct {
     ID     string
@@ -29,6 +50,13 @@ type ProductApproved struct {
     ID          string
     ModeratorID string
     Reason      ProductApproveReason
+}
+
+// ProductAutoApproved — событие об автоматическом одобрении товара.
+type ProductAutoApproved struct {
+    ID     string
+    Name   string
+    Reason ProductApproveReason
 }
 
 // ProductRejected — событие об отклонении товара.

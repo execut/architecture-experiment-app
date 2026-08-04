@@ -204,7 +204,24 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    entries, err := s.repository.LoadHistory(ctx, params.ProductID)
+    if err != nil {
+        return nil, mapDomainError(err)
+    }
+
+    rows := make([]contract.ProductHistoryRow, 0, len(entries))
+    for _, entry := range entries {
+        rows = append(rows, contract.ProductHistoryRow{
+            ID:              entry.ID,
+            Event:           contract.ProductEvent(entry.Event),
+            ModeratorID:     entry.ModeratorID,
+            Name:            entry.Name,
+            ApproveReason:   contract.ProductApproveReason(entry.ApproveReason),
+            RejectionReason: contract.ProductRejectionReason(entry.RejectionReason),
+        })
+    }
+
+    return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

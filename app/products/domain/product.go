@@ -35,7 +35,14 @@ type ProductApproveReason string
 
 const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
+    ProductApproveReasonAuto      ProductApproveReason = "Auto"
 )
+
+// autoApprovableNames — названия, при создании которых товар автоматически одобряется.
+var autoApprovableNames = map[string]struct{}{
+    "Кот":    {},
+    "Собака": {},
+}
 
 type ProductRejectionReason string
 
@@ -80,7 +87,22 @@ func (p *Product) Create(userID, name string) error {
         Name:   name,
     }))
 
+    if p.isAutoApprovable() {
+        p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductAutoApproved{
+            ID:     p.id,
+            Name:   name,
+            Reason: ProductApproveReasonAuto,
+        }))
+    }
+
     return nil
+}
+
+// isAutoApprovable возвращает true, если товар должен быть автоматически одобрен.
+func (p *Product) isAutoApprovable() bool {
+    _, ok := autoApprovableNames[p.name]
+
+    return ok
 }
 
 // UpdateName обновляет название товара.
@@ -157,6 +179,9 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.userID = e.UserID
         p.name = e.Name
     case ProductApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = e.Reason
+    case ProductAutoApproved:
         p.status = ProductStatusApproved
         p.approveReason = e.Reason
     case ProductRejected:
