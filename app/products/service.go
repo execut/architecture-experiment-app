@@ -223,18 +223,32 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, mapDomainError(err)
     }
 
+    return toContractProduct(product), nil
+}
+
+func toContractProduct(product *domain.Product) contract.Product {
     return contract.Product{
-        ID:            product.ID().String(),
-        Name:          product.Name().Value(),
-        UserID:        product.UserID().String(),
-        Status:         contract.ProductStatus(product.Status().String()),
-        ApproveReason:  contract.ProductApproveReason(product.ApproveReason().Value()),
+        ID:              product.ID().String(),
+        Name:            product.Name().Value(),
+        UserID:          product.UserID().String(),
+        Status:          contract.ProductStatus(product.Status().String()),
+        ApproveReason:   contract.ProductApproveReason(product.ApproveReason().Value()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason().Value()),
-    }, nil
+    }
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.repository.ListPending(ctx)
+    if err != nil {
+        return nil, mapDomainError(err)
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, toContractProduct(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

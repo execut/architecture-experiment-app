@@ -64,6 +64,57 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 }
 
 func (r *productRepository) Load(ctx context.Context, product *domain.Product) error {
+    row := r.pool.QueryRow(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
+        FROM product
+        WHERE id = $1
+    `, product.ID().String())
+
+    loaded, err := buildProductFromRow(row)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return domain.ErrProductNotFound
+    }
+    if err != nil {
+        return fmt.Errorf("load product: %w", err)
+    }
+
+    *product = *loaded
+
+    return nil
+}
+
+func (r *productRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
+        FROM product
+        WHERE status = $1
+        ORDER BY id
+    `, domain.StatusPending.String())
+    if err != nil {
+        return nil, fmt.Errorf("query pending products: %w", err)
+    }
+
+    defer rows.Close()
+
+    var products []*domain.Product
+
+    for rows.Next() {
+        product, err := buildProductFromRow(rows)
+        if err != nil {
+            return nil, fmt.Errorf("build pending product: %w", err)
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, fmt.Errorf("iterate pending products: %w", err)
+    }
+
+    return products, nil
+}
+
+func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
     var (
         id              string
         name            string
@@ -74,27 +125,20 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
         version         int
     )
 
-    err := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
-        FROM product
-        WHERE id = $1
-    `, product.ID().String()).Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version)
-    if errors.Is(err, pgx.ErrNoRows) {
-        return domain.ErrProductNotFound
-    }
-    if err != nil {
-        return fmt.Errorf("load product: %w", err)
+    if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
+        return nil, err
     }
 
     versionVO, err := versiondomain.NewVersion(version)
     if err != nil {
-        return fmt.Errorf("load product version: %w", err)
+        return nil, err
     }
 
     productID, _ := domain.NewProductID(id)
     userIDVO, _ := domain.NewUserID(userID)
     nameVO, _ := domain.NewProductName(name)
 
+    product := domain.NewProduct(productID)
     product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductCreated{
         ProductID: productID,
         UserID:    userIDVO,
@@ -117,7 +161,7 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
 
     product.CleanEventList()
 
-    return nil
+    return product, nil
 }
 
 func (r *productRepository) Save(ctx context.Context, product *domain.Product) error {
