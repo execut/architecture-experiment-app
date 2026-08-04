@@ -231,9 +231,9 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1, updated_at = NOW()
-        WHERE id = $5 AND version = $6
-    `, product.Name().Value(), product.Status().String(), product.ApproveReason().Value(), product.RejectionReason().Value(), product.ID().String(), expectedVersion)
+        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, quantity = $6, version = version + 1, updated_at = NOW()
+        WHERE id = $7 AND version = $8
+    `, product.Name().Value(), product.Status().String(), product.ApproveReason().Value(), product.RejectionReason().Value(), product.Price().Value(), product.Quantity().Value(), product.ID().String(), expectedVersion)
     if err != nil {
         return fmt.Errorf("update product: %w", err)
     }
@@ -379,6 +379,12 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
     case domain.ProductRestored:
         eventType = "product_restored"
         payload = map[string]any{
+            "version": event.Version().Value(),
+        }
+    case domain.ProductPriceChanged:
+        eventType = "product_price_changed"
+        payload = map[string]any{
+            "price":   e.Price.Value(),
             "version": event.Version().Value(),
         }
     default:

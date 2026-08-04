@@ -42,3 +42,8 @@ type ProductDeleted struct {
 // ProductRestored — событие восстановления товара.
 type ProductRestored struct {
 }
+
+// ProductPriceChanged — событие изменения цены товара.
+type ProductPriceChanged struct {
+    Price Price
+}
