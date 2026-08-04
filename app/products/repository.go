@@ -376,6 +376,27 @@ func (r *ProductRepository) Delete(ctx context.Context, productID uuid.UUID, nam
     return tx.Commit(ctx)
 }
 
+func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error) {
+    var stats contract.ModerationStats
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT
+            COUNT(*) FILTER (WHERE event = 'product_created'),
+            COUNT(*) FILTER (WHERE event = 'product_approved'),
+            COUNT(*) FILTER (WHERE event = 'product_rejected')
+        FROM event
+        WHERE created_at::date BETWEEN $1::date AND $2::date
+    `, dateFrom, dateTo).Scan(&stats.TotalCreated, &stats.TotalApproved, &stats.TotalRejected)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    stats.PeriodStart = dateFrom
+    stats.PeriodEnd = dateTo
+
+    return stats, nil
+}
+
 func (r *ProductRepository) UpdatePrice(ctx context.Context, productID uuid.UUID, price uint64, version int) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
