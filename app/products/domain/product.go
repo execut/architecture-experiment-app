@@ -26,6 +26,7 @@ var (
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
+    ErrSelfModeration         = errors.New("cannot moderate own product")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -172,6 +173,9 @@ func (p *Product) Update(userID, name string, category *string, price, quantity 
 func (p *Product) Approve(moderatorID, reason string) error {
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
+    }
+    if moderatorID == p.userID {
+        return ErrSelfModeration
     }
     if reason == "" {
         reason = string(ProductApproveReasonModerator)
