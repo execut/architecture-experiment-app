@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -37,20 +38,21 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := strings.Join(strings.Fields(params.Name), " ")
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
     status := contract.ProductStatusPending
     approveReason := ""
-    if params.Name == "Кот" || params.Name == "Собака" {
+    if name == "Кот" || name == "Собака" {
         status = contract.ProductStatusApproved
         approveReason = string(contract.ProductApproveReasonAuto)
     }
 
     _, err := s.pool.Exec(ctx,
         `INSERT INTO product (id, name, user_id, status, approve_reason) VALUES ($1, $2, $3, $4, $5)`,
-        params.ProductID, params.Name, params.UserID, status, approveReason)
+        params.ProductID, name, params.UserID, status, approveReason)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -60,13 +62,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
-    if err := s.writeEvent(ctx, params.ProductID, contract.EventProductCreated, map[string]any{"name": params.Name}); err != nil {
+    if err := s.writeEvent(ctx, params.ProductID, contract.EventProductCreated, map[string]any{"name": name}); err != nil {
         return err
     }
 
     if status == contract.ProductStatusApproved {
         if err := s.writeEvent(ctx, params.ProductID, contract.EventProductAutoApproved, map[string]any{
-            "name":           params.Name,
+            "name":           name,
             "approve_reason": approveReason,
         }); err != nil {
             return err
@@ -107,7 +109,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if params.Name == currentName {
+    newName := strings.Join(strings.Fields(params.Name), " ")
+    if newName == currentName {
         return contract.ErrProductNameNotChanged
     }
 
@@ -116,15 +119,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     case contract.ProductStatusApproved:
         res, err = s.pool.Exec(ctx,
             `UPDATE product SET name = $1, version = version + 1, status = $2, approve_reason = '' WHERE id = $3 AND version = $4`,
-            params.Name, contract.ProductStatusPending, params.ProductID, currentVersion)
+            newName, contract.ProductStatusPending, params.ProductID, currentVersion)
     case contract.ProductStatusRejected:
         res, err = s.pool.Exec(ctx,
             `UPDATE product SET name = $1, version = version + 1, status = $2, rejection_reason = '' WHERE id = $3 AND version = $4`,
-            params.Name, contract.ProductStatusPending, params.ProductID, currentVersion)
+            newName, contract.ProductStatusPending, params.ProductID, currentVersion)
     default:
         res, err = s.pool.Exec(ctx,
             `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-            params.Name, params.ProductID, currentVersion)
+            newName, params.ProductID, currentVersion)
     }
     if err != nil {
         return err
@@ -134,7 +137,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductAlreadyChanged
     }
 
-    return s.writeEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]any{"name": params.Name})
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]any{"name": newName})
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
