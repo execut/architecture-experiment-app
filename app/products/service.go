@@ -467,5 +467,27 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    var stats contract.ModerationStats
+    stats.PeriodStart = params.DateFrom
+    stats.PeriodEnd = params.DateTo
+
+    if err := s.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM product WHERE created_at::date BETWEEN $1::date AND $2::date`,
+        params.DateFrom, params.DateTo).Scan(&stats.TotalCreated); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    if err := s.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM product WHERE created_at::date BETWEEN $1::date AND $2::date AND status = $3`,
+        params.DateFrom, params.DateTo, contract.ProductStatusApproved).Scan(&stats.TotalApproved); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    if err := s.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM product WHERE created_at::date BETWEEN $1::date AND $2::date AND status = $3`,
+        params.DateFrom, params.DateTo, contract.ProductStatusRejected).Scan(&stats.TotalRejected); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    return stats, nil
 }
