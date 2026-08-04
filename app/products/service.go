@@ -32,7 +32,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     if domain.IsAutoApprovable(product.Name) {
-        product.Approve(domain.ProductApproveReasonAuto, "")
+        if err := product.Approve(domain.ProductApproveReasonAuto, ""); err != nil {
+            return mapCreateProductError(err)
+        }
     }
 
     if err := s.repository.Create(ctx, product); err != nil {
@@ -78,7 +80,9 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         reason = domain.ProductApproveReason(params.Reason)
     }
 
-    product.Approve(reason, params.ModeratorID)
+    if err := product.Approve(reason, params.ModeratorID); err != nil {
+        return mapApproveProductError(err)
+    }
 
     if err := s.repository.Update(ctx, product); err != nil {
         return mapApproveProductError(err)
@@ -224,6 +228,8 @@ func mapApproveProductError(err error) error {
     switch {
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductAlreadyApproved):
+        return contract.ErrProductAlreadyApproved
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:
