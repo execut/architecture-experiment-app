@@ -253,6 +253,34 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
     return products, rows.Err()
 }
 
+func (r *Repository) ModerationStats(ctx context.Context, from, to string) (created, approved, rejected uint64, err error) {
+    rows, err := r.pool.Query(ctx, `SELECT event, COUNT(*) FROM event WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz GROUP BY event`, from, to)
+    if err != nil {
+        return 0, 0, 0, err
+    }
+
+    defer rows.Close()
+
+    for rows.Next() {
+        var eventType string
+        var count uint64
+        if err := rows.Scan(&eventType, &count); err != nil {
+            return 0, 0, 0, err
+        }
+
+        switch eventType {
+        case string(domain.EventProductCreated):
+            created += count
+        case string(domain.EventProductApproved), string(domain.EventProductAutoApproved):
+            approved += count
+        case string(domain.EventProductRejected):
+            rejected += count
+        }
+    }
+
+    return created, approved, rejected, rows.Err()
+}
+
 func (r *Repository) SearchByName(ctx context.Context, query string) ([]domain.Product, error) {
     rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY id`, query)
     if err != nil {
