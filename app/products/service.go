@@ -50,12 +50,29 @@ func mapDomainError(err error) error {
         return contract.ErrProductAlreadyExists
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductNameNotChanged):
+        return contract.ErrProductNameNotChanged
+    case errors.Is(err, domain.ErrProductAlreadyChanged):
+        return contract.ErrProductAlreadyChanged
     default:
         return err
     }
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    product := domain.NewProduct(params.ProductID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.UpdateName(params.UserID, params.Name); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 

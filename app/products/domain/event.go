@@ -14,3 +14,10 @@ type ProductLoaded struct {
     Name   string
     Status ProductStatus
 }
+
+// ProductUpdated — событие об обновлении названия товара.
+type ProductUpdated struct {
+    ID     string
+    UserID string
+    Name   string
+}
