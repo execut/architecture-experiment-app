@@ -6,6 +6,7 @@ import (
     "errors"
     "fmt"
     "strings"
+    "time"
     "unicode/utf8"
 
     "architecture-bricks/contract"
@@ -338,15 +339,21 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
     var product contract.Product
+    var createdAt, updatedAt time.Time
 
-	err := s.pool.QueryRow(ctx,
-		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), category, price, quantity, description FROM product WHERE id = $1`,
-		params.ProductID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description)
+    err := s.pool.QueryRow(ctx,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), category, price, quantity, description, created_at, COALESCE(updated_at, created_at) FROM product WHERE id = $1`,
+        params.ProductID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description, &createdAt, &updatedAt)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
     if err != nil {
         return contract.Product{}, err
+    }
+
+    if params.IncludeTimestamps {
+        product.CreatedAt = createdAt.Format(time.RFC3339)
+        product.UpdatedAt = updatedAt.Format(time.RFC3339)
     }
 
     return product, nil
