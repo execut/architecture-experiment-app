@@ -103,8 +103,12 @@ func (p *Product) Events() []Event {
     return p.events
 }
 
-func (p *Product) UpdateName(newName string) error {
-    newName = normalizeName(newName)
+func (p *Product) UpdatePrice(price uint64) {
+    p.Price = price
+    p.Version++
+}
+
+func (p *Product) UpdateName(newName string) error {    newName = normalizeName(newName)
 
     if newName == p.Name {
         return ErrProductNameNotChanged
