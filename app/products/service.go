@@ -67,7 +67,9 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return mapUpdateProductPriceError(err)
     }
 
-    product.UpdatePrice(params.Price)
+    if err := product.UpdatePrice(params.Price); err != nil {
+        return mapUpdateProductPriceError(err)
+    }
 
     if err := s.repository.Update(ctx, product); err != nil {
         return mapUpdateProductPriceError(err)
@@ -336,6 +338,8 @@ func mapUpdateProductPriceError(err error) error {
     switch {
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductPriceExceeded):
+        return contract.ErrProductPriceExceeded
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:

@@ -21,6 +21,7 @@ var (
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
+    ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 )
 
 type ProductStatus string
@@ -123,7 +124,11 @@ func (p *Product) Events() []Event {
     return p.events
 }
 
-func (p *Product) UpdatePrice(price uint64) {
+func (p *Product) UpdatePrice(price uint64) error {
+    if price > 10000000 {
+        return ErrProductPriceExceeded
+    }
+
     p.Price = price
     p.Version++
 
@@ -131,6 +136,8 @@ func (p *Product) UpdatePrice(price uint64) {
         Type:  EventProductPriceChanged,
         Price: price,
     })
+
+    return nil
 }
 
 func (p *Product) UpdateQuantity(quantity uint64) {
