@@ -6,6 +6,7 @@ import (
     "errors"
     "fmt"
     "strings"
+    "unicode/utf8"
 
     "architecture-bricks/contract"
 
@@ -42,6 +43,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     name := strings.Join(strings.Fields(params.Name), " ")
     if name == "" {
         return contract.ErrProductNameRequired
+    }
+
+    if utf8.RuneCountInString(name) > 200 {
+        return contract.ErrProductNameTooLong
     }
 
     if params.RequirePriceQuantity {
