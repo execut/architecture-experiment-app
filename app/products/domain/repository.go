@@ -7,7 +7,7 @@ type Repository interface {
     GetByID(ctx context.Context, id string) (*Product, error)
     Update(ctx context.Context, product *Product) error
     GetHistory(ctx context.Context, productID string) ([]Event, error)
-    ListPending(ctx context.Context) ([]Product, error)
+    ListPending(ctx context.Context, page, limit uint64) ([]Product, error)
     ListRejected(ctx context.Context) ([]Product, error)
     ListByStatus(ctx context.Context, status ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]Product, error)
     SearchByName(ctx context.Context, query string) ([]Product, error)

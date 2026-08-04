@@ -149,9 +149,16 @@ func (r *Repository) GetHistory(ctx context.Context, productID string) ([]domain
     return events, rows.Err()
 }
 
-func (r *Repository) ListPending(ctx context.Context) ([]domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product WHERE status = $1 ORDER BY id`,
-        domain.ProductStatusPending)
+func (r *Repository) ListPending(ctx context.Context, page, limit uint64) ([]domain.Product, error) {
+    query := `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product WHERE status = $1 ORDER BY id`
+    args := []any{domain.ProductStatusPending}
+
+    if limit > 0 {
+        query += ` LIMIT $2 OFFSET $3`
+        args = append(args, limit, (page-1)*limit)
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
