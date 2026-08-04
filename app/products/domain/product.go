@@ -198,6 +198,10 @@ func (p *Product) UpdateInfo(name ProductName, category *ProductCategory, price 
 }
 
 func (p *Product) Block(moderatorID ModeratorID, reason string) error {
+	if p.status == StatusDeleted {
+		return ErrProductDeleted
+	}
+
 	p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductBlocked{
 		ModeratorID: moderatorID,
 		Reason:      reason,
