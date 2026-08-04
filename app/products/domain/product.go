@@ -76,7 +76,7 @@ func (p *Product) Create(userID, name string) error {
     if _, err := uuid.Parse(userID); err != nil {
         return ErrInvalidUserID
     }
-    name = strings.TrimSpace(name)
+    name = normalizeName(name)
     if name == "" {
         return ErrProductNameRequired
     }
@@ -107,7 +107,7 @@ func (p *Product) isAutoApprovable() bool {
 
 // UpdateName обновляет название товара.
 func (p *Product) UpdateName(userID, name string) error {
-    name = strings.TrimSpace(name)
+    name = normalizeName(name)
     if name == p.name {
         return ErrProductNameNotChanged
     }
@@ -157,6 +157,12 @@ func (p *Product) Reject(moderatorID, reason string) error {
     }))
 
     return nil
+}
+
+// normalizeName приводит название к нормальному виду: обрезает и схлопывает
+// лишние пробелы между словами.
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 func (p *Product) EventList() []eventsdomain.Event {
