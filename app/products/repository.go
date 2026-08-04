@@ -446,6 +446,19 @@ func (r *repository) ListProducts(ctx context.Context, status string) ([]domain.
     return r.productsByStatus(ctx, status)
 }
 
+func (r *repository) SearchProducts(ctx context.Context, query string) ([]domain.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, user_id, name, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE name ILIKE $1 ORDER BY id`,
+        "%"+query+"%",
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return r.scanProductRows(rows)
+}
+
 func (r *repository) productsByStatus(ctx context.Context, status string) ([]domain.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, user_id, name, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE $1 = '' OR status = $1 ORDER BY id`,
@@ -456,6 +469,10 @@ func (r *repository) productsByStatus(ctx context.Context, status string) ([]dom
     }
     defer rows.Close()
 
+    return r.scanProductRows(rows)
+}
+
+func (r *repository) scanProductRows(rows pgx.Rows) ([]domain.Product, error) {
     products := make([]domain.Product, 0)
     for rows.Next() {
         var (
