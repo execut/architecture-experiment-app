@@ -25,6 +25,7 @@ var (
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
+    ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -51,6 +52,9 @@ var autoApprovableNames = map[string]struct{}{
     "Кот":    {},
     "Собака": {},
 }
+
+// maxProductPrice — максимально допустимая цена товара.
+const maxProductPrice uint64 = 10_000_000
 
 type ProductRejectionReason string
 
@@ -238,6 +242,10 @@ func (p *Product) Restore(userID string) error {
 
 // UpdatePrice обновляет цену товара.
 func (p *Product) UpdatePrice(userID string, price uint64) error {
+    if price > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductPriceChanged{
         ID:     p.id,
         UserID: userID,
