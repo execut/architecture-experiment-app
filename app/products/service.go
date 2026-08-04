@@ -49,6 +49,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    if params.RequirePriceQuantity {
+        if params.Price == 0 {
+            return contract.ErrProductPriceRequired
+        }
+        if params.Quantity == 0 {
+            return contract.ErrProductQuantityRequired
+        }
+    }
+
     autoApprove := name == "Кот" || name == "Собака"
 
     return s.productRepository.Create(ctx, productID, userID, name, params.Category, params.Price, params.Quantity, autoApprove)
