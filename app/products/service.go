@@ -77,6 +77,17 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
+    product, err := s.repository.GetByID(ctx, params.ProductID)
+    if err != nil {
+        return mapUpdateProductQuantityError(err)
+    }
+
+    product.UpdateQuantity(params.Quantity)
+
+    if err := s.repository.Update(ctx, product); err != nil {
+        return mapUpdateProductQuantityError(err)
+    }
+
     return nil
 }
 
@@ -271,6 +282,17 @@ func mapGetProductError(err error) error {
 }
 
 func mapUpdateProductPriceError(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrProductNotFound):
+        return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductAlreadyChanged):
+        return contract.ErrProductAlreadyChanged
+    default:
+        return err
+    }
+}
+
+func mapUpdateProductQuantityError(err error) error {
     switch {
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound

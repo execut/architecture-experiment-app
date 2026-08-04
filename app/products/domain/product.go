@@ -108,6 +108,11 @@ func (p *Product) UpdatePrice(price uint64) {
     p.Version++
 }
 
+func (p *Product) UpdateQuantity(quantity uint64) {
+    p.Quantity = quantity
+    p.Version++
+}
+
 func (p *Product) UpdateName(newName string) error {    newName = normalizeName(newName)
 
     if newName == p.Name {
