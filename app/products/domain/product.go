@@ -21,6 +21,8 @@ var (
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
     ErrProductNotDeleted      = errors.New("product not deleted")
+    ErrProductPriceRequired   = errors.New("product price is required")
+    ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -76,7 +78,7 @@ func NewProduct(id string) *Product {
 }
 
 // Create создаёт товар с указанными пользователем, названием, категорией, ценой и количеством.
-func (p *Product) Create(userID, name, category string, price, quantity uint64) error {
+func (p *Product) Create(userID, name, category string, price, quantity uint64, requirePriceQuantity bool) error {
     if _, err := uuid.Parse(p.id); err != nil {
         return ErrInvalidProductID
     }
@@ -86,6 +88,12 @@ func (p *Product) Create(userID, name, category string, price, quantity uint64) 
     name = normalizeName(name)
     if name == "" {
         return ErrProductNameRequired
+    }
+    if requirePriceQuantity && price == 0 {
+        return ErrProductPriceRequired
+    }
+    if requirePriceQuantity && quantity == 0 {
+        return ErrProductQuantityRequired
     }
 
     p.AddAndApplyEvent(eventsdomain.NewEvent(1, ProductCreated{
