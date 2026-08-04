@@ -25,6 +25,7 @@ const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
+    ProductStatusDeleted  ProductStatus = "deleted"
 )
 
 type ProductApproveReason string
@@ -147,6 +148,11 @@ func (p *Product) Approve(reason ProductApproveReason, moderatorID string) error
     })
 
     return nil
+}
+
+func (p *Product) Delete() {
+    p.Status = ProductStatusDeleted
+    p.Version++
 }
 
 func (p *Product) Reject(reason ProductRejectionReason, moderatorID string) error {
