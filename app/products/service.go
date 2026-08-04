@@ -56,6 +56,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductAlreadyChanged
     case errors.Is(err, domain.ErrProductAlreadyApproved):
         return contract.ErrProductAlreadyApproved
+    case errors.Is(err, domain.ErrProductAlreadyRejected):
+        return contract.ErrProductAlreadyRejected
     default:
         return err
     }
@@ -104,6 +106,19 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    product := domain.NewProduct(params.ProductID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.Reject(params.ModeratorID, params.Reason); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 
@@ -139,6 +154,7 @@ func toContractProduct(product *domain.Product) contract.Product {
         UserID:        product.UserID(),
         Status:        toContractStatus(product.Status()),
         ApproveReason: toContractApproveReason(product.ApproveReason()),
+        RejectionReason: toContractRejectionReason(product.RejectionReason()),
     }
 }
 
@@ -148,6 +164,8 @@ func toContractStatus(status domain.ProductStatus) contract.ProductStatus {
         return contract.ProductStatusPending
     case domain.ProductStatusApproved:
         return contract.ProductStatusApproved
+    case domain.ProductStatusRejected:
+        return contract.ProductStatusRejected
     default:
         return ""
     }
@@ -159,6 +177,14 @@ func toContractApproveReason(reason domain.ProductApproveReason) contract.Produc
     }
 
     return contract.ProductApproveReason(reason)
+}
+
+func toContractRejectionReason(reason domain.ProductRejectionReason) contract.ProductRejectionReason {
+    if reason == "" {
+        return ""
+    }
+
+    return contract.ProductRejectionReason(reason)
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
