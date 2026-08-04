@@ -112,11 +112,16 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     var res pgconn.CommandTag
-    if status == contract.ProductStatusApproved {
+    switch status {
+    case contract.ProductStatusApproved:
         res, err = s.pool.Exec(ctx,
             `UPDATE product SET name = $1, version = version + 1, status = $2, approve_reason = '' WHERE id = $3 AND version = $4`,
             params.Name, contract.ProductStatusPending, params.ProductID, currentVersion)
-    } else {
+    case contract.ProductStatusRejected:
+        res, err = s.pool.Exec(ctx,
+            `UPDATE product SET name = $1, version = version + 1, status = $2, rejection_reason = '' WHERE id = $3 AND version = $4`,
+            params.Name, contract.ProductStatusPending, params.ProductID, currentVersion)
+    default:
         res, err = s.pool.Exec(ctx,
             `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
             params.Name, params.ProductID, currentVersion)
