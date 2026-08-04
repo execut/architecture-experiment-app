@@ -298,8 +298,16 @@ func (r *Repository) ModerationStats(ctx context.Context, from, to string) (crea
     return created, approved, rejected, rows.Err()
 }
 
-func (r *Repository) SearchByName(ctx context.Context, query string) ([]domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY id`, query)
+func (r *Repository) SearchByName(ctx context.Context, query, searchIn string) ([]domain.Product, error) {
+    condition := `name ILIKE '%' || $1 || '%'`
+    switch searchIn {
+    case "description":
+        condition = `description ILIKE '%' || $1 || '%'`
+    case "all":
+        condition = `(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')`
+    }
+
+    rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product WHERE `+condition+` ORDER BY id`, query)
     if err != nil {
         return nil, err
     }
