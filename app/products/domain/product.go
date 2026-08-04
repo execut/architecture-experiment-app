@@ -59,6 +59,7 @@ type Product struct {
     userID         string
     name           string
     category       string
+    price          uint64
     status         ProductStatus
     approveReason  ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -72,8 +73,8 @@ func NewProduct(id string) *Product {
     return &Product{id: id}
 }
 
-// Create создаёт товар с указанными пользователем, названием и категорией.
-func (p *Product) Create(userID, name, category string) error {
+// Create создаёт товар с указанными пользователем, названием, категорией и ценой.
+func (p *Product) Create(userID, name, category string, price uint64) error {
     if _, err := uuid.Parse(p.id); err != nil {
         return ErrInvalidProductID
     }
@@ -90,6 +91,7 @@ func (p *Product) Create(userID, name, category string) error {
         UserID:   userID,
         Name:     name,
         Category: category,
+        Price:    price,
     }))
 
     if p.isAutoApprovable() {
@@ -209,12 +211,14 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.userID = e.UserID
         p.name = e.Name
         p.category = e.Category
+        p.price = e.Price
         p.status = ProductStatusPending
     case ProductLoaded:
         p.id = e.ID
         p.userID = e.UserID
         p.name = e.Name
         p.category = e.Category
+        p.price = e.Price
         p.status = e.Status
         p.approveReason = e.ApproveReason
         p.rejectionReason = e.RejectionReason
@@ -265,6 +269,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Category() string {
     return p.category
+}
+
+func (p *Product) Price() uint64 {
+    return p.price
 }
 
 func (p *Product) Status() ProductStatus {
