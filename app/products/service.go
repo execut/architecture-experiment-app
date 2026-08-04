@@ -168,6 +168,17 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
+    product, err := s.repository.GetByID(ctx, params.ProductID)
+    if err != nil {
+        return mapBlockProductError(err)
+    }
+
+    product.Block()
+
+    if err := s.repository.Update(ctx, product); err != nil {
+        return mapBlockProductError(err)
+    }
+
     return nil
 }
 
@@ -373,6 +384,17 @@ func mapDeleteProductError(err error) error {
 }
 
 func mapRestoreProductError(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrProductNotFound):
+        return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductAlreadyChanged):
+        return contract.ErrProductAlreadyChanged
+    default:
+        return err
+    }
+}
+
+func mapBlockProductError(err error) error {
     switch {
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound
