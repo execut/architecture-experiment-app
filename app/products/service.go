@@ -102,7 +102,9 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         reason = domain.ProductRejectionReason(params.Reason)
     }
 
-    product.Reject(reason, params.ModeratorID)
+    if err := product.Reject(reason, params.ModeratorID); err != nil {
+        return mapRejectProductError(err)
+    }
 
     if err := s.repository.Update(ctx, product); err != nil {
         return mapRejectProductError(err)
@@ -241,6 +243,8 @@ func mapRejectProductError(err error) error {
     switch {
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductAlreadyRejected):
+        return contract.ErrProductAlreadyRejected
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:
