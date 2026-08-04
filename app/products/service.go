@@ -294,6 +294,10 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyDeleted
     }
 
+    if status == contract.ProductStatusBlocked {
+        return contract.ErrProductBlocked
+    }
+
     if _, err := s.pool.Exec(ctx,
         `UPDATE product SET status = $1 WHERE id = $2`,
         contract.ProductStatusDeleted, params.ProductID); err != nil {
