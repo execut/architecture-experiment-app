@@ -30,6 +30,7 @@ type ProductCreated struct {
     Name     string
     Category string
     Price    uint64
+    Quantity uint64
 }
 
 // ProductLoaded — событие о загрузке текущего состояния товара из хранилища.
@@ -39,6 +40,7 @@ type ProductLoaded struct {
     Name            string
     Category        string
     Price           uint64
+    Quantity        uint64
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason

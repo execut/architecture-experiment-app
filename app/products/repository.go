@@ -31,6 +31,7 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
         name            string
         category        string
         price           uint64
+        quantity        uint64
         status          domain.ProductStatus
         approveReason   domain.ProductApproveReason
         rejectionReason domain.ProductRejectionReason
@@ -38,9 +39,9 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
     )
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, user_id, name, category, price, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`,
+        `SELECT id, user_id, name, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`,
         product.ID(),
-    ).Scan(&id, &userID, &name, &category, &price, &status, &approveReason, &rejectionReason, &version)
+    ).Scan(&id, &userID, &name, &category, &price, &quantity, &status, &approveReason, &rejectionReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return domain.ErrProductNotFound
     }
@@ -54,6 +55,7 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
         Name:            name,
         Category:        category,
         Price:           price,
+        Quantity:        quantity,
         Status:          status,
         ApproveReason:   approveReason,
         RejectionReason: rejectionReason,
@@ -108,8 +110,8 @@ func (r *repository) saveCreatedProduct(
     version int64,
 ) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, category, price, version) VALUES ($1, $2, $3, 'pending', $4, $5, $6)`,
-        event.ID, event.Name, event.UserID, event.Category, event.Price, version,
+        `INSERT INTO product (id, name, user_id, status, category, price, quantity, version) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7)`,
+        event.ID, event.Name, event.UserID, event.Category, event.Price, event.Quantity, version,
     )
     if err != nil {
         return r.mapSaveError(err)
@@ -340,7 +342,7 @@ func (r *repository) ListProducts(ctx context.Context, status string) ([]domain.
 
 func (r *repository) productsByStatus(ctx context.Context, status string) ([]domain.Product, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT id, user_id, name, category, price, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE $1 = '' OR status = $1 ORDER BY id`,
+        `SELECT id, user_id, name, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE $1 = '' OR status = $1 ORDER BY id`,
         status,
     )
     if err != nil {
@@ -356,12 +358,13 @@ func (r *repository) productsByStatus(ctx context.Context, status string) ([]dom
             name            string
             category        string
             price           uint64
+            quantity        uint64
             status          domain.ProductStatus
             approveReason   domain.ProductApproveReason
             rejectionReason domain.ProductRejectionReason
             version         int64
         )
-        if err := rows.Scan(&id, &userID, &name, &category, &price, &status, &approveReason, &rejectionReason, &version); err != nil {
+        if err := rows.Scan(&id, &userID, &name, &category, &price, &quantity, &status, &approveReason, &rejectionReason, &version); err != nil {
             return nil, err
         }
 
@@ -372,6 +375,7 @@ func (r *repository) productsByStatus(ctx context.Context, status string) ([]dom
             Name:            name,
             Category:        category,
             Price:           price,
+            Quantity:        quantity,
             Status:          status,
             ApproveReason:   approveReason,
             RejectionReason: rejectionReason,
