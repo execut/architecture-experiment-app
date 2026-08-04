@@ -57,8 +57,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapDomainError(err)
     }
 
+    price, err := domain.NewPrice(params.Price)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
     product := domain.NewProduct(productID)
-    product.Create(userID, name, category)
+    product.Create(userID, name, category, price)
 
     if err := s.repository.Create(ctx, product); err != nil {
         return mapDomainError(err)
@@ -280,6 +285,7 @@ func toContractProduct(product *domain.Product) contract.Product {
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason().Value()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason().Value()),
         Category:        product.Category().Value(),
+        Price:           product.Price().Value(),
     }
 }
 
