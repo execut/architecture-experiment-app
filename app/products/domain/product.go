@@ -23,6 +23,8 @@ var (
     ErrProductNameTooLong     = errors.New("product name too long")
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
     ErrSelfModeration         = errors.New("cannot moderate own product")
+    ErrRejectReasonRequired   = errors.New("reject reason is required")
+    ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
 )
 
 type ProductStatus string
@@ -115,6 +117,18 @@ func NewProduct(id, userID, name, category, description string, price, quantity,
 
 func IsAutoApprovable(name string) bool {
     return name == "Кот" || name == "Собака"
+}
+
+func ValidateRejectReason(reason string) error {
+    if reason == "" {
+        return ErrRejectReasonRequired
+    }
+
+    if len(reason) < 10 {
+        return ErrRejectReasonTooShort
+    }
+
+    return nil
 }
 
 func normalizeName(name string) string {

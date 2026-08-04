@@ -123,6 +123,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     reason := domain.ProductRejectionReasonModerator
     if params.Reason != "" {
+        if err := domain.ValidateRejectReason(params.Reason); err != nil {
+            return mapRejectProductError(err)
+        }
+
         reason = domain.ProductRejectionReason(params.Reason)
     }
 
@@ -408,6 +412,10 @@ func mapRejectProductError(err error) error {
         return contract.ErrProductNotFound
     case errors.Is(err, domain.ErrProductAlreadyRejected):
         return contract.ErrProductAlreadyRejected
+    case errors.Is(err, domain.ErrRejectReasonRequired):
+        return contract.ErrRejectReasonRequired
+    case errors.Is(err, domain.ErrRejectReasonTooShort):
+        return contract.ErrRejectReasonTooShort
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:
