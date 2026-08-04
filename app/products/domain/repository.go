@@ -6,6 +6,8 @@ import "context"
 type ProductFilter struct {
     Status   string
     Category string
+    PriceFrom uint64
+    PriceTo   uint64
 }
 
 // Repository — интерфейс для загрузки и сохранения агрегата Product.

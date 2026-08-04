@@ -307,8 +307,10 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
     products, err := s.repository.ListProducts(ctx, domain.ProductFilter{
-        Status:   string(params.Status),
-        Category: params.Category,
+        Status:    string(params.Status),
+        Category:  params.Category,
+        PriceFrom: params.PriceFrom,
+        PriceTo:   params.PriceTo,
     })
     if err != nil {
         return nil, mapDomainError(err)
