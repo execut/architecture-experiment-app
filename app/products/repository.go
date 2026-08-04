@@ -114,6 +114,46 @@ func (r *productRepository) ListByStatus(ctx context.Context, status domain.Prod
     return products, nil
 }
 
+func (r *productRepository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+    query := `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
+        FROM product
+    `
+
+    var args []any
+
+    if status != "" {
+        query += ` WHERE status = $1`
+        args = append(args, status.String())
+    }
+
+    query += ` ORDER BY id`
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, fmt.Errorf("query products: %w", err)
+    }
+
+    defer rows.Close()
+
+    var products []*domain.Product
+
+    for rows.Next() {
+        product, err := buildProductFromRow(rows)
+        if err != nil {
+            return nil, fmt.Errorf("build product: %w", err)
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, fmt.Errorf("iterate products: %w", err)
+    }
+
+    return products, nil
+}
+
 func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
     var (
         id              string

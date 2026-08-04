@@ -300,7 +300,17 @@ func (s *Service) listByStatus(ctx context.Context, status domain.ProductStatus)
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.repository.List(ctx, domain.ProductStatus(params.Status))
+    if err != nil {
+        return nil, mapDomainError(err)
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, toContractProduct(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
