@@ -10,6 +10,7 @@ const (
     EventProductAutoApproved EventName = "product_auto_approved"
     EventProductRejected     EventName = "product_rejected"
     EventProductDeleted      EventName = "product_deleted"
+    EventProductRestored     EventName = "product_restored"
 )
 
 // HistoryEntry — запись истории действий с товаром.
@@ -71,6 +72,12 @@ type ProductRejected struct {
 
 // ProductDeleted — событие об удалении товара.
 type ProductDeleted struct {
+    ID     string
+    UserID string
+}
+
+// ProductRestored — событие о восстановлении товара.
+type ProductRestored struct {
     ID     string
     UserID string
 }

@@ -20,6 +20,7 @@ var (
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
+    ErrProductNotDeleted      = errors.New("product not deleted")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -181,6 +182,20 @@ func (p *Product) Delete(userID string) error {
     return nil
 }
 
+// Restore восстанавливает удалённый товар.
+func (p *Product) Restore(userID string) error {
+    if p.status != ProductStatusDeleted {
+        return ErrProductNotDeleted
+    }
+
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductRestored{
+        ID:     p.id,
+        UserID: userID,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventsdomain.Event {
     return p.events
 }
@@ -216,6 +231,10 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.rejectionReason = e.Reason
     case ProductDeleted:
         p.status = ProductStatusDeleted
+        p.approveReason = ""
+        p.rejectionReason = ""
+    case ProductRestored:
+        p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
     }
