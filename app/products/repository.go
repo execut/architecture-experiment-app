@@ -422,6 +422,34 @@ func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string
     stats.PeriodStart = dateFrom
     stats.PeriodEnd = dateTo
 
+    rows, err := r.pool.Query(ctx, `
+        SELECT payload->>'moderator_id',
+               COUNT(*) FILTER (WHERE event = 'product_approved'),
+               COUNT(*) FILTER (WHERE event = 'product_rejected')
+        FROM event
+        WHERE created_at::date BETWEEN $1::date AND $2::date
+          AND payload->>'moderator_id' IS NOT NULL
+          AND event IN ('product_approved', 'product_rejected')
+        GROUP BY payload->>'moderator_id'
+    `, dateFrom, dateTo)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    for rows.Next() {
+        var stat contract.ModeratorStat
+
+        if err := rows.Scan(&stat.ModeratorID, &stat.TotalApproved, &stat.TotalRejected); err != nil {
+            return contract.ModerationStats{}, err
+        }
+
+        stats.ByModerator = append(stats.ByModerator, stat)
+    }
+    if err := rows.Err(); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
     return stats, nil
 }
 
