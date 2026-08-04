@@ -230,6 +230,13 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
+    _, err := s.pool.Exec(ctx,
+        `UPDATE product SET status = $1 WHERE id = $2`,
+        contract.ProductStatusPending, params.ProductID)
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
