@@ -102,6 +102,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
+    if product.Status == contract.ProductStatusApproved {
+        return contract.ErrProductAlreadyApproved
+    }
+
     reason := params.Reason
     if reason == "" {
         reason = string(contract.ProductApproveReasonModerator)
