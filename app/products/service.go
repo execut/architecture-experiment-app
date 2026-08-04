@@ -141,14 +141,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
-    _, err := s.pool.Exec(ctx,
+    if _, err := s.pool.Exec(ctx,
         `UPDATE product SET price = $1 WHERE id = $2`,
-        params.Price, params.ProductID)
-    if err != nil {
+        params.Price, params.ProductID); err != nil {
         return err
     }
 
-    return nil
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductPriceChanged, map[string]any{
+        "price": params.Price,
+    })
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
