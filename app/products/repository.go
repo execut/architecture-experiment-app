@@ -321,7 +321,12 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
 	}
 
 	if domain.ProductStatus(status) == domain.StatusRejected && rejectionReason != nil {
-		reasonVO, _ := domain.NewRejectionReason(*rejectionReason)
+		var reasonVO domain.RejectionReason
+		if *rejectionReason == "Moderator" {
+			reasonVO = domain.NewModeratorRejectionReason()
+		} else {
+			reasonVO, _ = domain.NewRejectionReason(*rejectionReason)
+		}
 		product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductRejected{
 			RejectionReason: reasonVO,
 		}))

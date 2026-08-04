@@ -127,6 +127,10 @@ func mapDomainError(err error) error {
 		return contract.ErrProductPriceExceeded
 	case errors.Is(err, domain.ErrSelfModeration):
 		return contract.ErrSelfModeration
+	case errors.Is(err, domain.ErrRejectReasonRequired):
+		return contract.ErrRejectReasonRequired
+	case errors.Is(err, domain.ErrRejectReasonTooShort):
+		return contract.ErrRejectReasonTooShort
 	default:
 		return err
 	}
@@ -297,14 +301,15 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapDomainError(err)
 	}
 
-	reason := params.Reason
-	if reason == "" {
-		reason = string(contract.ProductRejectionReasonModerator)
-	}
-
-	rejectionReason, err := domain.NewRejectionReason(reason)
-	if err != nil {
-		return mapDomainError(err)
+	var rejectionReason domain.RejectionReason
+	if params.Reason == "" {
+		rejectionReason = domain.NewModeratorRejectionReason()
+	} else {
+		reason, err := domain.NewRejectionReason(params.Reason)
+		if err != nil {
+			return mapDomainError(err)
+		}
+		rejectionReason = reason
 	}
 
 	product := domain.NewProduct(productID)
