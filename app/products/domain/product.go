@@ -162,6 +162,11 @@ func (p *Product) Delete() error {
     return nil
 }
 
+func (p *Product) Restore() {
+    p.Status = ProductStatusPending
+    p.Version++
+}
+
 func (p *Product) Reject(reason ProductRejectionReason, moderatorID string) error {
     if p.Status == ProductStatusRejected {
         return ErrProductAlreadyRejected
