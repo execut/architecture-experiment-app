@@ -169,9 +169,14 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
 
     var name string
+    var status contract.ProductStatus
     if err := s.pool.QueryRow(ctx,
-        `SELECT name FROM product WHERE id = $1`, params.ProductID).Scan(&name); err != nil {
+        `SELECT name, status FROM product WHERE id = $1`, params.ProductID).Scan(&name, &status); err != nil {
         return err
+    }
+
+    if status == contract.ProductStatusRejected {
+        return contract.ErrProductAlreadyRejected
     }
 
     if _, err := s.pool.Exec(ctx,
