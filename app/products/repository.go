@@ -84,13 +84,33 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
 	return nil
 }
 
-func (r *productRepository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *productRepository) ListByStatus(ctx context.Context, status domain.ProductStatus, page, limit uint64) ([]*domain.Product, error) {
+	query := `
         SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description, created_at::text, updated_at::text
         FROM product
         WHERE status = $1
         ORDER BY id
-    `, status.String())
+    `
+
+	var args []any
+	args = append(args, status.String())
+	argIndex := 2
+
+	if limit > 0 {
+		query += fmt.Sprintf(" LIMIT $%d", argIndex)
+		args = append(args, limit)
+		argIndex++
+
+		offset := uint64(0)
+		if page > 0 {
+			offset = (page - 1) * limit
+		}
+
+		query += fmt.Sprintf(" OFFSET $%d", argIndex)
+		args = append(args, offset)
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query products by status: %w", err)
 	}

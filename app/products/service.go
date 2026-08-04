@@ -458,15 +458,15 @@ func toContractProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	return s.listByStatus(ctx, domain.StatusPending)
+	return s.listByStatus(ctx, domain.StatusPending, params.Page, params.Limit)
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-	return s.listByStatus(ctx, domain.StatusRejected)
+	return s.listByStatus(ctx, domain.StatusRejected, params.Page, params.Limit)
 }
 
-func (s *Service) listByStatus(ctx context.Context, status domain.ProductStatus) ([]contract.Product, error) {
-	products, err := s.repository.ListByStatus(ctx, status)
+func (s *Service) listByStatus(ctx context.Context, status domain.ProductStatus, page, limit uint64) ([]contract.Product, error) {
+	products, err := s.repository.ListByStatus(ctx, status, page, limit)
 	if err != nil {
 		return nil, mapDomainError(err)
 	}
