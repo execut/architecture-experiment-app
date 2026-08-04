@@ -2,6 +2,7 @@ package domain
 
 import (
     "errors"
+    "strings"
 
     "github.com/google/uuid"
 )
@@ -59,6 +60,8 @@ func NewProduct(id, userID, name string) (*Product, error) {
         return nil, ErrInvalidUserID
     }
 
+    name = normalizeName(name)
+
     if name == "" {
         return nil, ErrProductNameRequired
     }
@@ -84,11 +87,17 @@ func IsAutoApprovable(name string) bool {
     return name == "Кот" || name == "Собака"
 }
 
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
+}
+
 func (p *Product) Events() []Event {
     return p.events
 }
 
 func (p *Product) UpdateName(newName string) error {
+    newName = normalizeName(newName)
+
     if newName == p.Name {
         return ErrProductNameNotChanged
     }
