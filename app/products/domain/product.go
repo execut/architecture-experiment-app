@@ -202,6 +202,17 @@ func (p *Product) Restore(userID string) error {
     return nil
 }
 
+// UpdatePrice обновляет цену товара.
+func (p *Product) UpdatePrice(userID string, price uint64) error {
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductPriceChanged{
+        ID:     p.id,
+        UserID: userID,
+        Price:  price,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventsdomain.Event {
     return p.events
 }
@@ -249,6 +260,8 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
+    case ProductPriceChanged:
+        p.price = e.Price
     }
 
     p.version = event.Version()
