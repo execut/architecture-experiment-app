@@ -180,7 +180,9 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return mapBlockProductError(err)
     }
 
-    product.Block(params.Reason)
+    if err := product.Block(params.Reason); err != nil {
+        return mapBlockProductError(err)
+    }
 
     if err := s.repository.Update(ctx, product); err != nil {
         return mapBlockProductError(err)
@@ -459,6 +461,8 @@ func mapBlockProductError(err error) error {
     switch {
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductNotDeleted):
+        return contract.ErrProductNotDeleted
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:

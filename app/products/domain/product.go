@@ -26,6 +26,7 @@ var (
     ErrSelfModeration         = errors.New("cannot moderate own product")
     ErrRejectReasonRequired   = errors.New("reject reason is required")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
+    ErrProductNotDeleted      = errors.New("product not deleted")
 )
 
 type ProductStatus string
@@ -258,7 +259,11 @@ func (p *Product) Restore() {
     p.Version++
 }
 
-func (p *Product) Block(reason string) {
+func (p *Product) Block(reason string) error {
+    if p.Status == ProductStatusDeleted {
+        return ErrProductNotDeleted
+    }
+
     p.Status = ProductStatusBlocked
     p.Version++
 
@@ -267,6 +272,8 @@ func (p *Product) Block(reason string) {
         Type:   EventProductBlocked,
         Reason: reason,
     })
+
+    return nil
 }
 
 func (p *Product) Unblock() {
