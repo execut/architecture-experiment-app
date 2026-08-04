@@ -1,6 +1,12 @@
 package domain
 
-import "strings"
+import (
+    "strings"
+    "unicode"
+    "unicode/utf8"
+)
+
+const maxProductNameLength = 200
 
 // ProductName — VO названия товара.
 type ProductName struct {
@@ -13,6 +19,14 @@ func NewProductName(value string) (ProductName, error) {
         return ProductName{}, ErrProductNameRequired
     }
 
+    if utf8.RuneCountInString(normalized) > maxProductNameLength {
+        return ProductName{}, ErrProductNameTooLong
+    }
+
+    if !isValidName(normalized) {
+        return ProductName{}, ErrProductNameInvalidChars
+    }
+
     return ProductName{value: normalized}, nil
 }
 
@@ -22,4 +36,14 @@ func (n ProductName) Value() string {
 
 func normalizeSpaces(value string) string {
     return strings.Join(strings.Fields(value), " ")
+}
+
+func isValidName(value string) bool {
+    for _, r := range value {
+        if unicode.IsControl(r) {
+            return false
+        }
+    }
+
+    return true
 }
