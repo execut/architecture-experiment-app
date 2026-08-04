@@ -200,7 +200,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error)
     return products, rows.Err()
 }
 
-func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
+func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder, createdFrom, createdTo string) ([]domain.Product, error) {
     query := `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product`
     args := []any{}
     conditions := []string{}
@@ -223,6 +223,16 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
     if priceTo > 0 {
         args = append(args, priceTo)
         conditions = append(conditions, `price <= $`+strconv.Itoa(len(args)))
+    }
+
+    if createdFrom != "" {
+        args = append(args, createdFrom)
+        conditions = append(conditions, `created_at >= $`+strconv.Itoa(len(args))+`::date`)
+    }
+
+    if createdTo != "" {
+        args = append(args, createdTo)
+        conditions = append(conditions, `created_at <= $`+strconv.Itoa(len(args))+`::date`)
     }
 
     if len(conditions) > 0 {
