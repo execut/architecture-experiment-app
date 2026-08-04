@@ -55,6 +55,34 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    var currentName string
+    var currentVersion int
+
+    err := s.pool.QueryRow(ctx,
+        `SELECT name, version FROM product WHERE id = $1`,
+        params.ProductID).Scan(&currentName, &currentVersion)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    if params.Name == currentName {
+        return contract.ErrProductNameNotChanged
+    }
+
+    res, err := s.pool.Exec(ctx,
+        `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+        params.Name, params.ProductID, currentVersion)
+    if err != nil {
+        return err
+    }
+
+    if res.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
     return nil
 }
 
