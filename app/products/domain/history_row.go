@@ -8,4 +8,5 @@ type HistoryRow struct {
     ApproveReason   string
     RejectionReason string
     ModeratorID     string
+    Quantity        uint64
 }

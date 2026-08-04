@@ -67,8 +67,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapDomainError(err)
     }
 
+    lowStockThreshold, err := domain.NewLowStockThreshold(params.LowStockThreshold)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
     product := domain.NewProduct(productID)
-    product.Create(userID, name, category, price, quantity)
+    product.Create(userID, name, category, price, quantity, lowStockThreshold)
 
     if err := s.repository.Create(ctx, product); err != nil {
         return mapDomainError(err)
@@ -338,6 +343,7 @@ func toContractProduct(product *domain.Product) contract.Product {
         Category:        product.Category().Value(),
         Price:           product.Price().Value(),
         Quantity:        product.Quantity().Value(),
+        LowStockThreshold: product.LowStockThreshold().Value(),
     }
 }
 
@@ -401,6 +407,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
             ModeratorID:     row.ModeratorID,
+            Quantity:        row.Quantity,
         })
     }
 

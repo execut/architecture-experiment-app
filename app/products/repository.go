@@ -38,9 +38,9 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
     }()
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value())
+        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity, low_stock_threshold)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -65,7 +65,7 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *productRepository) Load(ctx context.Context, product *domain.Product) error {
     row := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold
         FROM product
         WHERE id = $1
     `, product.ID().String())
@@ -85,7 +85,7 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
 
 func (r *productRepository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold
         FROM product
         WHERE status = $1
         ORDER BY id
@@ -116,7 +116,7 @@ func (r *productRepository) ListByStatus(ctx context.Context, status domain.Prod
 
 func (r *productRepository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     query := `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold
         FROM product
     `
 
@@ -166,9 +166,10 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
         category        string
         price           uint64
         quantity        uint64
+        lowStockThreshold uint64
     )
 
-    if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version, &category, &price, &quantity); err != nil {
+    if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version, &category, &price, &quantity, &lowStockThreshold); err != nil {
         return nil, err
     }
 
@@ -183,15 +184,17 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
     categoryVO, _ := domain.NewProductCategory(category)
     priceVO, _ := domain.NewPrice(price)
     quantityVO, _ := domain.NewQuantity(quantity)
+    lowStockThresholdVO, _ := domain.NewLowStockThreshold(lowStockThreshold)
 
     product := domain.NewProduct(productID)
     product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductCreated{
-        ProductID: productID,
-        UserID:    userIDVO,
-        Name:      nameVO,
-        Category:  categoryVO,
-        Price:     priceVO,
-        Quantity:  quantityVO,
+        ProductID:         productID,
+        UserID:            userIDVO,
+        Name:              nameVO,
+        Category:          categoryVO,
+        Price:             priceVO,
+        Quantity:          quantityVO,
+        LowStockThreshold: lowStockThresholdVO,
     }))
 
     if domain.ProductStatus(status) == domain.StatusApproved && approveReason != nil {
@@ -289,9 +292,12 @@ func (r *productRepository) History(ctx context.Context, productID domain.Produc
         }
 
         row := domain.HistoryRow{
-            ID:    id,
             Event: eventType,
             Name:  stringValue(payload["name"]),
+        }
+
+        if eventType != "product_quantity_changed" && eventType != "product_price_changed" {
+            row.ID = id
         }
 
         if approveReason := stringValue(payload["approve_reason"]); approveReason != "" {
@@ -302,6 +308,9 @@ func (r *productRepository) History(ctx context.Context, productID domain.Produc
         }
         if moderatorID := stringValue(payload["moderator_id"]); moderatorID != "" {
             row.ModeratorID = moderatorID
+        }
+        if quantity := uint64Value(payload["quantity"]); quantity != 0 {
+            row.Quantity = quantity
         }
 
         history = append(history, row)
@@ -326,6 +335,19 @@ func stringValue(value any) string {
     return ""
 }
 
+func uint64Value(value any) uint64 {
+    switch v := value.(type) {
+    case float64:
+        return uint64(v)
+    case int:
+        return uint64(v)
+    case int64:
+        return uint64(v)
+    }
+
+    return 0
+}
+
 func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, event eventdomain.Event, index int) error {
     var eventType string
     var payload any
@@ -340,8 +362,7 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "category":   e.Category.Value(),
             "price":      e.Price.Value(),
             "quantity":   e.Quantity.Value(),
-            "status":     domain.StatusPending.String(),
-        }
+            "status":     domain.StatusPending.String(),        }
     case domain.ProductUpdated:
         eventType = "product_updated"
         payload = map[string]any{

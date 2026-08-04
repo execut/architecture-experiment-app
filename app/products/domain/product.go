@@ -15,6 +15,7 @@ type Product struct {
     category        ProductCategory
     price           Price
     quantity        Quantity
+    lowStockThreshold LowStockThreshold
     status          ProductStatus
     approveReason   ApproveReason
     rejectionReason RejectionReason
@@ -29,14 +30,15 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price Price, quantity Quantity) {
+func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price Price, quantity Quantity, lowStockThreshold LowStockThreshold) {
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductCreated{
-        ProductID: p.id,
-        UserID:    userID,
-        Name:      name,
-        Category:  category,
-        Price:     price,
-        Quantity:  quantity,
+        ProductID:         p.id,
+        UserID:            userID,
+        Name:              name,
+        Category:          category,
+        Price:             price,
+        Quantity:          quantity,
+        LowStockThreshold: lowStockThreshold,
     }))
 
     if isAutoApprovable(name) {
@@ -140,6 +142,7 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.category = payload.Category
         p.price = payload.Price
         p.quantity = payload.Quantity
+        p.lowStockThreshold = payload.LowStockThreshold
         p.status = StatusPending
     case ProductUpdated:
         p.name = payload.Name
@@ -201,6 +204,10 @@ func (p *Product) Price() Price {
 
 func (p *Product) Quantity() Quantity {
     return p.quantity
+}
+
+func (p *Product) LowStockThreshold() LowStockThreshold {
+    return p.lowStockThreshold
 }
 
 func (p *Product) Status() ProductStatus {

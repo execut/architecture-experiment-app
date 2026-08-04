@@ -2,12 +2,13 @@ package domain
 
 // ProductCreated — событие создания товара.
 type ProductCreated struct {
-    ProductID ProductID
-    UserID    UserID
-    Name      ProductName
-    Category  ProductCategory
-    Price     Price
-    Quantity  Quantity
+    ProductID          ProductID
+    UserID             UserID
+    Name               ProductName
+    Category           ProductCategory
+    Price              Price
+    Quantity           Quantity
+    LowStockThreshold  LowStockThreshold
 }
 
 // ProductUpdated — событие обновления названия товара.
