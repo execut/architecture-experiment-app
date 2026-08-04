@@ -66,6 +66,7 @@ type Product struct {
     category       string
     price          uint64
     quantity       uint64
+    description    string
     status         ProductStatus
     approveReason  ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -80,7 +81,7 @@ func NewProduct(id string) *Product {
 }
 
 // Create создаёт товар с указанными пользователем, названием, категорией, ценой и количеством.
-func (p *Product) Create(userID, name, category string, price, quantity uint64, requirePriceQuantity bool) error {
+func (p *Product) Create(userID, name, category, description string, price, quantity uint64, requirePriceQuantity bool) error {
     if _, err := uuid.Parse(p.id); err != nil {
         return ErrInvalidProductID
     }
@@ -102,12 +103,13 @@ func (p *Product) Create(userID, name, category string, price, quantity uint64, 
     }
 
     p.AddAndApplyEvent(eventsdomain.NewEvent(1, ProductCreated{
-        ID:       p.id,
-        UserID:   userID,
-        Name:     name,
-        Category: category,
-        Price:    price,
-        Quantity: quantity,
+        ID:          p.id,
+        UserID:      userID,
+        Name:        name,
+        Category:    category,
+        Description: description,
+        Price:       price,
+        Quantity:    quantity,
     }))
 
     if p.isAutoApprovable() {
@@ -272,6 +274,7 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.category = e.Category
         p.price = e.Price
         p.quantity = e.Quantity
+        p.description = e.Description
         p.status = ProductStatusPending
     case ProductLoaded:
         p.id = e.ID
@@ -280,6 +283,7 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.category = e.Category
         p.price = e.Price
         p.quantity = e.Quantity
+        p.description = e.Description
         p.status = e.Status
         p.approveReason = e.ApproveReason
         p.rejectionReason = e.RejectionReason
@@ -346,6 +350,10 @@ func (p *Product) Price() uint64 {
 
 func (p *Product) Quantity() uint64 {
     return p.quantity
+}
+
+func (p *Product) Description() string {
+    return p.description
 }
 
 func (p *Product) Status() ProductStatus {
