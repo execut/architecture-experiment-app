@@ -11,4 +11,5 @@ type Repository interface {
     ListByStatus(ctx context.Context, status ProductStatus) ([]*Product, error)
     List(ctx context.Context, filter ListFilter) ([]*Product, error)
     Search(ctx context.Context, query string) ([]*Product, error)
+    Statistics(ctx context.Context, from, to string) (ModerationStats, error)
 }

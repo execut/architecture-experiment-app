@@ -224,6 +224,49 @@ func (r *productRepository) Search(ctx context.Context, query string) ([]*domain
     return products, nil
 }
 
+func (r *productRepository) Statistics(ctx context.Context, from, to string) (domain.ModerationStats, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, COUNT(*)
+        FROM event
+        WHERE created_at >= $1::date AND created_at <= $2::date
+        GROUP BY event
+    `, from, to)
+    if err != nil {
+        return domain.ModerationStats{}, fmt.Errorf("query statistics: %w", err)
+    }
+
+    defer rows.Close()
+
+    stats := domain.ModerationStats{
+        PeriodStart: from,
+        PeriodEnd:   to,
+    }
+
+    for rows.Next() {
+        var eventType string
+        var count uint64
+
+        if err := rows.Scan(&eventType, &count); err != nil {
+            return domain.ModerationStats{}, fmt.Errorf("scan statistics: %w", err)
+        }
+
+        switch eventType {
+        case "product_created":
+            stats.TotalCreated += count
+        case "product_approved", "product_auto_approved":
+            stats.TotalApproved += count
+        case "product_rejected":
+            stats.TotalRejected += count
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return domain.ModerationStats{}, fmt.Errorf("iterate statistics: %w", err)
+    }
+
+    return stats, nil
+}
+
 func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
     var (
         id              string
