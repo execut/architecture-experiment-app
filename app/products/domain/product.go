@@ -79,17 +79,21 @@ func (p *Product) Rename(name ProductName) error {
 }
 
 func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
-    if p.status == StatusApproved {
-        return ErrProductAlreadyApproved
-    }
+	if p.status == StatusApproved {
+		return ErrProductAlreadyApproved
+	}
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductApproved{
-        Name:          p.name,
-        ModeratorID:   moderatorID,
-        ApproveReason: reason,
-    }))
+	if moderatorID.String() == p.userID.String() {
+		return ErrSelfModeration
+	}
 
-    return nil
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductApproved{
+		Name:          p.name,
+		ModeratorID:   moderatorID,
+		ApproveReason: reason,
+	}))
+
+	return nil
 }
 
 func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error {
