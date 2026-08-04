@@ -6,6 +6,8 @@ const (
     EventProductCreated      EventType = "product_created"
     EventProductAutoApproved EventType = "product_auto_approved"
     EventProductApproved     EventType = "product_approved"
+    EventProductRejected     EventType = "product_rejected"
+    EventProductUpdated      EventType = "product_updated"
 )
 
 type Event struct {

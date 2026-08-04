@@ -83,7 +83,16 @@ func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Product, e
 }
 
 func (r *Repository) Update(ctx context.Context, product *domain.Product) error {
-    commandTag, err := r.pool.Exec(ctx, `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    commandTag, err := tx.Exec(ctx, `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
         product.Name, product.Status, product.ApproveReason, product.RejectionReason, product.ID, product.Version-1)
     if err != nil {
         return err
@@ -93,7 +102,22 @@ func (r *Repository) Update(ctx context.Context, product *domain.Product) error 
         return domain.ErrProductAlreadyChanged
     }
 
-    return nil
+    base := time.Now()
+    for i, event := range product.Events() {
+        payload, err := json.Marshal(event)
+        if err != nil {
+            return err
+        }
+
+        createdAt := base.Add(time.Duration(i) * time.Nanosecond)
+        _, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1, $2, $3, $4, $5)`,
+            event.ID, product.ID, event.Type, payload, createdAt)
+        if err != nil {
+            return err
+        }
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (r *Repository) GetHistory(ctx context.Context, productID string) ([]domain.Event, error) {

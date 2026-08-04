@@ -7,11 +7,11 @@ import (
 )
 
 var (
-    ErrInvalidProductID     = errors.New("invalid product id")
-    ErrInvalidUserID        = errors.New("invalid user id")
-    ErrProductNameRequired  = errors.New("product name is required")
-    ErrProductAlreadyExists = errors.New("product already exists")
-    ErrProductNotFound      = errors.New("product not found")
+    ErrInvalidProductID      = errors.New("invalid product id")
+    ErrInvalidUserID         = errors.New("invalid user id")
+    ErrProductNameRequired   = errors.New("product name is required")
+    ErrProductAlreadyExists  = errors.New("product already exists")
+    ErrProductNotFound       = errors.New("product not found")
     ErrProductNameNotChanged = errors.New("product name has not changed")
     ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
@@ -69,7 +69,11 @@ func NewProduct(id, userID, name string) (*Product, error) {
         Version: 1,
     }
 
-    product.addEvent(EventProductCreated, name, "")
+    product.events = append(product.events, Event{
+        ID:   uuid.NewString(),
+        Type: EventProductCreated,
+        Name: name,
+    })
 
     return product, nil
 }
@@ -90,10 +94,16 @@ func (p *Product) UpdateName(newName string) error {
     p.Name = newName
     p.Version++
 
+    p.events = append(p.events, Event{
+        ID:   uuid.NewString(),
+        Type: EventProductUpdated,
+        Name: newName,
+    })
+
     return nil
 }
 
-func (p *Product) Approve(reason ProductApproveReason) {
+func (p *Product) Approve(reason ProductApproveReason, moderatorID string) {
     p.Status = ProductStatusApproved
     p.ApproveReason = reason
     p.Version++
@@ -103,20 +113,25 @@ func (p *Product) Approve(reason ProductApproveReason) {
         eventType = EventProductAutoApproved
     }
 
-    p.addEvent(eventType, p.Name, reason)
-}
-
-func (p *Product) Reject(reason ProductRejectionReason) {
-    p.Status = ProductStatusRejected
-    p.RejectionReason = reason
-    p.Version++
-}
-
-func (p *Product) addEvent(eventType EventType, name string, approveReason ProductApproveReason) {
     p.events = append(p.events, Event{
         ID:            uuid.NewString(),
         Type:          eventType,
-        Name:          name,
-        ApproveReason: approveReason,
+        Name:          p.Name,
+        ApproveReason: reason,
+        ModeratorID:   moderatorID,
+    })
+}
+
+func (p *Product) Reject(reason ProductRejectionReason, moderatorID string) {
+    p.Status = ProductStatusRejected
+    p.RejectionReason = reason
+    p.Version++
+
+    p.events = append(p.events, Event{
+        ID:              uuid.NewString(),
+        Type:            EventProductRejected,
+        Name:            p.Name,
+        RejectionReason: reason,
+        ModeratorID:     moderatorID,
     })
 }

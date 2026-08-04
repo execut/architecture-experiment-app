@@ -6,6 +6,8 @@ import (
 
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
 )
 
 var _ contract.Application = (*Service)(nil)
@@ -30,7 +32,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     if domain.IsAutoApprovable(product.Name) {
-        product.Approve(domain.ProductApproveReasonAuto)
+        product.Approve(domain.ProductApproveReasonAuto, "")
     }
 
     if err := s.repository.Create(ctx, product); err != nil {
@@ -76,7 +78,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         reason = domain.ProductApproveReason(params.Reason)
     }
 
-    product.Approve(reason)
+    product.Approve(reason, params.ModeratorID)
 
     if err := s.repository.Update(ctx, product); err != nil {
         return mapApproveProductError(err)
@@ -96,7 +98,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         reason = domain.ProductRejectionReason(params.Reason)
     }
 
-    product.Reject(reason)
+    product.Reject(reason, params.ModeratorID)
 
     if err := s.repository.Update(ctx, product); err != nil {
         return mapRejectProductError(err)
@@ -154,6 +156,10 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
     events, err := s.repository.GetHistory(ctx, params.ProductID)
     if err != nil {
         return nil, err
@@ -164,6 +170,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         rows = append(rows, contract.ProductHistoryRow{
             ID:              event.ID,
             Event:           contract.ProductEvent(event.Type),
+            ModeratorID:     event.ModeratorID,
             Name:            event.Name,
             ApproveReason:   contract.ProductApproveReason(event.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(event.RejectionReason),
