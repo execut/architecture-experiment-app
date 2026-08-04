@@ -9,14 +9,15 @@ var _ eventdomain.Entity = (*Product)(nil)
 
 // Product — агрегат товара.
 type Product struct {
-    id            ProductID
-    userID        UserID
-    name          ProductName
-    status        ProductStatus
-    approveReason ApproveReason
+    id              ProductID
+    userID          UserID
+    name            ProductName
+    category        ProductCategory
+    status          ProductStatus
+    approveReason   ApproveReason
     rejectionReason RejectionReason
-    version       versiondomain.Version
-    events        []eventdomain.Event
+    version         versiondomain.Version
+    events          []eventdomain.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -26,11 +27,12 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(userID UserID, name ProductName) {
+func (p *Product) Create(userID UserID, name ProductName, category ProductCategory) {
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductCreated{
         ProductID: p.id,
         UserID:    userID,
         Name:      name,
+        Category:  category,
     }))
 
     if isAutoApprovable(name) {
@@ -115,6 +117,7 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.id = payload.ProductID
         p.userID = payload.UserID
         p.name = payload.Name
+        p.category = payload.Category
         p.status = StatusPending
     case ProductUpdated:
         p.name = payload.Name
@@ -160,6 +163,10 @@ func (p *Product) UserID() UserID {
 
 func (p *Product) Name() ProductName {
     return p.name
+}
+
+func (p *Product) Category() ProductCategory {
+    return p.category
 }
 
 func (p *Product) Status() ProductStatus {
