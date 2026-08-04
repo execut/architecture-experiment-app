@@ -139,7 +139,7 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]contract.Produc
     return r.listByStatus(ctx, "rejected", 0, 0)
 }
 
-func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]contract.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, createdFrom string, createdTo string, sortBy string, sortOrder string) ([]contract.Product, error) {
     query := `
         SELECT id,
                user_id,
@@ -157,6 +157,8 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
           AND ($2 = '' OR category = $2)
           AND ($3 = 0 OR price >= $3)
           AND ($4 = 0 OR price <= $4)
+          AND ($5 = '' OR created_at::date >= $5::date)
+          AND ($6 = '' OR created_at::date <= $6::date)
     `
     switch sortBy {
     case "price":
@@ -172,7 +174,7 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
         }
     }
 
-    rows, err := r.pool.Query(ctx, query, status, category, priceFrom, priceTo)
+    rows, err := r.pool.Query(ctx, query, status, category, priceFrom, priceTo, createdFrom, createdTo)
     if err != nil {
         return nil, err
     }

@@ -302,7 +302,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return s.productRepository.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder)
+    return s.productRepository.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.CreatedFrom, params.CreatedTo, params.SortBy, params.SortOrder)
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
