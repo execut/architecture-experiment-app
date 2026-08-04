@@ -101,6 +101,11 @@ func (p *Product) UpdateName(newName string) error {
         p.ApproveReason = ""
     }
 
+    if p.Status == ProductStatusRejected {
+        p.Status = ProductStatusPending
+        p.RejectionReason = ""
+    }
+
     p.events = append(p.events, Event{
         ID:   uuid.NewString(),
         Type: EventProductUpdated,
