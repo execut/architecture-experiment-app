@@ -28,6 +28,7 @@ var (
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
     ErrSelfModeration         = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
+    ErrProductBlocked         = errors.New("product blocked")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -225,6 +226,9 @@ func normalizeName(name string) string {
 func (p *Product) Delete(userID, reason string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
+    }
+    if p.status == ProductStatusBlocked {
+        return ErrProductBlocked
     }
 
     p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductDeleted{
