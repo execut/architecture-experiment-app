@@ -205,6 +205,19 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    product := domain.NewProduct(params.ProductID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.Unblock(params.ModeratorID); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 

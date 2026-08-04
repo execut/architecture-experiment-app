@@ -236,6 +236,16 @@ func (p *Product) Block(moderatorID, reason string) error {
     return nil
 }
 
+// Unblock разблокирует товар.
+func (p *Product) Unblock(moderatorID string) error {
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductUnblocked{
+        ID:          p.id,
+        ModeratorID: moderatorID,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventsdomain.Event {
     return p.events
 }
@@ -289,6 +299,8 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.quantity = e.Quantity
     case ProductBlocked:
         p.status = ProductStatusBlocked
+    case ProductUnblocked:
+        p.status = ProductStatusPending
     }
 
     p.version = event.Version()
