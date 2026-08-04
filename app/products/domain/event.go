@@ -9,6 +9,7 @@ type ProductCreated struct {
     Price              Price
     Quantity           Quantity
     LowStockThreshold  LowStockThreshold
+    Description        Description
 }
 
 // ProductUpdated — событие обновления названия товара.
