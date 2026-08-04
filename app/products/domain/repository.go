@@ -6,4 +6,5 @@ import "context"
 type Repository interface {
     Create(ctx context.Context, product *Product) error
     Load(ctx context.Context, product *Product) error
+    Save(ctx context.Context, product *Product) error
 }

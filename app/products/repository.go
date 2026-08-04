@@ -102,6 +102,46 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
     return nil
 }
 
+func (r *productRepository) Save(ctx context.Context, product *domain.Product) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return fmt.Errorf("begin transaction: %w", err)
+    }
+
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    expectedVersion := product.Version().Value() - 1
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET name = $1, status = $2, version = version + 1, updated_at = NOW()
+        WHERE id = $3 AND version = $4
+    `, product.Name().Value(), product.Status().String(), product.ID().String(), expectedVersion)
+    if err != nil {
+        return fmt.Errorf("update product: %w", err)
+    }
+
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    for _, event := range product.EventList() {
+        if err := insertEvent(ctx, tx, product.ID(), event); err != nil {
+            return err
+        }
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return fmt.Errorf("commit transaction: %w", err)
+    }
+
+    product.CleanEventList()
+
+    return nil
+}
+
 func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, event eventdomain.Event) error {
     var eventType string
     var payload any
@@ -114,6 +154,12 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "user_id":    e.UserID.String(),
             "name":       e.Name.Value(),
             "status":     domain.StatusPending.String(),
+        }
+    case domain.ProductUpdated:
+        eventType = "product_updated"
+        payload = map[string]any{
+            "name":    e.Name.Value(),
+            "version": event.Version().Value(),
         }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())

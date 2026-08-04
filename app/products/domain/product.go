@@ -32,6 +32,18 @@ func (p *Product) Create(userID UserID, name ProductName) {
     }))
 }
 
+func (p *Product) Rename(name ProductName) error {
+    if p.name == name {
+        return ErrProductNameNotChanged
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductUpdated{
+        Name: name,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventdomain.Event {
     return p.events
 }
@@ -43,6 +55,8 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.userID = payload.UserID
         p.name = payload.Name
         p.status = StatusPending
+    case ProductUpdated:
+        p.name = payload.Name
     }
 
     p.version = event.Version()

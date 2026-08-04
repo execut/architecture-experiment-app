@@ -6,3 +6,8 @@ type ProductCreated struct {
     UserID    UserID
     Name      ProductName
 }
+
+// ProductUpdated — событие обновления названия товара.
+type ProductUpdated struct {
+    Name ProductName
+}
