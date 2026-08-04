@@ -258,9 +258,15 @@ func (p *Product) Restore() {
     p.Version++
 }
 
-func (p *Product) Block() {
+func (p *Product) Block(reason string) {
     p.Status = ProductStatusBlocked
     p.Version++
+
+    p.events = append(p.events, Event{
+        ID:     uuid.NewString(),
+        Type:   EventProductBlocked,
+        Reason: reason,
+    })
 }
 
 func (p *Product) Unblock() {
