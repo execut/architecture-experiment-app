@@ -259,6 +259,10 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return err
     }
 
+    if product.Status == contract.ProductStatusDeleted {
+        return contract.ErrProductAlreadyDeleted
+    }
+
     return s.productRepository.Block(ctx, productID, product.Name, params.Reason, version)
 }
 
