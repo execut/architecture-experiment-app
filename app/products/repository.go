@@ -433,13 +433,24 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
 	return nil
 }
 
-func (r *productRepository) History(ctx context.Context, productID domain.ProductID) ([]domain.HistoryRow, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *productRepository) History(ctx context.Context, productID domain.ProductID, eventType string) ([]domain.HistoryRow, error) {
+	query := `
         SELECT id, event, payload
         FROM event
         WHERE entry_id = $1
-        ORDER BY created_at, id
-    `, productID.String())
+    `
+
+	var args []any
+	args = append(args, productID.String())
+
+	if eventType != "" {
+		query += fmt.Sprintf(" AND event = $%d", 2)
+		args = append(args, eventType)
+	}
+
+	query += " ORDER BY created_at, id"
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query history: %w", err)
 	}
