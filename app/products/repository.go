@@ -125,6 +125,9 @@ func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.U
         if quantity, ok := payload["quantity"].(float64); ok {
             row.Quantity = uint64(quantity)
         }
+        if reason, ok := payload["reason"].(string); ok {
+            row.Reason = reason
+        }
         if row.Event == contract.EventProductPriceChanged || row.Event == contract.EventProductQuantityChanged {
             row.ID = ""
         }
@@ -486,7 +489,7 @@ func (r *ProductRepository) UpdateQuantity(ctx context.Context, productID uuid.U
     return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) Block(ctx context.Context, productID uuid.UUID, name string, version int) error {
+func (r *ProductRepository) Block(ctx context.Context, productID uuid.UUID, name string, reason string, version int) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -513,7 +516,7 @@ func (r *ProductRepository) Block(ctx context.Context, productID uuid.UUID, name
     _, err = tx.Exec(ctx, `
         INSERT INTO event (id, entry_id, event, payload)
         VALUES ($1, $2, $3, $4)
-    `, uuid.New(), productID, string(contract.EventProductBlocked), map[string]any{"name": name})
+    `, uuid.New(), productID, string(contract.EventProductBlocked), map[string]any{"name": name, "reason": reason})
     if err != nil {
         return err
     }

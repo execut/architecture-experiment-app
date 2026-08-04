@@ -259,7 +259,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return err
     }
 
-    return s.productRepository.Block(ctx, productID, product.Name, version)
+    return s.productRepository.Block(ctx, productID, product.Name, params.Reason, version)
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
