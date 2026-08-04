@@ -112,14 +112,16 @@ func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error 
     return nil
 }
 
-func (p *Product) Delete() error {
-    if p.status == StatusDeleted {
-        return ErrProductAlreadyDeleted
-    }
+func (p *Product) Delete(reason string) error {
+	if p.status == StatusDeleted {
+		return ErrProductAlreadyDeleted
+	}
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductDeleted{}))
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductDeleted{
+		Reason: reason,
+	}))
 
-    return nil
+	return nil
 }
 
 func (p *Product) Restore() error {

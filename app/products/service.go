@@ -341,7 +341,7 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 		return mapDomainError(err)
 	}
 
-	if err := product.Delete(); err != nil {
+	if err := product.Delete(params.Reason); err != nil {
 		return mapDomainError(err)
 	}
 

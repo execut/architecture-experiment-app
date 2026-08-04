@@ -586,6 +586,7 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
 	case domain.ProductDeleted:
 		eventType = "product_deleted"
 		payload = map[string]any{
+			"reason":  e.Reason,
 			"version": event.Version().Value(),
 		}
 	case domain.ProductRestored:
