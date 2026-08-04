@@ -455,6 +455,36 @@ func (r *repository) ListProducts(ctx context.Context, filter domain.ProductFilt
     return r.scanProductRows(rows)
 }
 
+func (r *repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (domain.ModerationStats, error) {
+    var stats domain.ModerationStats
+
+    err := r.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM product WHERE created_at >= $1::date AND created_at <= $2::date`,
+        dateFrom, dateTo,
+    ).Scan(&stats.TotalCreated)
+    if err != nil {
+        return stats, err
+    }
+
+    err = r.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM event WHERE event = 'product_approved' AND created_at >= $1::date AND created_at <= $2::date`,
+        dateFrom, dateTo,
+    ).Scan(&stats.TotalApproved)
+    if err != nil {
+        return stats, err
+    }
+
+    err = r.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM event WHERE event = 'product_rejected' AND created_at >= $1::date AND created_at <= $2::date`,
+        dateFrom, dateTo,
+    ).Scan(&stats.TotalRejected)
+    if err != nil {
+        return stats, err
+    }
+
+    return stats, nil
+}
+
 func (r *repository) productOrderBy(filter domain.ProductFilter) string {
     column := "id"
     switch filter.SortBy {

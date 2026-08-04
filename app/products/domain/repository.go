@@ -12,6 +12,13 @@ type ProductFilter struct {
     SortOrder string
 }
 
+// ModerationStats — статистика модерации за период.
+type ModerationStats struct {
+    TotalCreated  uint64
+    TotalApproved uint64
+    TotalRejected uint64
+}
+
 // Repository — интерфейс для загрузки и сохранения агрегата Product.
 type Repository interface {
     Load(ctx context.Context, product *Product) error
@@ -21,4 +28,5 @@ type Repository interface {
     RejectedProducts(ctx context.Context) ([]Product, error)
     ListProducts(ctx context.Context, filter ProductFilter) ([]Product, error)
     SearchProducts(ctx context.Context, query string) ([]Product, error)
+    ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
 }
