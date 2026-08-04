@@ -121,7 +121,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductAlreadyChanged
     }
 
-    return nil
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]any{"name": params.Name})
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
@@ -138,14 +138,23 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         reason = string(contract.ProductApproveReasonModerator)
     }
 
-    _, err := s.pool.Exec(ctx,
-        `UPDATE product SET status = $1, approve_reason = $2 WHERE id = $3`,
-        contract.ProductStatusApproved, reason, params.ProductID)
-    if err != nil {
+    var name string
+    if err := s.pool.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`, params.ProductID).Scan(&name); err != nil {
         return err
     }
 
-    return nil
+    if _, err := s.pool.Exec(ctx,
+        `UPDATE product SET status = $1, approve_reason = $2 WHERE id = $3`,
+        contract.ProductStatusApproved, reason, params.ProductID); err != nil {
+        return err
+    }
+
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductApproved, map[string]any{
+        "name":           name,
+        "moderator_id":   params.ModeratorID,
+        "approve_reason": reason,
+    })
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
@@ -154,14 +163,23 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         reason = string(contract.ProductRejectionReasonModerator)
     }
 
-    _, err := s.pool.Exec(ctx,
-        `UPDATE product SET status = $1, rejection_reason = $2 WHERE id = $3`,
-        contract.ProductStatusRejected, reason, params.ProductID)
-    if err != nil {
+    var name string
+    if err := s.pool.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`, params.ProductID).Scan(&name); err != nil {
         return err
     }
 
-    return nil
+    if _, err := s.pool.Exec(ctx,
+        `UPDATE product SET status = $1, rejection_reason = $2 WHERE id = $3`,
+        contract.ProductStatusRejected, reason, params.ProductID); err != nil {
+        return err
+    }
+
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductRejected, map[string]any{
+        "name":             name,
+        "moderator_id":     params.ModeratorID,
+        "rejection_reason": reason,
+    })
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
@@ -213,6 +231,10 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
     rows, err := s.pool.Query(ctx,
         `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
         params.ProductID)
@@ -234,15 +256,19 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         row.Event = contract.ProductEvent(event)
 
         var data struct {
-            Name          string `json:"name"`
-            ApproveReason string `json:"approve_reason"`
+            Name            string `json:"name"`
+            ModeratorID     string `json:"moderator_id"`
+            ApproveReason   string `json:"approve_reason"`
+            RejectionReason string `json:"rejection_reason"`
         }
         if err := json.Unmarshal(payload, &data); err != nil {
             return nil, err
         }
 
         row.Name = data.Name
+        row.ModeratorID = data.ModeratorID
         row.ApproveReason = contract.ProductApproveReason(data.ApproveReason)
+        row.RejectionReason = contract.ProductRejectionReason(data.RejectionReason)
         result = append(result, row)
     }
 
