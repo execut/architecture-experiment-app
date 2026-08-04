@@ -96,6 +96,11 @@ func (p *Product) UpdateName(newName string) error {
     p.Name = newName
     p.Version++
 
+    if p.Status == ProductStatusApproved {
+        p.Status = ProductStatusPending
+        p.ApproveReason = ""
+    }
+
     p.events = append(p.events, Event{
         ID:   uuid.NewString(),
         Type: EventProductUpdated,
