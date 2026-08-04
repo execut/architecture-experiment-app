@@ -169,7 +169,7 @@ func (r *ProductRepository) GetWithVersion(ctx context.Context, productID uuid.U
     return product, version, nil
 }
 
-func (r *ProductRepository) UpdateName(ctx context.Context, productID uuid.UUID, name string, version int) error {
+func (r *ProductRepository) UpdateName(ctx context.Context, productID uuid.UUID, name string, version int, resetModeration bool) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -178,11 +178,25 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID uuid.UUID,
         _ = tx.Rollback(ctx)
     }()
 
-    tag, err := tx.Exec(ctx, `
-        UPDATE product
-        SET name = $1, version = version + 1, updated_at = NOW()
-        WHERE id = $2 AND version = $3
-    `, name, productID, version)
+    var tag pgconn.CommandTag
+    if resetModeration {
+        tag, err = tx.Exec(ctx, `
+            UPDATE product
+            SET name = $1,
+                status = 'pending',
+                approve_reason = '',
+                rejection_reason = '',
+                version = version + 1,
+                updated_at = NOW()
+            WHERE id = $2 AND version = $3
+        `, name, productID, version)
+    } else {
+        tag, err = tx.Exec(ctx, `
+            UPDATE product
+            SET name = $1, version = version + 1, updated_at = NOW()
+            WHERE id = $2 AND version = $3
+        `, name, productID, version)
+    }
     if err != nil {
         return err
     }
