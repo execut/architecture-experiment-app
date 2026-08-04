@@ -88,7 +88,21 @@ func normalizeName(name string) string {
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
-    return nil
+    productID, err := uuid.Parse(params.ProductID)
+    if err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    _, version, err := s.productRepository.GetWithVersion(ctx, productID)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.UpdatePrice(ctx, productID, params.Price, version)
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
