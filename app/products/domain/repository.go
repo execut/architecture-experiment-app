@@ -9,4 +9,5 @@ type Repository interface {
     LoadHistory(ctx context.Context, productID string) ([]HistoryEntry, error)
     PendingProducts(ctx context.Context) ([]Product, error)
     RejectedProducts(ctx context.Context) ([]Product, error)
+    ListProducts(ctx context.Context, status string) ([]Product, error)
 }

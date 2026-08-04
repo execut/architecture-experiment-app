@@ -330,9 +330,13 @@ func (r *repository) RejectedProducts(ctx context.Context) ([]domain.Product, er
     return r.productsByStatus(ctx, "rejected")
 }
 
+func (r *repository) ListProducts(ctx context.Context, status string) ([]domain.Product, error) {
+    return r.productsByStatus(ctx, status)
+}
+
 func (r *repository) productsByStatus(ctx context.Context, status string) ([]domain.Product, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT id, user_id, name, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = $1 ORDER BY id`,
+        `SELECT id, user_id, name, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE $1 = '' OR status = $1 ORDER BY id`,
         status,
     )
     if err != nil {
