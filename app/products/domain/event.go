@@ -9,10 +9,11 @@ type ProductCreated struct {
 
 // ProductLoaded — событие о загрузке текущего состояния товара из хранилища.
 type ProductLoaded struct {
-    ID     string
-    UserID string
-    Name   string
-    Status ProductStatus
+    ID            string
+    UserID        string
+    Name          string
+    Status        ProductStatus
+    ApproveReason ProductApproveReason
 }
 
 // ProductUpdated — событие об обновлении названия товара.
@@ -20,4 +21,11 @@ type ProductUpdated struct {
     ID     string
     UserID string
     Name   string
+}
+
+// ProductApproved — событие об одобрении товара.
+type ProductApproved struct {
+    ID          string
+    ModeratorID string
+    Reason      ProductApproveReason
 }

@@ -17,6 +17,7 @@ var (
     ErrProductAlreadyExists = errors.New("product already exists")
     ErrProductNameNotChanged = errors.New("product name has not changed")
     ErrProductAlreadyChanged = errors.New("product already changed by other request")
+    ErrProductAlreadyApproved = errors.New("product already approved")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -24,17 +25,25 @@ var _ eventsdomain.Entity = (*Product)(nil)
 type ProductStatus string
 
 const (
-    ProductStatusPending ProductStatus = "pending"
+    ProductStatusPending  ProductStatus = "pending"
+    ProductStatusApproved ProductStatus = "approved"
+)
+
+type ProductApproveReason string
+
+const (
+    ProductApproveReasonModerator ProductApproveReason = "Moderator"
 )
 
 // Product — агрегат товара.
 type Product struct {
-    id      string
-    userID  string
-    name    string
-    status  ProductStatus
-    version int64
-    events  []eventsdomain.Event
+    id            string
+    userID        string
+    name          string
+    status        ProductStatus
+    approveReason ProductApproveReason
+    version       int64
+    events        []eventsdomain.Event
 }
 
 // NewProduct создаёт агрегат только по идентификатору. Создание самого товара
@@ -81,6 +90,24 @@ func (p *Product) UpdateName(userID, name string) error {
     return nil
 }
 
+// Approve одобряет товар модератором с указанной причиной.
+func (p *Product) Approve(moderatorID, reason string) error {
+    if p.status != ProductStatusPending {
+        return ErrProductAlreadyApproved
+    }
+    if reason == "" {
+        reason = string(ProductApproveReasonModerator)
+    }
+
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductApproved{
+        ID:          p.id,
+        ModeratorID: moderatorID,
+        Reason:      ProductApproveReason(reason),
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventsdomain.Event {
     return p.events
 }
@@ -97,9 +124,13 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.userID = e.UserID
         p.name = e.Name
         p.status = e.Status
+        p.approveReason = e.ApproveReason
     case ProductUpdated:
         p.userID = e.UserID
         p.name = e.Name
+    case ProductApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = e.Reason
     }
 
     p.version = event.Version()
@@ -124,6 +155,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Status() ProductStatus {
     return p.status
+}
+
+func (p *Product) ApproveReason() ProductApproveReason {
+    return p.approveReason
 }
 
 func (p *Product) Version() int64 {

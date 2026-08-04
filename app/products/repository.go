@@ -26,17 +26,18 @@ func newRepository(pool *pgxpool.Pool) *repository {
 
 func (r *repository) Load(ctx context.Context, product *domain.Product) error {
     var (
-        id      string
-        userID  string
-        name    string
-        status  domain.ProductStatus
-        version int64
+        id            string
+        userID        string
+        name          string
+        status        domain.ProductStatus
+        approveReason domain.ProductApproveReason
+        version       int64
     )
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, user_id, name, status, version FROM product WHERE id = $1`,
+        `SELECT id, user_id, name, status, COALESCE(approve_reason, ''), version FROM product WHERE id = $1`,
         product.ID(),
-    ).Scan(&id, &userID, &name, &status, &version)
+    ).Scan(&id, &userID, &name, &status, &approveReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return domain.ErrProductNotFound
     }
@@ -45,10 +46,11 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
     }
 
     product.AddAndApplyEvent(eventsdomain.NewEvent(version, domain.ProductLoaded{
-        ID:     id,
-        UserID: userID,
-        Name:   name,
-        Status: status,
+        ID:            id,
+        UserID:        userID,
+        Name:          name,
+        Status:        status,
+        ApproveReason: approveReason,
     }))
     product.CleanEventList()
 
@@ -64,6 +66,10 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
             }
         case domain.ProductUpdated:
             if err := r.saveUpdatedProduct(ctx, e, event.Version()); err != nil {
+                return err
+            }
+        case domain.ProductApproved:
+            if err := r.saveApprovedProduct(ctx, e, event.Version()); err != nil {
                 return err
             }
         }
@@ -126,6 +132,25 @@ func (r *repository) saveUpdatedProduct(
     }
 
     return r.saveEvent(ctx, event.ID, "product_updated", event)
+}
+
+func (r *repository) saveApprovedProduct(
+    ctx context.Context,
+    event domain.ProductApproved,
+    version int64,
+) error {
+    tag, err := r.pool.Exec(ctx,
+        `UPDATE product SET status = 'approved', approve_reason = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+        string(event.Reason), event.ID, version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    return r.saveEvent(ctx, event.ID, "product_approved", event)
 }
 
 func (r *repository) mapSaveError(err error) error {
