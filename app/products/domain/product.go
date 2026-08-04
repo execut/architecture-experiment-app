@@ -142,14 +142,31 @@ func (p *Product) UpdateQuantity(quantity uint64) {
         Quantity: quantity,
     })
 }
-
-func (p *Product) UpdateName(newName string) error {    newName = normalizeName(newName)
+func (p *Product) UpdateDetails(newName string, newCategory *string, newPrice, newQuantity *uint64, newDescription *string) error {
+    newName = normalizeName(newName)
 
     if newName == p.Name {
         return ErrProductNameNotChanged
     }
 
     p.Name = newName
+
+    if newCategory != nil {
+        p.Category = *newCategory
+    }
+
+    if newPrice != nil {
+        p.Price = *newPrice
+    }
+
+    if newQuantity != nil {
+        p.Quantity = *newQuantity
+    }
+
+    if newDescription != nil {
+        p.Description = *newDescription
+    }
+
     p.Version++
 
     if p.Status == ProductStatusApproved {

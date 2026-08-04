@@ -50,7 +50,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return mapUpdateProductError(err)
     }
 
-    if err := product.UpdateName(params.Name); err != nil {
+    if err := product.UpdateDetails(params.Name, params.NewCategory, params.NewPrice, params.NewQuantity, params.NewDescription); err != nil {
         return mapUpdateProductError(err)
     }
 
