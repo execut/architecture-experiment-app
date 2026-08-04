@@ -152,14 +152,15 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
-    _, err := s.pool.Exec(ctx,
+    if _, err := s.pool.Exec(ctx,
         `UPDATE product SET quantity = $1 WHERE id = $2`,
-        params.Quantity, params.ProductID)
-    if err != nil {
+        params.Quantity, params.ProductID); err != nil {
         return err
     }
 
-    return nil
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductQuantityChanged, map[string]any{
+        "quantity": params.Quantity,
+    })
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
@@ -382,12 +383,17 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
         row.ID = id
         row.Event = contract.ProductEvent(event)
+        if row.Event == contract.EventProductPriceChanged || row.Event == contract.EventProductQuantityChanged {
+            row.ID = ""
+        }
 
         var data struct {
             Name            string `json:"name"`
             ModeratorID     string `json:"moderator_id"`
             ApproveReason   string `json:"approve_reason"`
             RejectionReason string `json:"rejection_reason"`
+            Price           uint64 `json:"price"`
+            Quantity        uint64 `json:"quantity"`
         }
         if err := json.Unmarshal(payload, &data); err != nil {
             return nil, err
@@ -397,6 +403,8 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         row.ModeratorID = data.ModeratorID
         row.ApproveReason = contract.ProductApproveReason(data.ApproveReason)
         row.RejectionReason = contract.ProductRejectionReason(data.RejectionReason)
+        row.Price = data.Price
+        row.Quantity = data.Quantity
         result = append(result, row)
     }
 
