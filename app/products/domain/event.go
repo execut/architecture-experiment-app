@@ -9,6 +9,7 @@ const (
     EventProductRejected       EventType = "product_rejected"
     EventProductUpdated        EventType = "product_updated"
     EventProductQuantityChanged EventType = "product_quantity_changed"
+    EventProductPriceChanged   EventType = "product_price_changed"
 )
 
 type Event struct {

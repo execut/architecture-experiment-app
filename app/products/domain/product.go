@@ -108,6 +108,11 @@ func (p *Product) Events() []Event {
 func (p *Product) UpdatePrice(price uint64) {
     p.Price = price
     p.Version++
+
+    p.events = append(p.events, Event{
+        Type:  EventProductPriceChanged,
+        Price: price,
+    })
 }
 
 func (p *Product) UpdateQuantity(quantity uint64) {
