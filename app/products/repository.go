@@ -6,6 +6,7 @@ import (
 
     "architecture-bricks/app/products/domain"
 
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -38,4 +39,19 @@ func (r *Repository) Create(ctx context.Context, product *domain.Product) error 
     }
 
     return nil
+}
+
+func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Product, error) {
+    var product domain.Product
+    err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, version FROM product WHERE id = $1`, id).
+        Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return nil, domain.ErrProductNotFound
+    }
+
+    if err != nil {
+        return nil, err
+    }
+
+    return &product, nil
 }
