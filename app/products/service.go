@@ -313,7 +313,31 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, '') FROM product`
+    var args []any
+    if params.Status != "" {
+        query += ` WHERE status = $1`
+        args = append(args, params.Status)
+    }
+    query += ` ORDER BY created_at, id`
+
+    rows, err := s.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+    for rows.Next() {
+        var product contract.Product
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
