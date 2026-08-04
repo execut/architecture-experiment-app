@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
     "strings"
 
     "architecture-bricks/contract"
@@ -343,11 +344,22 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, '') FROM product`
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), category FROM product`
+    var conditions []string
     var args []any
+    argIdx := 1
     if params.Status != "" {
-        query += ` WHERE status = $1`
+        conditions = append(conditions, fmt.Sprintf("status = $%d", argIdx))
         args = append(args, params.Status)
+        argIdx++
+    }
+    if params.Category != "" {
+        conditions = append(conditions, fmt.Sprintf("category = $%d", argIdx))
+        args = append(args, params.Category)
+        argIdx++
+    }
+    if len(conditions) > 0 {
+        query += ` WHERE ` + strings.Join(conditions, ` AND `)
     }
     query += ` ORDER BY created_at, id`
 
@@ -360,7 +372,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
     var products []contract.Product
     for rows.Next() {
         var product contract.Product
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.Category); err != nil {
             return nil, err
         }
 
