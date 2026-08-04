@@ -360,9 +360,18 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at, id`,
-        contract.ProductStatusPending)
+    query := `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at, id`
+    var args []any = []any{contract.ProductStatusPending}
+    if params.Limit > 0 {
+        offset := uint64(0)
+        if params.Page > 1 {
+            offset = (params.Page - 1) * params.Limit
+        }
+        query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
+        args = append(args, params.Limit, offset)
+    }
+
+    rows, err := s.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
