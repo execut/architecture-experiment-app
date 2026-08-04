@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -43,13 +44,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
-    autoApprove := params.Name == "Кот" || params.Name == "Собака"
+    autoApprove := name == "Кот" || name == "Собака"
 
-    return s.productRepository.Create(ctx, productID, userID, params.Name, autoApprove)
+    return s.productRepository.Create(ctx, productID, userID, name, autoApprove)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -62,7 +64,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
@@ -71,13 +74,17 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if product.Name == params.Name {
+    if product.Name == name {
         return contract.ErrProductNameNotChanged
     }
 
     resetModeration := product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected
 
-    return s.productRepository.UpdateName(ctx, productID, params.Name, version, resetModeration)
+    return s.productRepository.UpdateName(ctx, productID, name, version, resetModeration)
+}
+
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
