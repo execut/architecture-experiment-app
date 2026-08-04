@@ -121,6 +121,14 @@ func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.U
 }
 
 func (r *ProductRepository) ListPending(ctx context.Context) ([]contract.Product, error) {
+    return r.listByStatus(ctx, "pending")
+}
+
+func (r *ProductRepository) ListRejected(ctx context.Context) ([]contract.Product, error) {
+    return r.listByStatus(ctx, "rejected")
+}
+
+func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id,
                user_id,
@@ -134,8 +142,8 @@ func (r *ProductRepository) ListPending(ctx context.Context) ([]contract.Product
                low_stock_threshold,
                description
         FROM product
-        WHERE status = 'pending'
-    `)
+        WHERE status = $1
+    `, status)
     if err != nil {
         return nil, err
     }

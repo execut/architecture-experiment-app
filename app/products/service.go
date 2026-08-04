@@ -213,7 +213,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+    return s.productRepository.ListRejected(ctx)
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
