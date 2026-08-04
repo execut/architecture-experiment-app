@@ -291,7 +291,25 @@ func (s *Service) scanProducts(rows pgx.Rows) ([]contract.Product, error) {
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+    rows, err := s.pool.Query(ctx,
+        `SELECT id, name, user_id, status, COALESCE(rejection_reason, '') FROM product WHERE status = $1 ORDER BY created_at, id`,
+        contract.ProductStatusRejected)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+    for rows.Next() {
+        var product contract.Product
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.RejectionReason); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
