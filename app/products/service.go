@@ -62,6 +62,22 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    product, err := s.repository.GetByID(ctx, params.ProductID)
+    if err != nil {
+        return mapApproveProductError(err)
+    }
+
+    reason := domain.ProductApproveReasonModerator
+    if params.Reason != "" {
+        reason = domain.ProductApproveReason(params.Reason)
+    }
+
+    product.Approve(reason)
+
+    if err := s.repository.Update(ctx, product); err != nil {
+        return mapApproveProductError(err)
+    }
+
     return nil
 }
 
@@ -92,10 +108,11 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     return contract.Product{
-        ID:     product.ID,
-        Name:   product.Name,
-        UserID: product.UserID,
-        Status: contract.ProductStatus(product.Status),
+        ID:            product.ID,
+        Name:          product.Name,
+        UserID:        product.UserID,
+        Status:        contract.ProductStatus(product.Status),
+        ApproveReason: contract.ProductApproveReason(product.ApproveReason),
     }, nil
 }
 
@@ -152,6 +169,17 @@ func mapUpdateProductError(err error) error {
         return contract.ErrProductNotFound
     case errors.Is(err, domain.ErrProductNameNotChanged):
         return contract.ErrProductNameNotChanged
+    case errors.Is(err, domain.ErrProductAlreadyChanged):
+        return contract.ErrProductAlreadyChanged
+    default:
+        return err
+    }
+}
+
+func mapApproveProductError(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrProductNotFound):
+        return contract.ErrProductNotFound
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:
