@@ -5,6 +5,7 @@ import (
     "encoding/json"
     "errors"
     "fmt"
+    "time"
 
     "architecture-bricks/app/products/domain"
     eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
@@ -37,9 +38,9 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
     }()
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, version)
-        VALUES ($1, $2, $3, $4, $5)
-    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.Version().Value())
+        INSERT INTO product (id, name, user_id, status, approve_reason, version)
+        VALUES ($1, $2, $3, $4, $5, $6)
+    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -49,8 +50,8 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
         return fmt.Errorf("insert product: %w", err)
     }
 
-    for _, event := range product.EventList() {
-        if err := insertEvent(ctx, tx, product.ID(), event); err != nil {
+    for i, event := range product.EventList() {
+        if err := insertEvent(ctx, tx, product.ID(), event, i); err != nil {
             return err
         }
     }
@@ -144,8 +145,8 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
         return domain.ErrProductAlreadyChanged
     }
 
-    for _, event := range product.EventList() {
-        if err := insertEvent(ctx, tx, product.ID(), event); err != nil {
+    for i, event := range product.EventList() {
+        if err := insertEvent(ctx, tx, product.ID(), event, i); err != nil {
             return err
         }
     }
@@ -159,7 +160,72 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
     return nil
 }
 
-func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, event eventdomain.Event) error {
+func (r *productRepository) History(ctx context.Context, productID domain.ProductID) ([]domain.HistoryRow, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at, id
+    `, productID.String())
+    if err != nil {
+        return nil, fmt.Errorf("query history: %w", err)
+    }
+
+    defer rows.Close()
+
+    var history []domain.HistoryRow
+
+    for rows.Next() {
+        var eventType string
+        var payloadJSON []byte
+
+        if err := rows.Scan(&eventType, &payloadJSON); err != nil {
+            return nil, fmt.Errorf("scan history: %w", err)
+        }
+
+        var payload map[string]any
+        if err := json.Unmarshal(payloadJSON, &payload); err != nil {
+            return nil, fmt.Errorf("unmarshal history payload: %w", err)
+        }
+
+        row := domain.HistoryRow{
+            Event: eventType,
+            Name:  stringValue(payload["name"]),
+        }
+
+        if approveReason := stringValue(payload["approve_reason"]); approveReason != "" {
+            row.ApproveReason = approveReason
+        }
+        if rejectionReason := stringValue(payload["rejection_reason"]); rejectionReason != "" {
+            row.RejectionReason = rejectionReason
+        }
+        if moderatorID := stringValue(payload["moderator_id"]); moderatorID != "" {
+            row.ModeratorID = moderatorID
+        }
+
+        history = append(history, row)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, fmt.Errorf("iterate history: %w", err)
+    }
+
+    return history, nil
+}
+
+func stringValue(value any) string {
+    if value == nil {
+        return ""
+    }
+
+    if s, ok := value.(string); ok {
+        return s
+    }
+
+    return ""
+}
+
+func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, event eventdomain.Event, index int) error {
     var eventType string
     var payload any
 
@@ -192,6 +258,13 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "rejection_reason": e.RejectionReason.Value(),
             "version":          event.Version().Value(),
         }
+    case domain.ProductAutoApproved:
+        eventType = "product_auto_approved"
+        payload = map[string]any{
+            "name":           e.Name.Value(),
+            "approve_reason": e.ApproveReason.Value(),
+            "version":        event.Version().Value(),
+        }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())
     }
@@ -201,10 +274,12 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
         return fmt.Errorf("marshal event payload: %w", err)
     }
 
+    createdAt := time.Now().Add(time.Duration(index) * time.Microsecond)
+
     _, err = tx.Exec(ctx, `
-        INSERT INTO event (id, entry_id, event, payload)
-        VALUES ($1, $2, $3, $4)
-    `, uuid.NewString(), productID.String(), eventType, payloadJSON)
+        INSERT INTO event (id, entry_id, event, payload, created_at)
+        VALUES ($1, $2, $3, $4, $5)
+    `, uuid.NewString(), productID.String(), eventType, payloadJSON, createdAt)
     if err != nil {
         return fmt.Errorf("insert event: %w", err)
     }

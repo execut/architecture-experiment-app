@@ -32,6 +32,17 @@ func (p *Product) Create(userID UserID, name ProductName) {
         UserID:    userID,
         Name:      name,
     }))
+
+    if isAutoApprovable(name) {
+        p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductAutoApproved{
+            Name:          name,
+            ApproveReason: NewAutoApproveReason(),
+        }))
+    }
+}
+
+func isAutoApprovable(name ProductName) bool {
+    return name.Value() == "Кот" || name.Value() == "Собака"
 }
 
 func (p *Product) Rename(name ProductName) error {
@@ -91,6 +102,10 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
     case ProductRejected:
         p.status = StatusRejected
         p.rejectionReason = payload.RejectionReason
+    case ProductAutoApproved:
+        p.status = StatusApproved
+        p.approveReason = payload.ApproveReason
+        p.name = payload.Name
     }
 
     p.version = event.Version()

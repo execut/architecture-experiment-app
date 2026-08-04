@@ -23,3 +23,9 @@ type ProductRejected struct {
     ModeratorID     ModeratorID
     RejectionReason RejectionReason
 }
+
+// ProductAutoApproved — событие автоматического одобрения товара.
+type ProductAutoApproved struct {
+    Name          ProductName
+    ApproveReason ApproveReason
+}
