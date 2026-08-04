@@ -33,6 +33,8 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
         description     string
         price           uint64
         quantity        uint64
+        createdAt       string
+        updatedAt       string
         status          domain.ProductStatus
         approveReason   domain.ProductApproveReason
         rejectionReason domain.ProductRejectionReason
@@ -40,9 +42,9 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
     )
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, user_id, name, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`,
+        `SELECT id, user_id, name, category, description, price, quantity, created_at::text, COALESCE(updated_at::text, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`,
         product.ID(),
-    ).Scan(&id, &userID, &name, &category, &description, &price, &quantity, &status, &approveReason, &rejectionReason, &version)
+    ).Scan(&id, &userID, &name, &category, &description, &price, &quantity, &createdAt, &updatedAt, &status, &approveReason, &rejectionReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return domain.ErrProductNotFound
     }
@@ -58,6 +60,8 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
         Description:     description,
         Price:           price,
         Quantity:        quantity,
+        CreatedAt:       createdAt,
+        UpdatedAt:       updatedAt,
         Status:          status,
         ApproveReason:   approveReason,
         RejectionReason: rejectionReason,
@@ -128,7 +132,7 @@ func (r *repository) saveCreatedProduct(
     version int64,
 ) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, category, description, price, quantity, version) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8)`,
+        `INSERT INTO product (id, name, user_id, status, category, description, price, quantity, updated_at, version) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, NOW(), $8)`,
         event.ID, event.Name, event.UserID, event.Category, event.Description, event.Price, event.Quantity, version,
     )
     if err != nil {

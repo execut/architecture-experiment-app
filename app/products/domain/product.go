@@ -73,6 +73,8 @@ type Product struct {
     price          uint64
     quantity       uint64
     description    string
+    createdAt      string
+    updatedAt      string
     status         ProductStatus
     approveReason  ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -317,6 +319,8 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.price = e.Price
         p.quantity = e.Quantity
         p.description = e.Description
+        p.createdAt = e.CreatedAt
+        p.updatedAt = e.UpdatedAt
         p.status = e.Status
         p.approveReason = e.ApproveReason
         p.rejectionReason = e.RejectionReason
@@ -391,6 +395,14 @@ func (p *Product) Quantity() uint64 {
 
 func (p *Product) Description() string {
     return p.description
+}
+
+func (p *Product) CreatedAt() string {
+    return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+    return p.updatedAt
 }
 
 func (p *Product) Status() ProductStatus {

@@ -49,6 +49,8 @@ type ProductLoaded struct {
     Description     string
     Price           uint64
     Quantity        uint64
+    CreatedAt       string
+    UpdatedAt       string
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
