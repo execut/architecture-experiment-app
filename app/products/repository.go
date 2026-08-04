@@ -123,8 +123,18 @@ func (r *Repository) Update(ctx context.Context, product *domain.Product) error 
     return tx.Commit(ctx)
 }
 
-func (r *Repository) GetHistory(ctx context.Context, productID string) ([]domain.Event, error) {
-    rows, err := r.pool.Query(ctx, `SELECT payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`, productID)
+func (r *Repository) GetHistory(ctx context.Context, productID string, eventType domain.EventType) ([]domain.Event, error) {
+    query := `SELECT payload FROM event WHERE entry_id = $1`
+    args := []any{productID}
+
+    if eventType != "" {
+        query += ` AND event = $2`
+        args = append(args, eventType)
+    }
+
+    query += ` ORDER BY created_at ASC`
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
