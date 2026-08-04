@@ -117,6 +117,10 @@ func (p *Product) Delete(reason string) error {
 		return ErrProductAlreadyDeleted
 	}
 
+	if p.status == StatusBlocked {
+		return ErrProductBlocked
+	}
+
 	p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductDeleted{
 		Reason: reason,
 	}))
