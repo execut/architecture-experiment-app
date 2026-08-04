@@ -2,21 +2,79 @@ package products
 
 import (
     "context"
+    "errors"
+    "fmt"
 
+    "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
+
+    "github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    pool       *pgxpool.Pool
+    repository domain.Repository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    pool, err := pgxpool.New(ctx, databaseURL)
+    if err != nil {
+        return nil, fmt.Errorf("create connection pool: %w", err)
+    }
+
+    if err := pool.Ping(ctx); err != nil {
+        pool.Close()
+
+        return nil, fmt.Errorf("ping database: %w", err)
+    }
+
+    return &Service{
+        pool:       pool,
+        repository: newProductRepository(pool),
+    }, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    userID, err := domain.NewUserID(params.UserID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    name, err := domain.NewProductName(params.Name)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    product := domain.NewProduct(productID)
+    product.Create(userID, name)
+
+    if err := s.repository.Create(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
+}
+
+func mapDomainError(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrInvalidProductID):
+        return contract.ErrInvalidProductID
+    case errors.Is(err, domain.ErrInvalidUserID):
+        return contract.ErrInvalidUserID
+    case errors.Is(err, domain.ErrProductNameRequired):
+        return contract.ErrProductNameRequired
+    case errors.Is(err, domain.ErrProductAlreadyExists):
+        return contract.ErrProductAlreadyExists
+    default:
+        return err
+    }
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {

@@ -1,0 +1,8 @@
+package domain
+
+import "context"
+
+// Repository — интерфейс репозитория агрегата Product.
+type Repository interface {
+    Create(ctx context.Context, product *Product) error
+}

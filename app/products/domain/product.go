@@ -1,0 +1,74 @@
+package domain
+
+import (
+    eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+    versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
+)
+
+var _ eventdomain.Entity = (*Product)(nil)
+
+// Product — агрегат товара.
+type Product struct {
+    id      ProductID
+    userID  UserID
+    name    ProductName
+    status  ProductStatus
+    version versiondomain.Version
+    events  []eventdomain.Event
+}
+
+func NewProduct(id ProductID) *Product {
+    return &Product{
+        id:      id,
+        version: versiondomain.NewInitialVersion(),
+    }
+}
+
+func (p *Product) Create(userID UserID, name ProductName) {
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductCreated{
+        ProductID: p.id,
+        UserID:    userID,
+        Name:      name,
+    }))
+}
+
+func (p *Product) EventList() []eventdomain.Event {
+    return p.events
+}
+
+func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
+    switch payload := event.Payload().(type) {
+    case ProductCreated:
+        p.id = payload.ProductID
+        p.userID = payload.UserID
+        p.name = payload.Name
+        p.status = StatusPending
+    }
+
+    p.version = event.Version()
+    p.events = append(p.events, event)
+}
+
+func (p *Product) CleanEventList() {
+    p.events = nil
+}
+
+func (p *Product) ID() ProductID {
+    return p.id
+}
+
+func (p *Product) UserID() UserID {
+    return p.userID
+}
+
+func (p *Product) Name() ProductName {
+    return p.name
+}
+
+func (p *Product) Status() ProductStatus {
+    return p.status
+}
+
+func (p *Product) Version() versiondomain.Version {
+    return p.version
+}
