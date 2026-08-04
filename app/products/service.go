@@ -123,6 +123,8 @@ func mapDomainError(err error) error {
 		return contract.ErrProductNameTooLong
 	case errors.Is(err, domain.ErrProductNameInvalidChars):
 		return contract.ErrProductNameInvalidChars
+	case errors.Is(err, domain.ErrProductPriceExceeded):
+		return contract.ErrProductPriceExceeded
 	default:
 		return err
 	}

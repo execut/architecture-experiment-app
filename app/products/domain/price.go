@@ -1,14 +1,20 @@
 package domain
 
+const maxProductPrice = uint64(10000000)
+
 // Price — VO цены товара.
 type Price struct {
-    value uint64
+	value uint64
 }
 
 func NewPrice(value uint64) (Price, error) {
-    return Price{value: value}, nil
+	if value > maxProductPrice {
+		return Price{}, ErrProductPriceExceeded
+	}
+
+	return Price{value: value}, nil
 }
 
 func (p Price) Value() uint64 {
-    return p.value
+	return p.value
 }
