@@ -95,6 +95,16 @@ func (p *Product) Delete() error {
     return nil
 }
 
+func (p *Product) Restore() error {
+    if p.status != StatusDeleted {
+        return ErrProductNotDeleted
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductRestored{}))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventdomain.Event {
     return p.events
 }
@@ -128,6 +138,8 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.name = payload.Name
     case ProductDeleted:
         p.status = StatusDeleted
+    case ProductRestored:
+        p.status = StatusPending
     }
 
     p.version = event.Version()

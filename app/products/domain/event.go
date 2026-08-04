@@ -35,3 +35,7 @@ type ProductAutoApproved struct {
 // ProductDeleted — событие удаления товара.
 type ProductDeleted struct {
 }
+
+// ProductRestored — событие восстановления товара.
+type ProductRestored struct {
+}

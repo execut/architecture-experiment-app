@@ -324,6 +324,11 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
         payload = map[string]any{
             "version": event.Version().Value(),
         }
+    case domain.ProductRestored:
+        eventType = "product_restored"
+        payload = map[string]any{
+            "version": event.Version().Value(),
+        }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())
     }
