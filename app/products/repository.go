@@ -251,6 +251,7 @@ func (r *repository) LoadHistory(ctx context.Context, productID string) ([]domai
                 return nil, err
             }
             entry.ModeratorID = ev.ModeratorID
+            entry.Name = ev.Name
             entry.ApproveReason = ev.Reason
         case domain.EventProductAutoApproved:
             var ev domain.ProductAutoApproved
@@ -265,6 +266,7 @@ func (r *repository) LoadHistory(ctx context.Context, productID string) ([]domai
                 return nil, err
             }
             entry.ModeratorID = ev.ModeratorID
+            entry.Name = ev.Name
             entry.RejectionReason = ev.Reason
         }
 

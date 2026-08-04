@@ -49,6 +49,7 @@ type ProductUpdated struct {
 type ProductApproved struct {
     ID          string
     ModeratorID string
+    Name        string
     Reason      ProductApproveReason
 }
 
@@ -63,5 +64,6 @@ type ProductAutoApproved struct {
 type ProductRejected struct {
     ID          string
     ModeratorID string
+    Name        string
     Reason      ProductRejectionReason
 }
