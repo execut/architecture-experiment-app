@@ -12,6 +12,7 @@ const (
     EventProductDeleted      EventName = "product_deleted"
     EventProductRestored     EventName = "product_restored"
     EventProductPriceChanged EventName = "product_price_changed"
+    EventProductQuantityChanged EventName = "product_quantity_changed"
 )
 
 // HistoryEntry — запись истории действий с товаром.
@@ -94,4 +95,11 @@ type ProductPriceChanged struct {
     ID     string
     UserID string
     Price  uint64
+}
+
+// ProductQuantityChanged — событие об изменении количества товара на складе.
+type ProductQuantityChanged struct {
+    ID       string
+    UserID   string
+    Quantity uint64
 }

@@ -213,6 +213,17 @@ func (p *Product) UpdatePrice(userID string, price uint64) error {
     return nil
 }
 
+// UpdateQuantity обновляет количество товара на складе.
+func (p *Product) UpdateQuantity(userID string, quantity uint64) error {
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductQuantityChanged{
+        ID:       p.id,
+        UserID:   userID,
+        Quantity: quantity,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventsdomain.Event {
     return p.events
 }
@@ -262,6 +273,8 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.rejectionReason = ""
     case ProductPriceChanged:
         p.price = e.Price
+    case ProductQuantityChanged:
+        p.quantity = e.Quantity
     }
 
     p.version = event.Version()
