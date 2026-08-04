@@ -366,6 +366,20 @@ func (r *repository) LoadHistory(ctx context.Context, productID string) ([]domai
             entry.ModeratorID = ev.ModeratorID
             entry.Name = ev.Name
             entry.RejectionReason = ev.Reason
+        case domain.EventProductPriceChanged:
+            var ev domain.ProductPriceChanged
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.ID = ""
+            entry.Price = ev.Price
+        case domain.EventProductQuantityChanged:
+            var ev domain.ProductQuantityChanged
+            if err := json.Unmarshal(payload, &ev); err != nil {
+                return nil, err
+            }
+            entry.ID = ""
+            entry.Quantity = ev.Quantity
         }
 
         entries = append(entries, entry)
