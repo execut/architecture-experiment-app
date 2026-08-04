@@ -223,9 +223,14 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     var name string
     var status contract.ProductStatus
+    var userID string
     if err := s.pool.QueryRow(ctx,
-        `SELECT name, status FROM product WHERE id = $1`, params.ProductID).Scan(&name, &status); err != nil {
+        `SELECT name, status, user_id FROM product WHERE id = $1`, params.ProductID).Scan(&name, &status, &userID); err != nil {
         return err
+    }
+
+    if userID == params.ModeratorID {
+        return contract.ErrSelfModeration
     }
 
     if status == contract.ProductStatusApproved {
