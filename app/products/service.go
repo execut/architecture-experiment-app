@@ -254,6 +254,8 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     reason := params.Reason
     if reason == "" {
         reason = string(contract.ProductRejectionReasonModerator)
+    } else if utf8.RuneCountInString(reason) < 10 {
+        return contract.ErrRejectReasonTooShort
     }
 
     var name string
