@@ -95,6 +95,18 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    reason := params.Reason
+    if reason == "" {
+        reason = string(contract.ProductApproveReasonModerator)
+    }
+
+    _, err := s.pool.Exec(ctx,
+        `UPDATE product SET status = $1, approve_reason = $2 WHERE id = $3`,
+        contract.ProductStatusApproved, reason, params.ProductID)
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -121,9 +133,9 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
     var product contract.Product
 
-    err := s.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status FROM product WHERE id = $1`,
-        params.ProductID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status)
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, name, user_id, status, COALESCE(approve_reason, '') FROM product WHERE id = $1`,
+		params.ProductID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
