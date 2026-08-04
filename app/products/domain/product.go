@@ -49,6 +49,7 @@ type Product struct {
     Category        string
     Price           uint64
     Quantity        uint64
+    LowStockThreshold uint64
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
@@ -56,7 +57,7 @@ type Product struct {
     events          []Event
 }
 
-func NewProduct(id, userID, name, category string, price, quantity uint64) (*Product, error) {
+func NewProduct(id, userID, name, category string, price, quantity, lowStockThreshold uint64) (*Product, error) {
     if _, err := uuid.Parse(id); err != nil {
         return nil, ErrInvalidProductID
     }
@@ -72,14 +73,15 @@ func NewProduct(id, userID, name, category string, price, quantity uint64) (*Pro
     }
 
     product := &Product{
-        ID:       id,
-        UserID:   userID,
-        Name:     name,
-        Category: category,
-        Price:    price,
-        Quantity: quantity,
-        Status:   ProductStatusPending,
-        Version:  1,
+        ID:                id,
+        UserID:            userID,
+        Name:              name,
+        Category:          category,
+        Price:             price,
+        Quantity:          quantity,
+        LowStockThreshold: lowStockThreshold,
+        Status:            ProductStatusPending,
+        Version:           1,
     }
 
     product.events = append(product.events, Event{
@@ -111,6 +113,11 @@ func (p *Product) UpdatePrice(price uint64) {
 func (p *Product) UpdateQuantity(quantity uint64) {
     p.Quantity = quantity
     p.Version++
+
+    p.events = append(p.events, Event{
+        Type:     EventProductQuantityChanged,
+        Quantity: quantity,
+    })
 }
 
 func (p *Product) UpdateName(newName string) error {    newName = normalizeName(newName)
