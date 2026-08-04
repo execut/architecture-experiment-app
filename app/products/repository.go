@@ -64,19 +64,20 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *productRepository) Load(ctx context.Context, product *domain.Product) error {
     var (
-        id             string
-        name           string
-        userID         string
-        status         string
-        approveReason  *string
-        version        int
+        id              string
+        name            string
+        userID          string
+        status          string
+        approveReason   *string
+        rejectionReason *string
+        version         int
     )
 
     err := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, version
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
         FROM product
         WHERE id = $1
-    `, product.ID().String()).Scan(&id, &name, &userID, &status, &approveReason, &version)
+    `, product.ID().String()).Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return domain.ErrProductNotFound
     }
@@ -106,6 +107,13 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
         }))
     }
 
+    if domain.ProductStatus(status) == domain.StatusRejected && rejectionReason != nil {
+        reasonVO, _ := domain.NewRejectionReason(*rejectionReason)
+        product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductRejected{
+            RejectionReason: reasonVO,
+        }))
+    }
+
     product.CleanEventList()
 
     return nil
@@ -125,9 +133,9 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = $3, version = version + 1, updated_at = NOW()
-        WHERE id = $4 AND version = $5
-    `, product.Name().Value(), product.Status().String(), product.ApproveReason().Value(), product.ID().String(), expectedVersion)
+        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1, updated_at = NOW()
+        WHERE id = $5 AND version = $6
+    `, product.Name().Value(), product.Status().String(), product.ApproveReason().Value(), product.RejectionReason().Value(), product.ID().String(), expectedVersion)
     if err != nil {
         return fmt.Errorf("update product: %w", err)
     }
@@ -176,6 +184,13 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "moderator_id":   e.ModeratorID.String(),
             "approve_reason": e.ApproveReason.Value(),
             "version":        event.Version().Value(),
+        }
+    case domain.ProductRejected:
+        eventType = "product_rejected"
+        payload = map[string]any{
+            "moderator_id":     e.ModeratorID.String(),
+            "rejection_reason": e.RejectionReason.Value(),
+            "version":          event.Version().Value(),
         }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())

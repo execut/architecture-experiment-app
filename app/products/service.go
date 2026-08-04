@@ -80,6 +80,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductAlreadyChanged
     case errors.Is(err, domain.ErrProductAlreadyApproved):
         return contract.ErrProductAlreadyApproved
+    case errors.Is(err, domain.ErrProductAlreadyRejected):
+        return contract.ErrProductAlreadyRejected
     default:
         return err
     }
@@ -158,6 +160,39 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    moderatorID, err := domain.NewModeratorID(params.ModeratorID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    reason := params.Reason
+    if reason == "" {
+        reason = string(contract.ProductRejectionReasonModerator)
+    }
+
+    rejectionReason, err := domain.NewRejectionReason(reason)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    product := domain.NewProduct(productID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.Reject(moderatorID, rejectionReason); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 
@@ -192,8 +227,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         ID:            product.ID().String(),
         Name:          product.Name().Value(),
         UserID:        product.UserID().String(),
-        Status:        contract.ProductStatus(product.Status().String()),
-        ApproveReason: contract.ProductApproveReason(product.ApproveReason().Value()),
+        Status:         contract.ProductStatus(product.Status().String()),
+        ApproveReason:  contract.ProductApproveReason(product.ApproveReason().Value()),
+        RejectionReason: contract.ProductRejectionReason(product.RejectionReason().Value()),
     }, nil
 }
 

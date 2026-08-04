@@ -14,6 +14,7 @@ type Product struct {
     name          ProductName
     status        ProductStatus
     approveReason ApproveReason
+    rejectionReason RejectionReason
     version       versiondomain.Version
     events        []eventdomain.Event
 }
@@ -58,6 +59,19 @@ func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
     return nil
 }
 
+func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error {
+    if p.status == StatusRejected {
+        return ErrProductAlreadyRejected
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductRejected{
+        ModeratorID:     moderatorID,
+        RejectionReason: reason,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventdomain.Event {
     return p.events
 }
@@ -74,6 +88,9 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
     case ProductApproved:
         p.status = StatusApproved
         p.approveReason = payload.ApproveReason
+    case ProductRejected:
+        p.status = StatusRejected
+        p.rejectionReason = payload.RejectionReason
     }
 
     p.version = event.Version()
@@ -102,6 +119,10 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) ApproveReason() ApproveReason {
     return p.approveReason
+}
+
+func (p *Product) RejectionReason() RejectionReason {
+    return p.rejectionReason
 }
 
 func (p *Product) Version() versiondomain.Version {
