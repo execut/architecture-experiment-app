@@ -4,6 +4,8 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "strconv"
+    "strings"
     "time"
 
     "architecture-bricks/app/products/domain"
@@ -191,13 +193,23 @@ func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error)
     return products, rows.Err()
 }
 
-func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]domain.Product, error) {
+func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus, category string) ([]domain.Product, error) {
     query := `SELECT id, name, user_id, COALESCE(category, ''), price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product`
     args := []any{}
+    conditions := []string{}
 
     if status != "" {
-        query += ` WHERE status = $1`
         args = append(args, status)
+        conditions = append(conditions, `status = $`+strconv.Itoa(len(args)))
+    }
+
+    if category != "" {
+        args = append(args, category)
+        conditions = append(conditions, `category = $`+strconv.Itoa(len(args)))
+    }
+
+    if len(conditions) > 0 {
+        query += ` WHERE ` + strings.Join(conditions, ` AND `)
     }
 
     query += ` ORDER BY id`
