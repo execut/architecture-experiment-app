@@ -3,6 +3,7 @@ package domain
 import (
     "errors"
     "strings"
+    "unicode/utf8"
 
     eventsdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
@@ -23,6 +24,7 @@ var (
     ErrProductNotDeleted      = errors.New("product not deleted")
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
+    ErrProductNameTooLong     = errors.New("product name too long")
 )
 
 var _ eventsdomain.Entity = (*Product)(nil)
@@ -88,6 +90,9 @@ func (p *Product) Create(userID, name, category string, price, quantity uint64, 
     name = normalizeName(name)
     if name == "" {
         return ErrProductNameRequired
+    }
+    if utf8.RuneCountInString(name) > 200 {
+        return ErrProductNameTooLong
     }
     if requirePriceQuantity && price == 0 {
         return ErrProductPriceRequired
