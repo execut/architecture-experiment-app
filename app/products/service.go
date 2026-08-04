@@ -268,6 +268,13 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    _, err := s.pool.Exec(ctx,
+        `UPDATE product SET status = $1 WHERE id = $2`,
+        contract.ProductStatusPending, params.ProductID)
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
