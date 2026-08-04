@@ -2,6 +2,7 @@ package domain
 
 // HistoryRow — строка истории действий с товаром.
 type HistoryRow struct {
+    ID              string
     Event           string
     Name            string
     ApproveReason   string

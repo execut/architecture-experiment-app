@@ -263,6 +263,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     result := make([]contract.ProductHistoryRow, 0, len(history))
     for _, row := range history {
         result = append(result, contract.ProductHistoryRow{
+            ID:              row.ID,
             Event:           contract.ProductEvent(row.Event),
             Name:            row.Name,
             ApproveReason:   contract.ProductApproveReason(row.ApproveReason),

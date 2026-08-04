@@ -162,7 +162,7 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
 
 func (r *productRepository) History(ctx context.Context, productID domain.ProductID) ([]domain.HistoryRow, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT event, payload
+        SELECT id, event, payload
         FROM event
         WHERE entry_id = $1
         ORDER BY created_at, id
@@ -176,10 +176,13 @@ func (r *productRepository) History(ctx context.Context, productID domain.Produc
     var history []domain.HistoryRow
 
     for rows.Next() {
-        var eventType string
-        var payloadJSON []byte
+        var (
+            id         string
+            eventType  string
+            payloadJSON []byte
+        )
 
-        if err := rows.Scan(&eventType, &payloadJSON); err != nil {
+        if err := rows.Scan(&id, &eventType, &payloadJSON); err != nil {
             return nil, fmt.Errorf("scan history: %w", err)
         }
 
@@ -189,6 +192,7 @@ func (r *productRepository) History(ctx context.Context, productID domain.Produc
         }
 
         row := domain.HistoryRow{
+            ID:    id,
             Event: eventType,
             Name:  stringValue(payload["name"]),
         }
@@ -247,6 +251,7 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
     case domain.ProductApproved:
         eventType = "product_approved"
         payload = map[string]any{
+            "name":           e.Name.Value(),
             "moderator_id":   e.ModeratorID.String(),
             "approve_reason": e.ApproveReason.Value(),
             "version":        event.Version().Value(),
@@ -254,9 +259,10 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
     case domain.ProductRejected:
         eventType = "product_rejected"
         payload = map[string]any{
-            "moderator_id":     e.ModeratorID.String(),
+            "name":            e.Name.Value(),
+            "moderator_id":    e.ModeratorID.String(),
             "rejection_reason": e.RejectionReason.Value(),
-            "version":          event.Version().Value(),
+            "version":         event.Version().Value(),
         }
     case domain.ProductAutoApproved:
         eventType = "product_auto_approved"

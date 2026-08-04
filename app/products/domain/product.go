@@ -63,6 +63,7 @@ func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
     }
 
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductApproved{
+        Name:          p.name,
         ModeratorID:   moderatorID,
         ApproveReason: reason,
     }))
@@ -76,6 +77,7 @@ func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error 
     }
 
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductRejected{
+        Name:            p.name,
         ModeratorID:     moderatorID,
         RejectionReason: reason,
     }))
