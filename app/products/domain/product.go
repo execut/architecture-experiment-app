@@ -9,12 +9,13 @@ var _ eventdomain.Entity = (*Product)(nil)
 
 // Product — агрегат товара.
 type Product struct {
-    id      ProductID
-    userID  UserID
-    name    ProductName
-    status  ProductStatus
-    version versiondomain.Version
-    events  []eventdomain.Event
+    id            ProductID
+    userID        UserID
+    name          ProductName
+    status        ProductStatus
+    approveReason ApproveReason
+    version       versiondomain.Version
+    events        []eventdomain.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -44,6 +45,19 @@ func (p *Product) Rename(name ProductName) error {
     return nil
 }
 
+func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
+    if p.status == StatusApproved {
+        return ErrProductAlreadyApproved
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductApproved{
+        ModeratorID:   moderatorID,
+        ApproveReason: reason,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventdomain.Event {
     return p.events
 }
@@ -57,6 +71,9 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.status = StatusPending
     case ProductUpdated:
         p.name = payload.Name
+    case ProductApproved:
+        p.status = StatusApproved
+        p.approveReason = payload.ApproveReason
     }
 
     p.version = event.Version()
@@ -81,6 +98,10 @@ func (p *Product) Name() ProductName {
 
 func (p *Product) Status() ProductStatus {
     return p.status
+}
+
+func (p *Product) ApproveReason() ApproveReason {
+    return p.approveReason
 }
 
 func (p *Product) Version() versiondomain.Version {

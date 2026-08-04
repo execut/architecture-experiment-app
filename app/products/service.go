@@ -78,6 +78,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductNameNotChanged
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
+    case errors.Is(err, domain.ErrProductAlreadyApproved):
+        return contract.ErrProductAlreadyApproved
     default:
         return err
     }
@@ -119,6 +121,39 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    moderatorID, err := domain.NewModeratorID(params.ModeratorID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    reason := params.Reason
+    if reason == "" {
+        reason = string(contract.ProductApproveReasonModerator)
+    }
+
+    approveReason, err := domain.NewApproveReason(reason)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    product := domain.NewProduct(productID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.Approve(moderatorID, approveReason); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 
@@ -154,10 +189,11 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     return contract.Product{
-        ID:     product.ID().String(),
-        Name:   product.Name().Value(),
-        UserID: product.UserID().String(),
-        Status: contract.ProductStatus(product.Status().String()),
+        ID:            product.ID().String(),
+        Name:          product.Name().Value(),
+        UserID:        product.UserID().String(),
+        Status:        contract.ProductStatus(product.Status().String()),
+        ApproveReason: contract.ProductApproveReason(product.ApproveReason().Value()),
     }, nil
 }
 
