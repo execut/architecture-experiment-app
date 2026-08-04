@@ -95,10 +95,11 @@ func (s *Service) writeEvent(ctx context.Context, entryID string, eventType cont
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
     var currentName string
     var currentVersion int
+    var status contract.ProductStatus
 
     err := s.pool.QueryRow(ctx,
-        `SELECT name, version FROM product WHERE id = $1`,
-        params.ProductID).Scan(&currentName, &currentVersion)
+        `SELECT name, version, status FROM product WHERE id = $1`,
+        params.ProductID).Scan(&currentName, &currentVersion, &status)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -110,9 +111,16 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    res, err := s.pool.Exec(ctx,
-        `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-        params.Name, params.ProductID, currentVersion)
+    var res pgconn.CommandTag
+    if status == contract.ProductStatusApproved {
+        res, err = s.pool.Exec(ctx,
+            `UPDATE product SET name = $1, version = version + 1, status = $2, approve_reason = '' WHERE id = $3 AND version = $4`,
+            params.Name, contract.ProductStatusPending, params.ProductID, currentVersion)
+    } else {
+        res, err = s.pool.Exec(ctx,
+            `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+            params.Name, params.ProductID, currentVersion)
+    }
     if err != nil {
         return err
     }
