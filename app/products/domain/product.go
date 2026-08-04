@@ -14,6 +14,7 @@ type Product struct {
     name            ProductName
     category        ProductCategory
     price           Price
+    quantity        Quantity
     status          ProductStatus
     approveReason   ApproveReason
     rejectionReason RejectionReason
@@ -28,13 +29,14 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price Price) {
+func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price Price, quantity Quantity) {
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductCreated{
         ProductID: p.id,
         UserID:    userID,
         Name:      name,
         Category:  category,
         Price:     price,
+        Quantity:  quantity,
     }))
 
     if isAutoApprovable(name) {
@@ -121,6 +123,7 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.name = payload.Name
         p.category = payload.Category
         p.price = payload.Price
+        p.quantity = payload.Quantity
         p.status = StatusPending
     case ProductUpdated:
         p.name = payload.Name
@@ -174,6 +177,10 @@ func (p *Product) Category() ProductCategory {
 
 func (p *Product) Price() Price {
     return p.price
+}
+
+func (p *Product) Quantity() Quantity {
+    return p.quantity
 }
 
 func (p *Product) Status() ProductStatus {

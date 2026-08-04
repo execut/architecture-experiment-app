@@ -38,9 +38,9 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
     }()
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value())
+        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -65,7 +65,7 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *productRepository) Load(ctx context.Context, product *domain.Product) error {
     row := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity
         FROM product
         WHERE id = $1
     `, product.ID().String())
@@ -85,7 +85,7 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
 
 func (r *productRepository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity
         FROM product
         WHERE status = $1
         ORDER BY id
@@ -116,7 +116,7 @@ func (r *productRepository) ListByStatus(ctx context.Context, status domain.Prod
 
 func (r *productRepository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     query := `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity
         FROM product
     `
 
@@ -165,9 +165,10 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
         version         int
         category        string
         price           uint64
+        quantity        uint64
     )
 
-    if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version, &category, &price); err != nil {
+    if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version, &category, &price, &quantity); err != nil {
         return nil, err
     }
 
@@ -181,6 +182,7 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
     nameVO, _ := domain.NewProductName(name)
     categoryVO, _ := domain.NewProductCategory(category)
     priceVO, _ := domain.NewPrice(price)
+    quantityVO, _ := domain.NewQuantity(quantity)
 
     product := domain.NewProduct(productID)
     product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductCreated{
@@ -189,6 +191,7 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
         Name:      nameVO,
         Category:  categoryVO,
         Price:     priceVO,
+        Quantity:  quantityVO,
     }))
 
     if domain.ProductStatus(status) == domain.StatusApproved && approveReason != nil {
@@ -336,6 +339,7 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "name":       e.Name.Value(),
             "category":   e.Category.Value(),
             "price":      e.Price.Value(),
+            "quantity":   e.Quantity.Value(),
             "status":     domain.StatusPending.String(),
         }
     case domain.ProductUpdated:

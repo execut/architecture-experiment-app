@@ -7,6 +7,7 @@ type ProductCreated struct {
     Name      ProductName
     Category  ProductCategory
     Price     Price
+    Quantity  Quantity
 }
 
 // ProductUpdated — событие обновления названия товара.
