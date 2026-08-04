@@ -316,14 +316,15 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
-    _, err := s.pool.Exec(ctx,
+    if _, err := s.pool.Exec(ctx,
         `UPDATE product SET status = $1 WHERE id = $2`,
-        contract.ProductStatusBlocked, params.ProductID)
-    if err != nil {
+        contract.ProductStatusBlocked, params.ProductID); err != nil {
         return err
     }
 
-    return nil
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductBlocked, map[string]any{
+        "reason": params.Reason,
+    })
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
@@ -546,6 +547,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason string `json:"rejection_reason"`
             Price           uint64 `json:"price"`
             Quantity        uint64 `json:"quantity"`
+            Reason          string `json:"reason"`
         }
         if err := json.Unmarshal(payload, &data); err != nil {
             return nil, err
@@ -557,6 +559,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         row.RejectionReason = contract.ProductRejectionReason(data.RejectionReason)
         row.Price = data.Price
         row.Quantity = data.Quantity
+        row.Reason = data.Reason
         result = append(result, row)
     }
 
