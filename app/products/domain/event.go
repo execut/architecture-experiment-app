@@ -25,9 +25,10 @@ type HistoryEntry struct {
 
 // ProductCreated — событие о создании товара.
 type ProductCreated struct {
-    ID     string
-    UserID string
-    Name   string
+    ID       string
+    UserID   string
+    Name     string
+    Category string
 }
 
 // ProductLoaded — событие о загрузке текущего состояния товара из хранилища.
@@ -35,6 +36,7 @@ type ProductLoaded struct {
     ID              string
     UserID          string
     Name            string
+    Category        string
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
