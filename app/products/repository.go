@@ -580,7 +580,7 @@ func (r *ProductRepository) GetWithVersion(ctx context.Context, productID uuid.U
     return product, version, nil
 }
 
-func (r *ProductRepository) UpdateName(ctx context.Context, productID uuid.UUID, name string, version int, resetModeration bool) error {
+func (r *ProductRepository) Update(ctx context.Context, productID uuid.UUID, name string, category *string, price *uint64, quantity *uint64, description *string, version int, resetModeration bool) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -589,25 +589,23 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID uuid.UUID,
         _ = tx.Rollback(ctx)
     }()
 
-    var tag pgconn.CommandTag
+    setClauses := `SET name = $1,
+        category = COALESCE($2, category),
+        price = COALESCE($3, price),
+        quantity = COALESCE($4, quantity),
+        description = COALESCE($5, description),
+        version = version + 1,
+        updated_at = NOW()`
     if resetModeration {
-        tag, err = tx.Exec(ctx, `
-            UPDATE product
-            SET name = $1,
-                status = 'pending',
-                approve_reason = '',
-                rejection_reason = '',
-                version = version + 1,
-                updated_at = NOW()
-            WHERE id = $2 AND version = $3
-        `, name, productID, version)
-    } else {
-        tag, err = tx.Exec(ctx, `
-            UPDATE product
-            SET name = $1, version = version + 1, updated_at = NOW()
-            WHERE id = $2 AND version = $3
-        `, name, productID, version)
+        setClauses += `,
+        status = 'pending',
+        approve_reason = '',
+        rejection_reason = ''`
     }
+
+    query := `UPDATE product ` + setClauses + ` WHERE id = $6 AND version = $7`
+
+    tag, err := tx.Exec(ctx, query, name, category, price, quantity, description, productID, version)
     if err != nil {
         return err
     }

@@ -93,7 +93,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     resetModeration := product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected
 
-    return s.productRepository.UpdateName(ctx, productID, name, version, resetModeration)
+    return s.productRepository.Update(ctx, productID, name, params.NewCategory, params.NewPrice, params.NewQuantity, params.NewDescription, version, resetModeration)
 }
 
 func normalizeName(name string) string {
