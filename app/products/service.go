@@ -413,7 +413,10 @@ func (s *Service) listByStatus(ctx context.Context, status domain.ProductStatus)
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    products, err := s.repository.List(ctx, domain.ProductStatus(params.Status))
+    products, err := s.repository.List(ctx, domain.ListFilter{
+        Status:   domain.ProductStatus(params.Status),
+        Category: params.Category,
+    })
     if err != nil {
         return nil, mapDomainError(err)
     }

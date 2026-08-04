@@ -5,6 +5,7 @@ import (
     "encoding/json"
     "errors"
     "fmt"
+    "strings"
     "time"
 
     "architecture-bricks/app/products/domain"
@@ -114,20 +115,33 @@ func (r *productRepository) ListByStatus(ctx context.Context, status domain.Prod
     return products, nil
 }
 
-func (r *productRepository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+func (r *productRepository) List(ctx context.Context, filter domain.ListFilter) ([]*domain.Product, error) {
     query := `
         SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold
         FROM product
     `
 
+    var conditions []string
     var args []any
+    argIndex := 1
 
-    if status != "" {
-        query += ` WHERE status = $1`
-        args = append(args, status.String())
+    if filter.Status != "" {
+        conditions = append(conditions, fmt.Sprintf("status = $%d", argIndex))
+        args = append(args, filter.Status.String())
+        argIndex++
     }
 
-    query += ` ORDER BY id`
+    if filter.Category != "" {
+        conditions = append(conditions, fmt.Sprintf("category = $%d", argIndex))
+        args = append(args, filter.Category)
+        argIndex++
+    }
+
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+
+    query += " ORDER BY id"
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {

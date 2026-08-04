@@ -9,6 +9,6 @@ type Repository interface {
     Save(ctx context.Context, product *Product) error
     History(ctx context.Context, productID ProductID) ([]HistoryRow, error)
     ListByStatus(ctx context.Context, status ProductStatus) ([]*Product, error)
-    List(ctx context.Context, status ProductStatus) ([]*Product, error)
+    List(ctx context.Context, filter ListFilter) ([]*Product, error)
     Search(ctx context.Context, query string) ([]*Product, error)
 }
