@@ -141,6 +141,13 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    _, err := s.pool.Exec(ctx,
+        `UPDATE product SET price = $1 WHERE id = $2`,
+        params.Price, params.ProductID)
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
