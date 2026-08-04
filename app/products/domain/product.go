@@ -12,6 +12,8 @@ var (
     ErrProductNameRequired  = errors.New("product name is required")
     ErrProductAlreadyExists = errors.New("product already exists")
     ErrProductNotFound      = errors.New("product not found")
+    ErrProductNameNotChanged = errors.New("product name has not changed")
+    ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 type ProductStatus string
@@ -48,4 +50,15 @@ func NewProduct(id, userID, name string) (*Product, error) {
         Status:  ProductStatusPending,
         Version: 1,
     }, nil
+}
+
+func (p *Product) UpdateName(newName string) error {
+    if newName == p.Name {
+        return ErrProductNameNotChanged
+    }
+
+    p.Name = newName
+    p.Version++
+
+    return nil
 }
