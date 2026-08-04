@@ -439,6 +439,8 @@ func mapDeleteProductError(err error) error {
         return contract.ErrProductNotFound
     case errors.Is(err, domain.ErrProductAlreadyDeleted):
         return contract.ErrProductAlreadyDeleted
+    case errors.Is(err, domain.ErrProductBlocked):
+        return contract.ErrProductBlocked
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:

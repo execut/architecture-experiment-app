@@ -27,6 +27,7 @@ var (
     ErrRejectReasonRequired   = errors.New("reject reason is required")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
     ErrProductNotDeleted      = errors.New("product not deleted")
+    ErrProductBlocked         = errors.New("product blocked")
 )
 
 type ProductStatus string
@@ -246,6 +247,10 @@ func (p *Product) Approve(reason ProductApproveReason, moderatorID string) error
 func (p *Product) Delete(reason string) error {
     if p.Status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
+    }
+
+    if p.Status == ProductStatusBlocked {
+        return ErrProductBlocked
     }
 
     p.Status = ProductStatusDeleted
