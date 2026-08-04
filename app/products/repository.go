@@ -369,7 +369,7 @@ func (r *ProductRepository) Restore(ctx context.Context, productID uuid.UUID, na
     return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) Delete(ctx context.Context, productID uuid.UUID, name string, version int) error {
+func (r *ProductRepository) Delete(ctx context.Context, productID uuid.UUID, name string, reason string, version int) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -396,7 +396,7 @@ func (r *ProductRepository) Delete(ctx context.Context, productID uuid.UUID, nam
     _, err = tx.Exec(ctx, `
         INSERT INTO event (id, entry_id, event, payload)
         VALUES ($1, $2, $3, $4)
-    `, uuid.New(), productID, string(contract.EventProductDeleted), map[string]any{"name": name})
+    `, uuid.New(), productID, string(contract.EventProductDeleted), map[string]any{"name": name, "reason": reason})
     if err != nil {
         return err
     }
