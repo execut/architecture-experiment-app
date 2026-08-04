@@ -77,13 +77,20 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
     return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.UUID) ([]contract.ProductHistoryRow, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.UUID, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
+    query := `
         SELECT id, event, payload
         FROM event
         WHERE entry_id = $1
-        ORDER BY created_at
-    `, productID)
+    `
+    args := []any{productID}
+    if eventType != "" {
+        query += " AND event = $2"
+        args = append(args, string(eventType))
+    }
+    query += " ORDER BY created_at"
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
