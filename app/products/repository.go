@@ -209,7 +209,15 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
     return products, nil
 }
 
-func (r *ProductRepository) Search(ctx context.Context, query string) ([]contract.Product, error) {
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error) {
+    whereClause := "name ILIKE '%' || $1 || '%'"
+    switch searchIn {
+    case "description":
+        whereClause = "description ILIKE '%' || $1 || '%'"
+    case "all":
+        whereClause = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+    }
+
     rows, err := r.pool.Query(ctx, `
         SELECT id,
                user_id,
@@ -223,7 +231,7 @@ func (r *ProductRepository) Search(ctx context.Context, query string) ([]contrac
                low_stock_threshold,
                description
         FROM product
-        WHERE name ILIKE '%' || $1 || '%'
+        WHERE `+whereClause+`
     `, query)
     if err != nil {
         return nil, err
