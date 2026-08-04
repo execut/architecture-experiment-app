@@ -85,6 +85,16 @@ func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error 
     return nil
 }
 
+func (p *Product) Delete() error {
+    if p.status == StatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductDeleted{}))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventdomain.Event {
     return p.events
 }
@@ -116,6 +126,8 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.status = StatusApproved
         p.approveReason = payload.ApproveReason
         p.name = payload.Name
+    case ProductDeleted:
+        p.status = StatusDeleted
     }
 
     p.version = event.Version()

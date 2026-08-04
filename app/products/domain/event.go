@@ -31,3 +31,7 @@ type ProductAutoApproved struct {
     Name          ProductName
     ApproveReason ApproveReason
 }
+
+// ProductDeleted — событие удаления товара.
+type ProductDeleted struct {
+}

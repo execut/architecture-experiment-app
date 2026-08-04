@@ -82,6 +82,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductAlreadyApproved
     case errors.Is(err, domain.ErrProductAlreadyRejected):
         return contract.ErrProductAlreadyRejected
+    case errors.Is(err, domain.ErrProductAlreadyDeleted):
+        return contract.ErrProductAlreadyDeleted
     default:
         return err
     }
@@ -197,6 +199,24 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+
+    product := domain.NewProduct(productID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.Delete(); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 

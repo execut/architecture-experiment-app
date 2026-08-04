@@ -159,6 +159,10 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
         }))
     }
 
+    if domain.ProductStatus(status) == domain.StatusDeleted {
+        product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductDeleted{}))
+    }
+
     product.CleanEventList()
 
     return product, nil
@@ -314,6 +318,11 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "name":           e.Name.Value(),
             "approve_reason": e.ApproveReason.Value(),
             "version":        event.Version().Value(),
+        }
+    case domain.ProductDeleted:
+        eventType = "product_deleted"
+        payload = map[string]any{
+            "version": event.Version().Value(),
         }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())
