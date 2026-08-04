@@ -47,6 +47,7 @@ type Product struct {
     UserID          string
     Name            string
     Category        string
+    Price           uint64
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
@@ -54,7 +55,7 @@ type Product struct {
     events          []Event
 }
 
-func NewProduct(id, userID, name, category string) (*Product, error) {
+func NewProduct(id, userID, name, category string, price uint64) (*Product, error) {
     if _, err := uuid.Parse(id); err != nil {
         return nil, ErrInvalidProductID
     }
@@ -74,6 +75,7 @@ func NewProduct(id, userID, name, category string) (*Product, error) {
         UserID:   userID,
         Name:     name,
         Category: category,
+        Price:    price,
         Status:   ProductStatusPending,
         Version:  1,
     }
