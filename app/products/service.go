@@ -12,6 +12,8 @@ import (
 
 var _ contract.Application = (*Service)(nil)
 
+const maxProductPrice = uint64(10_000_000)
+
 type Service struct {
     productRepository *ProductRepository
 }
@@ -108,6 +110,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 
     if _, err := uuid.Parse(params.UserID); err != nil {
         return contract.ErrInvalidUserID
+    }
+
+    if params.Price > maxProductPrice {
+        return contract.ErrProductPriceExceeded
     }
 
     _, version, err := s.productRepository.GetWithVersion(ctx, productID)
