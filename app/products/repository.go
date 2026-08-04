@@ -499,6 +499,9 @@ func (r *productRepository) History(ctx context.Context, productID domain.Produc
 		if price := uint64Value(payload["price"]); price != 0 {
 			row.Price = price
 		}
+		if reason := stringValue(payload["reason"]); reason != "" {
+			row.Reason = reason
+		}
 
 		history = append(history, row)
 	}
@@ -614,10 +617,11 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "description": e.Description.Value(),
             "version":     event.Version().Value(),
         }
-    case domain.ProductBlocked:
+	case domain.ProductBlocked:
 		eventType = "product_blocked"
 		payload = map[string]any{
 			"moderator_id": e.ModeratorID.String(),
+			"reason":       e.Reason,
 			"version":      event.Version().Value(),
 		}
 	case domain.ProductUnblocked:

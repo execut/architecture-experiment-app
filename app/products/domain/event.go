@@ -67,7 +67,8 @@ type ProductDescriptionChanged struct {
 
 // ProductBlocked — событие блокировки товара.
 type ProductBlocked struct {
-    ModeratorID ModeratorID
+	ModeratorID ModeratorID
+	Reason      string
 }
 
 // ProductUnblocked — событие разблокировки товара.

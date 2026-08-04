@@ -197,12 +197,13 @@ func (p *Product) UpdateInfo(name ProductName, category *ProductCategory, price 
 	return nil
 }
 
-func (p *Product) Block(moderatorID ModeratorID) error {
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductBlocked{
-        ModeratorID: moderatorID,
-    }))
+func (p *Product) Block(moderatorID ModeratorID, reason string) error {
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductBlocked{
+		ModeratorID: moderatorID,
+		Reason:      reason,
+	}))
 
-    return nil
+	return nil
 }
 
 func (p *Product) Unblock() error {

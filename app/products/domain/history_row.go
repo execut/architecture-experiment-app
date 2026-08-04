@@ -7,7 +7,8 @@ type HistoryRow struct {
     Name            string
     ApproveReason   string
     RejectionReason string
-    ModeratorID     string
-    Quantity        uint64
-    Price           uint64
+	ModeratorID     string
+	Quantity        uint64
+	Price           uint64
+	Reason          string
 }
