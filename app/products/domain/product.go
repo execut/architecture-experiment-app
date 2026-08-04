@@ -277,6 +277,10 @@ func (p *Product) UpdateQuantity(userID string, quantity uint64) error {
 
 // Block блокирует товар.
 func (p *Product) Block(moderatorID, reason string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductBlocked{
         ID:          p.id,
         ModeratorID: moderatorID,
