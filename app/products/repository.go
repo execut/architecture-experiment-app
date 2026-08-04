@@ -153,7 +153,20 @@ func (r *productRepository) List(ctx context.Context, filter domain.ListFilter) 
         query += " WHERE " + strings.Join(conditions, " AND ")
     }
 
-    query += " ORDER BY id"
+    orderBy := "id"
+    switch filter.SortBy {
+    case "price":
+        orderBy = "price"
+    case "created_at":
+        orderBy = "created_at"
+    }
+
+    orderDir := "ASC"
+    if filter.SortOrder == "desc" {
+        orderDir = "DESC"
+    }
+
+    query += " ORDER BY " + orderBy + " " + orderDir
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
