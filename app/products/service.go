@@ -432,7 +432,13 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		return contract.Product{}, mapDomainError(err)
 	}
 
-	return toContractProduct(product), nil
+	result := toContractProduct(product)
+	if params.IncludeTimestamps {
+		result.CreatedAt = product.CreatedAt()
+		result.UpdatedAt = product.UpdatedAt()
+	}
+
+	return result, nil
 }
 
 func toContractProduct(product *domain.Product) contract.Product {

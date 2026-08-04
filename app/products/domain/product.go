@@ -15,10 +15,12 @@ type Product struct {
     category        ProductCategory
     price           Price
     quantity        Quantity
-    lowStockThreshold LowStockThreshold
-    description       Description
-    status            ProductStatus
-    approveReason   ApproveReason
+	lowStockThreshold LowStockThreshold
+	description       Description
+	status            ProductStatus
+	createdAt         string
+	updatedAt         string
+	approveReason     ApproveReason
     rejectionReason RejectionReason
     version         versiondomain.Version
     events          []eventdomain.Event
@@ -304,7 +306,23 @@ func (p *Product) LowStockThreshold() LowStockThreshold {
 }
 
 func (p *Product) Description() Description {
-    return p.description
+	return p.description
+}
+
+func (p *Product) CreatedAt() string {
+	return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+	return p.updatedAt
+}
+
+// SetTimestamps устанавливает даты создания и последнего изменения при восстановлении из БД.
+func (p *Product) SetTimestamps(createdAt string, updatedAt *string) {
+	p.createdAt = createdAt
+	if updatedAt != nil {
+		p.updatedAt = *updatedAt
+	}
 }
 
 func (p *Product) Status() ProductStatus {

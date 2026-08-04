@@ -39,8 +39,8 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 	}()
 
 	_, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity, low_stock_threshold, description)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity, low_stock_threshold, description, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
     `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().Value())
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -66,7 +66,7 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *productRepository) Load(ctx context.Context, product *domain.Product) error {
 	row := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description, created_at::text, updated_at::text
         FROM product
         WHERE id = $1
     `, product.ID().String())
@@ -86,7 +86,7 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
 
 func (r *productRepository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description, created_at::text, updated_at::text
         FROM product
         WHERE status = $1
         ORDER BY id
@@ -117,7 +117,7 @@ func (r *productRepository) ListByStatus(ctx context.Context, status domain.Prod
 
 func (r *productRepository) List(ctx context.Context, filter domain.ListFilter) ([]*domain.Product, error) {
 	query := `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description, created_at::text, updated_at::text
         FROM product
     `
 
@@ -195,7 +195,7 @@ func (r *productRepository) List(ctx context.Context, filter domain.ListFilter) 
 
 func (r *productRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description, created_at::text, updated_at::text
         FROM product
         WHERE name ILIKE '%' || $1 || '%'
         ORDER BY id
@@ -281,9 +281,11 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
 		quantity          uint64
 		lowStockThreshold uint64
 		description       string
+		createdAt         string
+		updatedAt         *string
 	)
 
-	if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version, &category, &price, &quantity, &lowStockThreshold, &description); err != nil {
+	if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version, &category, &price, &quantity, &lowStockThreshold, &description, &createdAt, &updatedAt); err != nil {
 		return nil, err
 	}
 
@@ -302,6 +304,7 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
 	descriptionVO, _ := domain.NewDescription(description)
 
 	product := domain.NewProduct(productID)
+	product.SetTimestamps(createdAt, updatedAt)
 	product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductCreated{
 		ProductID:         productID,
 		UserID:            userIDVO,
