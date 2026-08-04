@@ -406,6 +406,41 @@ func (r *ProductRepository) Block(ctx context.Context, productID uuid.UUID, name
     return tx.Commit(ctx)
 }
 
+func (r *ProductRepository) Unblock(ctx context.Context, productID uuid.UUID, name string, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET status = 'pending',
+            blocked_at = NULL,
+            version = version + 1,
+            updated_at = NOW()
+        WHERE id = $1 AND version = $2
+    `, productID, version)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)
+    `, uuid.New(), productID, string(contract.EventProductUnblocked), map[string]any{"name": name})
+    if err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
 func (r *ProductRepository) Get(ctx context.Context, productID uuid.UUID) (contract.Product, error) {
     product, _, err := r.GetWithVersion(ctx, productID)
 
