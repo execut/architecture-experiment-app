@@ -188,6 +188,19 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
+    product := domain.NewProduct(params.ProductID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := product.Block(params.ModeratorID, params.Reason); err != nil {
+        return mapDomainError(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return mapDomainError(err)
+    }
+
     return nil
 }
 
@@ -228,6 +241,8 @@ func toContractStatus(status domain.ProductStatus) contract.ProductStatus {
         return contract.ProductStatusRejected
     case domain.ProductStatusDeleted:
         return contract.ProductStatusDeleted
+    case domain.ProductStatusBlocked:
+        return contract.ProductStatusBlocked
     default:
         return ""
     }

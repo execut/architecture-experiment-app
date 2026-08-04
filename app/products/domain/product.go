@@ -32,6 +32,7 @@ const (
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
     ProductStatusDeleted  ProductStatus = "deleted"
+    ProductStatusBlocked  ProductStatus = "blocked"
 )
 
 type ProductApproveReason string
@@ -224,6 +225,17 @@ func (p *Product) UpdateQuantity(userID string, quantity uint64) error {
     return nil
 }
 
+// Block блокирует товар.
+func (p *Product) Block(moderatorID, reason string) error {
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductBlocked{
+        ID:          p.id,
+        ModeratorID: moderatorID,
+        Reason:      reason,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventsdomain.Event {
     return p.events
 }
@@ -275,6 +287,8 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.price = e.Price
     case ProductQuantityChanged:
         p.quantity = e.Quantity
+    case ProductBlocked:
+        p.status = ProductStatusBlocked
     }
 
     p.version = event.Version()
