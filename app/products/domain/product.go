@@ -130,18 +130,36 @@ func (p *Product) isAutoApprovable() bool {
     return ok
 }
 
-// UpdateName обновляет название товара.
-func (p *Product) UpdateName(userID, name string) error {
+// Update обновляет название и опционально категорию, цену, количество и описание товара.
+func (p *Product) Update(userID, name string, category *string, price, quantity *uint64, description *string) error {
     name = normalizeName(name)
     if name == p.name {
         return ErrProductNameNotChanged
     }
 
-    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductUpdated{
-        ID:     p.id,
-        UserID: userID,
-        Name:   name,
-    }))
+    event := ProductUpdated{
+        ID:          p.id,
+        UserID:      userID,
+        Name:        name,
+        Category:    p.category,
+        Price:       p.price,
+        Quantity:    p.quantity,
+        Description: p.description,
+    }
+    if category != nil {
+        event.Category = *category
+    }
+    if price != nil {
+        event.Price = *price
+    }
+    if quantity != nil {
+        event.Quantity = *quantity
+    }
+    if description != nil {
+        event.Description = *description
+    }
+
+    p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, event))
 
     return nil
 }
@@ -290,6 +308,10 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
     case ProductUpdated:
         p.userID = e.UserID
         p.name = e.Name
+        p.category = e.Category
+        p.price = e.Price
+        p.quantity = e.Quantity
+        p.description = e.Description
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""

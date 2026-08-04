@@ -163,8 +163,8 @@ func (r *repository) saveUpdatedProduct(
     version int64,
 ) error {
     tag, err := r.pool.Exec(ctx,
-        `UPDATE product SET name = $1, user_id = $2, status = 'pending', approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $3 AND version = $4`,
-        event.Name, event.UserID, event.ID, version-1,
+        `UPDATE product SET name = $1, user_id = $2, category = $3, price = $4, quantity = $5, description = $6, status = 'pending', approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $7 AND version = $8`,
+        event.Name, event.UserID, event.Category, event.Price, event.Quantity, event.Description, event.ID, version-1,
     )
     if err != nil {
         return err
