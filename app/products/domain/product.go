@@ -17,6 +17,7 @@ var (
     ErrProductAlreadyChanged = errors.New("product already changed by other request")
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
+    ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 type ProductStatus string
@@ -150,9 +151,15 @@ func (p *Product) Approve(reason ProductApproveReason, moderatorID string) error
     return nil
 }
 
-func (p *Product) Delete() {
+func (p *Product) Delete() error {
+    if p.Status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.Status = ProductStatusDeleted
     p.Version++
+
+    return nil
 }
 
 func (p *Product) Reject(reason ProductRejectionReason, moderatorID string) error {
