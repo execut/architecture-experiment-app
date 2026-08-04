@@ -38,13 +38,14 @@ const (
 )
 
 type Product struct {
-    ID             string
-    UserID         string
-    Name           string
-    Status         ProductStatus
-    ApproveReason  ProductApproveReason
+    ID              string
+    UserID          string
+    Name            string
+    Status          ProductStatus
+    ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
-    Version        int
+    Version         int
+    events          []Event
 }
 
 func NewProduct(id, userID, name string) (*Product, error) {
@@ -60,13 +61,25 @@ func NewProduct(id, userID, name string) (*Product, error) {
         return nil, ErrProductNameRequired
     }
 
-    return &Product{
+    product := &Product{
         ID:      id,
         UserID:  userID,
         Name:    name,
         Status:  ProductStatusPending,
         Version: 1,
-    }, nil
+    }
+
+    product.addEvent(EventProductCreated, name, "")
+
+    return product, nil
+}
+
+func IsAutoApprovable(name string) bool {
+    return name == "Кот" || name == "Собака"
+}
+
+func (p *Product) Events() []Event {
+    return p.events
 }
 
 func (p *Product) UpdateName(newName string) error {
@@ -84,10 +97,26 @@ func (p *Product) Approve(reason ProductApproveReason) {
     p.Status = ProductStatusApproved
     p.ApproveReason = reason
     p.Version++
+
+    eventType := EventProductApproved
+    if reason == ProductApproveReasonAuto {
+        eventType = EventProductAutoApproved
+    }
+
+    p.addEvent(eventType, p.Name, reason)
 }
 
 func (p *Product) Reject(reason ProductRejectionReason) {
     p.Status = ProductStatusRejected
     p.RejectionReason = reason
     p.Version++
+}
+
+func (p *Product) addEvent(eventType EventType, name string, approveReason ProductApproveReason) {
+    p.events = append(p.events, Event{
+        ID:            uuid.NewString(),
+        Type:          eventType,
+        Name:          name,
+        ApproveReason: approveReason,
+    })
 }

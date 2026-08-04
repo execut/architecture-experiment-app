@@ -2,7 +2,9 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
+    "time"
 
     "architecture-bricks/app/products/domain"
 
@@ -27,8 +29,17 @@ func NewRepository(ctx context.Context, databaseURL string) (*Repository, error)
 }
 
 func (r *Repository) Create(ctx context.Context, product *domain.Product) error {
-    _, err := r.pool.Exec(ctx, `INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
-        product.ID, product.Name, product.UserID, product.Status, product.Version)
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    _, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, version) VALUES ($1, $2, $3, $4, $5, $6)`,
+        product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Version)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -38,7 +49,22 @@ func (r *Repository) Create(ctx context.Context, product *domain.Product) error 
         return err
     }
 
-    return nil
+    base := time.Now()
+    for i, event := range product.Events() {
+        payload, err := json.Marshal(event)
+        if err != nil {
+            return err
+        }
+
+        createdAt := base.Add(time.Duration(i) * time.Nanosecond)
+        _, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1, $2, $3, $4, $5)`,
+            event.ID, product.ID, event.Type, payload, createdAt)
+        if err != nil {
+            return err
+        }
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Product, error) {
@@ -68,4 +94,30 @@ func (r *Repository) Update(ctx context.Context, product *domain.Product) error 
     }
 
     return nil
+}
+
+func (r *Repository) GetHistory(ctx context.Context, productID string) ([]domain.Event, error) {
+    rows, err := r.pool.Query(ctx, `SELECT payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`, productID)
+    if err != nil {
+        return nil, err
+    }
+
+    defer rows.Close()
+
+    events := make([]domain.Event, 0)
+    for rows.Next() {
+        var event domain.Event
+        var payload []byte
+        if err := rows.Scan(&payload); err != nil {
+            return nil, err
+        }
+
+        if err := json.Unmarshal(payload, &event); err != nil {
+            return nil, err
+        }
+
+        events = append(events, event)
+    }
+
+    return events, rows.Err()
 }

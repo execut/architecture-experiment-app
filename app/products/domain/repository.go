@@ -6,4 +6,5 @@ type Repository interface {
     Create(ctx context.Context, product *Product) error
     GetByID(ctx context.Context, id string) (*Product, error)
     Update(ctx context.Context, product *Product) error
+    GetHistory(ctx context.Context, productID string) ([]Event, error)
 }
