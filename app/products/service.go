@@ -371,7 +371,15 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    rows, err := s.pool.Query(ctx,
+        `SELECT id, name, user_id, status FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at, id`,
+        params.Query)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return s.scanProducts(rows)
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
