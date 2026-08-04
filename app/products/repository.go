@@ -169,6 +169,18 @@ func (r *productRepository) List(ctx context.Context, filter domain.ListFilter) 
 		argIndex++
 	}
 
+	if filter.CreatedFrom != "" {
+		conditions = append(conditions, fmt.Sprintf("created_at >= $%d::date", argIndex))
+		args = append(args, filter.CreatedFrom)
+		argIndex++
+	}
+
+	if filter.CreatedTo != "" {
+		conditions = append(conditions, fmt.Sprintf("created_at <= $%d::date", argIndex))
+		args = append(args, filter.CreatedTo)
+		argIndex++
+	}
+
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
