@@ -393,6 +393,8 @@ func mapApproveProductError(err error) error {
         return contract.ErrProductNotFound
     case errors.Is(err, domain.ErrProductAlreadyApproved):
         return contract.ErrProductAlreadyApproved
+    case errors.Is(err, domain.ErrSelfModeration):
+        return contract.ErrSelfModeration
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:

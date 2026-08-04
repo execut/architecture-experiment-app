@@ -22,6 +22,7 @@ var (
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
+    ErrSelfModeration         = errors.New("cannot moderate own product")
 )
 
 type ProductStatus string
@@ -198,6 +199,10 @@ func (p *Product) UpdateDetails(newName string, newCategory *string, newPrice, n
 func (p *Product) Approve(reason ProductApproveReason, moderatorID string) error {
     if p.Status == ProductStatusApproved {
         return ErrProductAlreadyApproved
+    }
+
+    if p.UserID == moderatorID {
+        return ErrSelfModeration
     }
 
     p.Status = ProductStatusApproved
