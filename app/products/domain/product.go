@@ -180,6 +180,9 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
     case ProductUpdated:
         p.userID = e.UserID
         p.name = e.Name
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
     case ProductApproved:
         p.status = ProductStatusApproved
         p.approveReason = e.Reason
