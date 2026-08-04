@@ -344,7 +344,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), category FROM product`
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), category, price FROM product`
     var conditions []string
     var args []any
     argIdx := 1
@@ -371,7 +371,17 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
     if len(conditions) > 0 {
         query += ` WHERE ` + strings.Join(conditions, ` AND `)
     }
-    query += ` ORDER BY created_at, id`
+
+    switch params.SortBy {
+    case "price", "created_at":
+        order := params.SortOrder
+        if order != "asc" && order != "desc" {
+            order = "asc"
+        }
+        query += fmt.Sprintf(` ORDER BY %s %s, id`, params.SortBy, order)
+    default:
+        query += ` ORDER BY created_at, id`
+    }
 
     rows, err := s.pool.Query(ctx, query, args...)
     if err != nil {
@@ -382,7 +392,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
     var products []contract.Product
     for rows.Next() {
         var product contract.Product
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.Category); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.Category, &product.Price); err != nil {
             return nil, err
         }
 
