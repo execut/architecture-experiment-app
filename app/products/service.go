@@ -427,7 +427,17 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.repository.Search(ctx, params.Query)
+    if err != nil {
+        return nil, mapDomainError(err)
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, toContractProduct(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {

@@ -154,6 +154,37 @@ func (r *productRepository) List(ctx context.Context, status domain.ProductStatu
     return products, nil
 }
 
+func (r *productRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold
+        FROM product
+        WHERE name ILIKE '%' || $1 || '%'
+        ORDER BY id
+    `, query)
+    if err != nil {
+        return nil, fmt.Errorf("search products: %w", err)
+    }
+
+    defer rows.Close()
+
+    var products []*domain.Product
+
+    for rows.Next() {
+        product, err := buildProductFromRow(rows)
+        if err != nil {
+            return nil, fmt.Errorf("build search product: %w", err)
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, fmt.Errorf("iterate search products: %w", err)
+    }
+
+    return products, nil
+}
+
 func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
     var (
         id              string

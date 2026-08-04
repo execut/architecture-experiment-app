@@ -10,4 +10,5 @@ type Repository interface {
     History(ctx context.Context, productID ProductID) ([]HistoryRow, error)
     ListByStatus(ctx context.Context, status ProductStatus) ([]*Product, error)
     List(ctx context.Context, status ProductStatus) ([]*Product, error)
+    Search(ctx context.Context, query string) ([]*Product, error)
 }
