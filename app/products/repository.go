@@ -225,11 +225,19 @@ func (r *productRepository) List(ctx context.Context, filter domain.ListFilter) 
 	return products, nil
 }
 
-func (r *productRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
+func (r *productRepository) Search(ctx context.Context, query, searchIn string) ([]*domain.Product, error) {
+	where := "name ILIKE '%' || $1 || '%'"
+	switch searchIn {
+	case "description":
+		where = "description ILIKE '%' || $1 || '%'"
+	case "all":
+		where = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+	}
+
 	rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description, created_at::text, updated_at::text
         FROM product
-        WHERE name ILIKE '%' || $1 || '%'
+        WHERE `+where+`
         ORDER BY id
     `, query)
 	if err != nil {
