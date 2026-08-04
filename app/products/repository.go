@@ -110,6 +110,15 @@ func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.U
         if rejectionReason, ok := payload["rejection_reason"].(string); ok {
             row.RejectionReason = contract.ProductRejectionReason(rejectionReason)
         }
+        if price, ok := payload["price"].(float64); ok {
+            row.Price = uint64(price)
+        }
+        if quantity, ok := payload["quantity"].(float64); ok {
+            row.Quantity = uint64(quantity)
+        }
+        if row.Event == contract.EventProductPriceChanged || row.Event == contract.EventProductQuantityChanged {
+            row.ID = ""
+        }
 
         history = append(history, row)
     }
