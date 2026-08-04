@@ -72,6 +72,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductNameRequired
     case errors.Is(err, domain.ErrProductAlreadyExists):
         return contract.ErrProductAlreadyExists
+    case errors.Is(err, domain.ErrProductNotFound):
+        return contract.ErrProductNotFound
     default:
         return err
     }
@@ -114,7 +116,22 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    return contract.Product{}, nil
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return contract.Product{}, mapDomainError(err)
+    }
+
+    product := domain.NewProduct(productID)
+    if err := s.repository.Load(ctx, product); err != nil {
+        return contract.Product{}, mapDomainError(err)
+    }
+
+    return contract.Product{
+        ID:     product.ID().String(),
+        Name:   product.Name().Value(),
+        UserID: product.UserID().String(),
+        Status: contract.ProductStatus(product.Status().String()),
+    }, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

@@ -8,6 +8,7 @@ import (
 
     "architecture-bricks/app/products/domain"
     eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+    versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 
     "github.com/google/uuid"
     "github.com/jackc/pgx/v5"
@@ -57,6 +58,46 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
     if err := tx.Commit(ctx); err != nil {
         return fmt.Errorf("commit transaction: %w", err)
     }
+
+    return nil
+}
+
+func (r *productRepository) Load(ctx context.Context, product *domain.Product) error {
+    var (
+        id      string
+        name    string
+        userID  string
+        status  string
+        version int
+    )
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, name, user_id, status, version
+        FROM product
+        WHERE id = $1
+    `, product.ID().String()).Scan(&id, &name, &userID, &status, &version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return domain.ErrProductNotFound
+    }
+    if err != nil {
+        return fmt.Errorf("load product: %w", err)
+    }
+
+    versionVO, err := versiondomain.NewVersion(version)
+    if err != nil {
+        return fmt.Errorf("load product version: %w", err)
+    }
+
+    productID, _ := domain.NewProductID(id)
+    userIDVO, _ := domain.NewUserID(userID)
+    nameVO, _ := domain.NewProductName(name)
+
+    product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductCreated{
+        ProductID: productID,
+        UserID:    userIDVO,
+        Name:      nameVO,
+    }))
+    product.CleanEventList()
 
     return nil
 }
