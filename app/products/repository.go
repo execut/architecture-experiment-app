@@ -312,6 +312,9 @@ func (r *productRepository) History(ctx context.Context, productID domain.Produc
         if quantity := uint64Value(payload["quantity"]); quantity != 0 {
             row.Quantity = quantity
         }
+        if price := uint64Value(payload["price"]); price != 0 {
+            row.Price = price
+        }
 
         history = append(history, row)
     }

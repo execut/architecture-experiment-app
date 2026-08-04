@@ -408,6 +408,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
             ModeratorID:     row.ModeratorID,
             Quantity:        row.Quantity,
+            Price:           row.Price,
         })
     }
 
