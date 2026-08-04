@@ -137,7 +137,7 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]contract.Produc
     return r.listByStatus(ctx, "rejected")
 }
 
-func (r *ProductRepository) List(ctx context.Context, status string) ([]contract.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status string, category string) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id,
                user_id,
@@ -152,7 +152,8 @@ func (r *ProductRepository) List(ctx context.Context, status string) ([]contract
                description
         FROM product
         WHERE ($1 = '' OR status = $1)
-    `, status)
+          AND ($2 = '' OR category = $2)
+    `, status, category)
     if err != nil {
         return nil, err
     }
