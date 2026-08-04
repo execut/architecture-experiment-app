@@ -43,8 +43,8 @@ func (r *Repository) Create(ctx context.Context, product *domain.Product) error 
 
 func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Product, error) {
     var product domain.Product
-    err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), version FROM product WHERE id = $1`, id).
-        Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.Version)
+    err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`, id).
+        Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Version)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -57,8 +57,8 @@ func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Product, e
 }
 
 func (r *Repository) Update(ctx context.Context, product *domain.Product) error {
-    commandTag, err := r.pool.Exec(ctx, `UPDATE product SET name = $1, status = $2, approve_reason = $3, version = version + 1 WHERE id = $4 AND version = $5`,
-        product.Name, product.Status, product.ApproveReason, product.ID, product.Version-1)
+    commandTag, err := r.pool.Exec(ctx, `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
+        product.Name, product.Status, product.ApproveReason, product.RejectionReason, product.ID, product.Version-1)
     if err != nil {
         return err
     }

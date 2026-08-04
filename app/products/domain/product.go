@@ -21,6 +21,7 @@ type ProductStatus string
 const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
+    ProductStatusRejected ProductStatus = "rejected"
 )
 
 type ProductApproveReason string
@@ -30,13 +31,20 @@ const (
     ProductApproveReasonAuto      ProductApproveReason = "Auto"
 )
 
+type ProductRejectionReason string
+
+const (
+    ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+)
+
 type Product struct {
-    ID            string
-    UserID        string
-    Name          string
-    Status        ProductStatus
-    ApproveReason ProductApproveReason
-    Version       int
+    ID             string
+    UserID         string
+    Name           string
+    Status         ProductStatus
+    ApproveReason  ProductApproveReason
+    RejectionReason ProductRejectionReason
+    Version        int
 }
 
 func NewProduct(id, userID, name string) (*Product, error) {
@@ -75,5 +83,11 @@ func (p *Product) UpdateName(newName string) error {
 func (p *Product) Approve(reason ProductApproveReason) {
     p.Status = ProductStatusApproved
     p.ApproveReason = reason
+    p.Version++
+}
+
+func (p *Product) Reject(reason ProductRejectionReason) {
+    p.Status = ProductStatusRejected
+    p.RejectionReason = reason
     p.Version++
 }
