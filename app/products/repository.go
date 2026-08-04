@@ -330,6 +330,38 @@ func (r *ProductRepository) UpdatePrice(ctx context.Context, productID uuid.UUID
     return tx.Commit(ctx)
 }
 
+func (r *ProductRepository) UpdateQuantity(ctx context.Context, productID uuid.UUID, quantity uint64, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET quantity = $1, version = version + 1, updated_at = NOW()
+        WHERE id = $2 AND version = $3
+    `, quantity, productID, version)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)
+    `, uuid.New(), productID, string(contract.EventProductQuantityChanged), map[string]any{"quantity": quantity})
+    if err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
 func (r *ProductRepository) Get(ctx context.Context, productID uuid.UUID) (contract.Product, error) {
     product, _, err := r.GetWithVersion(ctx, productID)
 
