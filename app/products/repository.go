@@ -131,12 +131,12 @@ func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.U
     return history, nil
 }
 
-func (r *ProductRepository) ListPending(ctx context.Context) ([]contract.Product, error) {
-    return r.listByStatus(ctx, "pending")
+func (r *ProductRepository) ListPending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error) {
+    return r.listByStatus(ctx, "pending", page, limit)
 }
 
 func (r *ProductRepository) ListRejected(ctx context.Context) ([]contract.Product, error) {
-    return r.listByStatus(ctx, "rejected")
+    return r.listByStatus(ctx, "rejected", 0, 0)
 }
 
 func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]contract.Product, error) {
@@ -257,8 +257,8 @@ func (r *ProductRepository) Search(ctx context.Context, query string) ([]contrac
     return products, nil
 }
 
-func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]contract.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) listByStatus(ctx context.Context, status string, page uint64, limit uint64) ([]contract.Product, error) {
+    query := `
         SELECT id,
                user_id,
                name,
@@ -272,7 +272,14 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]
                description
         FROM product
         WHERE status = $1
-    `, status)
+    `
+    args := []any{status}
+    if limit > 0 {
+        query += " LIMIT $2 OFFSET $3"
+        args = append(args, limit, (page-1)*limit)
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
