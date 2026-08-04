@@ -55,6 +55,16 @@ type ProductQuantityChanged struct {
     Quantity Quantity
 }
 
+// ProductCategoryChanged — событие изменения категории товара.
+type ProductCategoryChanged struct {
+    Category ProductCategory
+}
+
+// ProductDescriptionChanged — событие изменения описания товара.
+type ProductDescriptionChanged struct {
+    Description Description
+}
+
 // ProductBlocked — событие блокировки товара.
 type ProductBlocked struct {
     ModeratorID ModeratorID

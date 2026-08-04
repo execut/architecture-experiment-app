@@ -139,12 +139,48 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return mapDomainError(err)
 	}
 
+	var category *domain.ProductCategory
+	if params.NewCategory != nil {
+		categoryVO, err := domain.NewProductCategory(*params.NewCategory)
+		if err != nil {
+			return mapDomainError(err)
+		}
+		category = &categoryVO
+	}
+
+	var price *domain.Price
+	if params.NewPrice != nil {
+		priceVO, err := domain.NewPrice(*params.NewPrice)
+		if err != nil {
+			return mapDomainError(err)
+		}
+		price = &priceVO
+	}
+
+	var quantity *domain.Quantity
+	if params.NewQuantity != nil {
+		quantityVO, err := domain.NewQuantity(*params.NewQuantity)
+		if err != nil {
+			return mapDomainError(err)
+		}
+		quantity = &quantityVO
+	}
+
+	var description *domain.Description
+	if params.NewDescription != nil {
+		descriptionVO, err := domain.NewDescription(*params.NewDescription)
+		if err != nil {
+			return mapDomainError(err)
+		}
+		description = &descriptionVO
+	}
+
 	product := domain.NewProduct(productID)
 	if err := s.repository.Load(ctx, product); err != nil {
 		return mapDomainError(err)
 	}
 
-	if err := product.Rename(name); err != nil {
+	if err := product.UpdateInfo(name, category, price, quantity, description); err != nil {
 		return mapDomainError(err)
 	}
 

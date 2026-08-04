@@ -142,6 +142,55 @@ func (p *Product) UpdateQuantity(quantity Quantity) error {
     return nil
 }
 
+func (p *Product) UpdateInfo(name ProductName, category *ProductCategory, price *Price, quantity *Quantity, description *Description) error {
+	changed := false
+
+	if p.name != name {
+		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductUpdated{
+			Name: name,
+		}))
+		changed = true
+	}
+
+	if category != nil && *category != p.category {
+		p.category = *category
+		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductCategoryChanged{
+			Category: *category,
+		}))
+		changed = true
+	}
+
+	if price != nil && *price != p.price {
+		p.price = *price
+		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductPriceChanged{
+			Price: *price,
+		}))
+		changed = true
+	}
+
+	if quantity != nil && *quantity != p.quantity {
+		p.quantity = *quantity
+		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductQuantityChanged{
+			Quantity: *quantity,
+		}))
+		changed = true
+	}
+
+	if description != nil && *description != p.description {
+		p.description = *description
+		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductDescriptionChanged{
+			Description: *description,
+		}))
+		changed = true
+	}
+
+	if !changed {
+		return ErrProductNameNotChanged
+	}
+
+	return nil
+}
+
 func (p *Product) Block(moderatorID ModeratorID) error {
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductBlocked{
         ModeratorID: moderatorID,
@@ -204,6 +253,10 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.price = payload.Price
     case ProductQuantityChanged:
         p.quantity = payload.Quantity
+    case ProductCategoryChanged:
+        p.category = payload.Category
+    case ProductDescriptionChanged:
+        p.description = payload.Description
     case ProductBlocked:
         p.status = StatusBlocked
     case ProductUnblocked:

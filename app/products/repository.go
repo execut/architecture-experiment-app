@@ -350,13 +350,18 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
 		_ = tx.Rollback(ctx)
 	}()
 
+	events := product.EventList()
+
 	expectedVersion := product.Version().Value() - 1
+	if len(events) > 0 {
+		expectedVersion = events[0].Version().Value() - 1
+	}
 
 	tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, quantity = $6, version = version + 1, updated_at = NOW()
-        WHERE id = $7 AND version = $8
-    `, product.Name().Value(), product.Status().String(), product.ApproveReason().Value(), product.RejectionReason().Value(), product.Price().Value(), product.Quantity().Value(), product.ID().String(), expectedVersion)
+        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, quantity = $6, category = $7, description = $8, version = version + 1, updated_at = NOW()
+        WHERE id = $9 AND version = $10
+    `, product.Name().Value(), product.Status().String(), product.ApproveReason().Value(), product.RejectionReason().Value(), product.Price().Value(), product.Quantity().Value(), product.Category().Value(), product.Description().Value(), product.ID().String(), expectedVersion)
 	if err != nil {
 		return fmt.Errorf("update product: %w", err)
 	}
@@ -365,7 +370,7 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
 		return domain.ErrProductAlreadyChanged
 	}
 
-	for i, event := range product.EventList() {
+	for i, event := range events {
 		if err := insertEvent(ctx, tx, product.ID(), event, i); err != nil {
 			return err
 		}
@@ -532,13 +537,25 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
 			"price":   e.Price.Value(),
 			"version": event.Version().Value(),
 		}
-	case domain.ProductQuantityChanged:
-		eventType = "product_quantity_changed"
-		payload = map[string]any{
-			"quantity": e.Quantity.Value(),
-			"version":  event.Version().Value(),
-		}
-	case domain.ProductBlocked:
+    case domain.ProductQuantityChanged:
+        eventType = "product_quantity_changed"
+        payload = map[string]any{
+            "quantity": e.Quantity.Value(),
+            "version":  event.Version().Value(),
+        }
+    case domain.ProductCategoryChanged:
+        eventType = "product_category_changed"
+        payload = map[string]any{
+            "category": e.Category.Value(),
+            "version":  event.Version().Value(),
+        }
+    case domain.ProductDescriptionChanged:
+        eventType = "product_description_changed"
+        payload = map[string]any{
+            "description": e.Description.Value(),
+            "version":     event.Version().Value(),
+        }
+    case domain.ProductBlocked:
 		eventType = "product_blocked"
 		payload = map[string]any{
 			"moderator_id": e.ModeratorID.String(),
