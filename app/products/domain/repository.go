@@ -8,5 +8,5 @@ type Repository interface {
     Load(ctx context.Context, product *Product) error
     Save(ctx context.Context, product *Product) error
     History(ctx context.Context, productID ProductID) ([]HistoryRow, error)
-    ListPending(ctx context.Context) ([]*Product, error)
+    ListByStatus(ctx context.Context, status ProductStatus) ([]*Product, error)
 }

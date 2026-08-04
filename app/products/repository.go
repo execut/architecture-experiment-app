@@ -83,15 +83,15 @@ func (r *productRepository) Load(ctx context.Context, product *domain.Product) e
     return nil
 }
 
-func (r *productRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+func (r *productRepository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, status, approve_reason, rejection_reason, version
         FROM product
         WHERE status = $1
         ORDER BY id
-    `, domain.StatusPending.String())
+    `, status.String())
     if err != nil {
-        return nil, fmt.Errorf("query pending products: %w", err)
+        return nil, fmt.Errorf("query products by status: %w", err)
     }
 
     defer rows.Close()
@@ -101,14 +101,14 @@ func (r *productRepository) ListPending(ctx context.Context) ([]*domain.Product,
     for rows.Next() {
         product, err := buildProductFromRow(rows)
         if err != nil {
-            return nil, fmt.Errorf("build pending product: %w", err)
+            return nil, fmt.Errorf("build product by status: %w", err)
         }
 
         products = append(products, product)
     }
 
     if err := rows.Err(); err != nil {
-        return nil, fmt.Errorf("iterate pending products: %w", err)
+        return nil, fmt.Errorf("iterate products by status: %w", err)
     }
 
     return products, nil

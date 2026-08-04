@@ -278,7 +278,15 @@ func toContractProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.repository.ListPending(ctx)
+    return s.listByStatus(ctx, domain.StatusPending)
+}
+
+func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
+    return s.listByStatus(ctx, domain.StatusRejected)
+}
+
+func (s *Service) listByStatus(ctx context.Context, status domain.ProductStatus) ([]contract.Product, error) {
+    products, err := s.repository.ListByStatus(ctx, status)
     if err != nil {
         return nil, mapDomainError(err)
     }
@@ -289,10 +297,6 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
     }
 
     return result, nil
-}
-
-func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
