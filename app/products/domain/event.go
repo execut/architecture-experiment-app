@@ -47,3 +47,8 @@ type ProductRestored struct {
 type ProductPriceChanged struct {
     Price Price
 }
+
+// ProductQuantityChanged — событие изменения количества товара.
+type ProductQuantityChanged struct {
+    Quantity Quantity
+}

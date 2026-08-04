@@ -387,6 +387,12 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
             "price":   e.Price.Value(),
             "version": event.Version().Value(),
         }
+    case domain.ProductQuantityChanged:
+        eventType = "product_quantity_changed"
+        payload = map[string]any{
+            "quantity": e.Quantity.Value(),
+            "version":  event.Version().Value(),
+        }
     default:
         return fmt.Errorf("unknown event type %T", event.Payload())
     }

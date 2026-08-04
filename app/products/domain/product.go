@@ -119,6 +119,14 @@ func (p *Product) UpdatePrice(price Price) error {
     return nil
 }
 
+func (p *Product) UpdateQuantity(quantity Quantity) error {
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductQuantityChanged{
+        Quantity: quantity,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []eventdomain.Event {
     return p.events
 }
@@ -159,6 +167,8 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.status = StatusPending
     case ProductPriceChanged:
         p.price = payload.Price
+    case ProductQuantityChanged:
+        p.quantity = payload.Quantity
     }
 
     p.version = event.Version()
