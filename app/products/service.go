@@ -124,26 +124,54 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    newName := strings.Join(strings.Fields(params.Name), " ")
-    if newName == currentName {
-        return contract.ErrProductNameNotChanged
+    newName := ""
+    if params.Name != "" {
+        newName = strings.Join(strings.Fields(params.Name), " ")
+        if newName == currentName {
+            return contract.ErrProductNameNotChanged
+        }
     }
 
-    var res pgconn.CommandTag
-    switch status {
-    case contract.ProductStatusApproved:
-        res, err = s.pool.Exec(ctx,
-            `UPDATE product SET name = $1, version = version + 1, status = $2, approve_reason = '' WHERE id = $3 AND version = $4`,
-            newName, contract.ProductStatusPending, params.ProductID, currentVersion)
-    case contract.ProductStatusRejected:
-        res, err = s.pool.Exec(ctx,
-            `UPDATE product SET name = $1, version = version + 1, status = $2, rejection_reason = '' WHERE id = $3 AND version = $4`,
-            newName, contract.ProductStatusPending, params.ProductID, currentVersion)
-    default:
-        res, err = s.pool.Exec(ctx,
-            `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-            newName, params.ProductID, currentVersion)
+    var sets []string
+    var args []any
+    argIdx := 1
+    if params.Name != "" {
+        sets = append(sets, fmt.Sprintf("name = $%d", argIdx))
+        args = append(args, newName)
+        argIdx++
     }
+    if params.NewCategory != nil {
+        sets = append(sets, fmt.Sprintf("category = $%d", argIdx))
+        args = append(args, *params.NewCategory)
+        argIdx++
+    }
+    if params.NewPrice != nil {
+        sets = append(sets, fmt.Sprintf("price = $%d", argIdx))
+        args = append(args, *params.NewPrice)
+        argIdx++
+    }
+    if params.NewQuantity != nil {
+        sets = append(sets, fmt.Sprintf("quantity = $%d", argIdx))
+        args = append(args, *params.NewQuantity)
+        argIdx++
+    }
+    if params.NewDescription != nil {
+        sets = append(sets, fmt.Sprintf("description = $%d", argIdx))
+        args = append(args, *params.NewDescription)
+        argIdx++
+    }
+    if status == contract.ProductStatusApproved {
+        sets = append(sets, `status = 'pending'`, `approve_reason = ''`)
+    } else if status == contract.ProductStatusRejected {
+        sets = append(sets, `status = 'pending'`, `rejection_reason = ''`)
+    }
+    sets = append(sets, `version = version + 1`)
+
+    query := `UPDATE product SET ` + strings.Join(sets, `, `) +
+        fmt.Sprintf(` WHERE id = $%d AND version = $%d`, argIdx, argIdx+1)
+    args = append(args, params.ProductID, currentVersion)
+
+    res, err := s.pool.Exec(ctx, query, args...)
     if err != nil {
         return err
     }
@@ -152,7 +180,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductAlreadyChanged
     }
 
-    return s.writeEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]any{"name": newName})
+    eventName := currentName
+    if params.Name != "" {
+        eventName = newName
+    }
+    return s.writeEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]any{"name": eventName})
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
