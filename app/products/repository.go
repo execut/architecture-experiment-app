@@ -275,3 +275,44 @@ func (r *repository) LoadHistory(ctx context.Context, productID string) ([]domai
 
     return entries, rows.Err()
 }
+
+func (r *repository) PendingProducts(ctx context.Context) ([]domain.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, user_id, name, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = 'pending' ORDER BY id`,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]domain.Product, 0)
+    for rows.Next() {
+        var (
+            id              string
+            userID          string
+            name            string
+            status          domain.ProductStatus
+            approveReason   domain.ProductApproveReason
+            rejectionReason domain.ProductRejectionReason
+            version         int64
+        )
+        if err := rows.Scan(&id, &userID, &name, &status, &approveReason, &rejectionReason, &version); err != nil {
+            return nil, err
+        }
+
+        product := domain.NewProduct(id)
+        product.AddAndApplyEvent(eventsdomain.NewEvent(version, domain.ProductLoaded{
+            ID:              id,
+            UserID:          userID,
+            Name:            name,
+            Status:          status,
+            ApproveReason:   approveReason,
+            RejectionReason: rejectionReason,
+        }))
+        product.CleanEventList()
+
+        products = append(products, *product)
+    }
+
+    return products, rows.Err()
+}
