@@ -441,6 +441,16 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         args = append(args, params.PriceTo)
         argIdx++
     }
+    if params.CreatedFrom != "" {
+        conditions = append(conditions, fmt.Sprintf("created_at::date >= $%d", argIdx))
+        args = append(args, params.CreatedFrom)
+        argIdx++
+    }
+    if params.CreatedTo != "" {
+        conditions = append(conditions, fmt.Sprintf("created_at::date <= $%d", argIdx))
+        args = append(args, params.CreatedTo)
+        argIdx++
+    }
     if len(conditions) > 0 {
         query += ` WHERE ` + strings.Join(conditions, ` AND `)
     }
