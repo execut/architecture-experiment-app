@@ -135,18 +135,21 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, mapGetProductError(err)
     }
 
-    return contract.Product{
-        ID:             product.ID,
-        Name:           product.Name,
-        UserID:         product.UserID,
-        Status:         contract.ProductStatus(product.Status),
-        ApproveReason:  contract.ProductApproveReason(product.ApproveReason),
-        RejectionReason: contract.ProductRejectionReason(product.RejectionReason),
-    }, nil
+    return mapProduct(*product), nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.repository.ListPending(ctx)
+    if err != nil {
+        return nil, err
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, mapProduct(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
@@ -211,6 +214,17 @@ func mapGetProductError(err error) error {
     }
 
     return err
+}
+
+func mapProduct(product domain.Product) contract.Product {
+    return contract.Product{
+        ID:              product.ID,
+        Name:            product.Name,
+        UserID:          product.UserID,
+        Status:          contract.ProductStatus(product.Status),
+        ApproveReason:   contract.ProductApproveReason(product.ApproveReason),
+        RejectionReason: contract.ProductRejectionReason(product.RejectionReason),
+    }
 }
 
 func mapUpdateProductError(err error) error {

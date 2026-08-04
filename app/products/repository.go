@@ -145,3 +145,25 @@ func (r *Repository) GetHistory(ctx context.Context, productID string) ([]domain
 
     return events, rows.Err()
 }
+
+func (r *Repository) ListPending(ctx context.Context) ([]domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product WHERE status = $1 ORDER BY id`,
+        domain.ProductStatusPending)
+    if err != nil {
+        return nil, err
+    }
+
+    defer rows.Close()
+
+    products := make([]domain.Product, 0)
+    for rows.Next() {
+        var product domain.Product
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
