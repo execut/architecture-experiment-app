@@ -160,6 +160,14 @@ func (p *Product) UpdatePrice(price uint64) error {
         return ErrProductPriceExceeded
     }
 
+    oldPrice := p.Price
+
+    if price != oldPrice && (price*10 > oldPrice*13 || price*10 < oldPrice*7) {
+        p.Status = ProductStatusPending
+        p.ApproveReason = ""
+        p.RejectionReason = ""
+    }
+
     p.Price = price
     p.Version++
 
