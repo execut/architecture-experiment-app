@@ -32,7 +32,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapCreateProductError(err)
     }
 
-    if domain.IsAutoApprovable(product.Name) {
+    if domain.ShouldAutoApprove(product.Name, product.Price) {
         if err := product.Approve(domain.ProductApproveReasonAuto, ""); err != nil {
             return mapCreateProductError(err)
         }

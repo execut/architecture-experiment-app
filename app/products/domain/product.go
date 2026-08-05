@@ -122,8 +122,8 @@ func NewProduct(id, userID, name, category, description string, price, quantity,
     return product, nil
 }
 
-func IsAutoApprovable(name string) bool {
-    return name == "Кот" || name == "Собака"
+func ShouldAutoApprove(name string, price uint64) bool {
+    return (name == "Кот" || name == "Собака") && price <= 5000
 }
 
 func ValidateRejectReason(reason string) error {
