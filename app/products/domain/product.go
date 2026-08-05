@@ -29,6 +29,7 @@ var (
     ErrSelfModeration         = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
     ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+    ErrProductCannotBeApproved = errors.New("product cannot be approved")
     ErrProductBlocked         = errors.New("product blocked")
 )
 
@@ -67,7 +68,15 @@ type ProductRejectionReason string
 
 const (
     ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+    ProductRejectionReasonAuto      ProductRejectionReason = "Auto"
 )
+
+// fraudKeywords — ключевые слова в описании, при наличии которых товар
+// автоматически отклоняется без возможности ручного одобрения.
+var fraudKeywords = []string{
+    "бесплатно",
+    "гарантия 100%",
+}
 
 // Product — агрегат товара.
 type Product struct {
@@ -81,6 +90,7 @@ type Product struct {
     createdAt      string
     updatedAt      string
     previouslyRejected bool
+    autoRejected   bool
     status         ProductStatus
     approveReason  ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -127,7 +137,13 @@ func (p *Product) Create(userID, name, category, description, idempotencyKey str
         IdempotencyKey: idempotencyKey,
     }))
 
-    if p.isAutoApprovable() {
+    if p.isFraudDescription() {
+        p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductRejected{
+            ID:     p.id,
+            Name:   name,
+            Reason: ProductRejectionReasonAuto,
+        }))
+    } else if p.isAutoApprovable() {
         p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductAutoApproved{
             ID:     p.id,
             Name:   name,
@@ -136,6 +152,18 @@ func (p *Product) Create(userID, name, category, description, idempotencyKey str
     }
 
     return nil
+}
+
+// isFraudDescription возвращает true, если описание содержит мошеннические ключевые слова.
+func (p *Product) isFraudDescription() bool {
+    lower := strings.ToLower(p.description)
+    for _, keyword := range fraudKeywords {
+        if strings.Contains(lower, keyword) {
+            return true
+        }
+    }
+
+    return false
 }
 
 // isAutoApprovable возвращает true, если товар должен быть автоматически одобрен.
@@ -152,9 +180,7 @@ func (p *Product) isAutoApprovable() bool {
 // Update обновляет название и опционально категорию, цену, количество и описание товара.
 func (p *Product) Update(userID, name string, category *string, price, quantity *uint64, description *string) error {
     name = normalizeName(name)
-    if name == p.name {
-        return ErrProductNameNotChanged
-    }
+    changed := name != p.name
 
     event := ProductUpdated{
         ID:          p.id,
@@ -167,18 +193,42 @@ func (p *Product) Update(userID, name string, category *string, price, quantity 
     }
     if category != nil {
         event.Category = *category
+        if *category != p.category {
+            changed = true
+        }
     }
     if price != nil {
         event.Price = *price
+        if *price != p.price {
+            changed = true
+        }
     }
     if quantity != nil {
         event.Quantity = *quantity
+        if *quantity != p.quantity {
+            changed = true
+        }
     }
     if description != nil {
         event.Description = *description
+        if *description != p.description {
+            changed = true
+        }
+    }
+
+    if !changed {
+        return ErrProductNameNotChanged
     }
 
     p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, event))
+
+    if p.isFraudDescription() {
+        p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductRejected{
+            ID:     p.id,
+            Name:   p.name,
+            Reason: ProductRejectionReasonAuto,
+        }))
+    }
 
     return nil
 }
@@ -187,6 +237,9 @@ func (p *Product) Update(userID, name string, category *string, price, quantity 
 func (p *Product) Approve(moderatorID, reason string) error {
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
+    }
+    if p.autoRejected {
+        return ErrProductCannotBeApproved
     }
     if moderatorID == p.userID {
         return ErrSelfModeration
@@ -360,6 +413,7 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.createdAt = e.CreatedAt
         p.updatedAt = e.UpdatedAt
         p.previouslyRejected = e.PreviouslyRejected
+        p.autoRejected = e.RejectionReason == ProductRejectionReasonAuto
         p.status = e.Status
         p.approveReason = e.ApproveReason
         p.rejectionReason = e.RejectionReason
@@ -383,6 +437,7 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.status = ProductStatusRejected
         p.rejectionReason = e.Reason
         p.previouslyRejected = true
+        p.autoRejected = e.Reason == ProductRejectionReasonAuto
     case ProductDeleted:
         p.status = ProductStatusDeleted
         p.approveReason = ""

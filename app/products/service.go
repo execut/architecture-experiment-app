@@ -73,6 +73,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductPriceExceeded
     case errors.Is(err, domain.ErrSelfModeration):
         return contract.ErrSelfModeration
+    case errors.Is(err, domain.ErrProductCannotBeApproved):
+        return contract.ErrProductCannotBeApproved
     case errors.Is(err, domain.ErrRejectReasonTooShort):
         return contract.ErrRejectReasonTooShort
     case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
