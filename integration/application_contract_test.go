@@ -1434,6 +1434,63 @@ func testApplicationBusinessTasks(t *testing.T) {
             require.Equal(t, "Idempotent", product.Name)
         })
     }
+
+    // Задача 59: автоодобрение «Кот»/«Собака» не применяется при цене > 5000.
+    if maxTaskNo >= 59 {
+        t.Run("when_create_cat_with_high_price_then_not_auto_approved", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      testhelper.TestProductNameCat,
+                Price:     6000,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusPending, product.Status)
+            require.Empty(t, product.ApproveReason)
+        })
+
+        t.Run("when_create_cat_with_price_5000_then_auto_approved", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      testhelper.TestProductNameCat,
+                Price:     5000,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusApproved, product.Status)
+            require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+        })
+
+        t.Run("when_create_dog_with_price_then_auto_approved", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      testhelper.TestProductNameDog,
+                Price:     100,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusApproved, product.Status)
+            require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+        })
+    }
 }
 
 func testTaskNo(t testing.TB) int {
