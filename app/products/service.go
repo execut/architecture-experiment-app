@@ -124,6 +124,15 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     reason := domain.ProductRejectionReasonModerator
     if params.Reason != "" {
+        history, err := s.repository.GetHistory(ctx, params.ProductID, domain.EventProductRejected, "", "")
+        if err != nil {
+            return mapRejectProductError(err)
+        }
+
+        if err := domain.ValidateSecondRejectReason(params.Reason, len(history) > 0); err != nil {
+            return mapRejectProductError(err)
+        }
+
         if err := domain.ValidateRejectReason(params.Reason); err != nil {
             return mapRejectProductError(err)
         }
@@ -442,6 +451,8 @@ func mapRejectProductError(err error) error {
         return contract.ErrRejectReasonRequired
     case errors.Is(err, domain.ErrRejectReasonTooShort):
         return contract.ErrRejectReasonTooShort
+    case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+        return contract.ErrSecondRejectReasonTooShort
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     default:

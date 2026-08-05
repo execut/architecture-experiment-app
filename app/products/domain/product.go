@@ -28,6 +28,7 @@ var (
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
     ErrProductNotDeleted      = errors.New("product not deleted")
     ErrProductBlocked         = errors.New("product blocked")
+    ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 )
 
 type ProductStatus string
@@ -133,6 +134,14 @@ func ValidateRejectReason(reason string) error {
 
     if len(reason) < 10 {
         return ErrRejectReasonTooShort
+    }
+
+    return nil
+}
+
+func ValidateSecondRejectReason(reason string, previouslyRejected bool) error {
+    if previouslyRejected && reason != "" && len(reason) < 50 {
+        return ErrSecondRejectReasonTooShort
     }
 
     return nil
