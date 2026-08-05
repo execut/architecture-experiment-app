@@ -66,9 +66,19 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         approveReason = string(contract.ProductApproveReasonAuto)
     }
 
-    _, err := s.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description)
+    var res pgconn.CommandTag
+    var err error
+    if params.IdempotencyKey != "" {
+        res, err = s.pool.Exec(ctx,
+            `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, idempotency_key)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
+            params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description, params.IdempotencyKey)
+    } else {
+        res, err = s.pool.Exec(ctx,
+            `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description)
+    }
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -76,6 +86,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
 
         return err
+    }
+
+    if res.RowsAffected() == 0 {
+        return nil
     }
 
     if err := s.writeEvent(ctx, params.ProductID, contract.EventProductCreated, map[string]any{"name": name}); err != nil {
