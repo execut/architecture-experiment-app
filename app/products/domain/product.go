@@ -1,9 +1,11 @@
 package domain
 
 import (
-    eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
-    versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
+	eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+	versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 )
+
+const maxAutoApprovePrice = uint64(5000)
 
 var _ eventdomain.Entity = (*Product)(nil)
 
@@ -54,12 +56,12 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
         Description:       description,
     }))
 
-    if isAutoApprovable(name) {
-        p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductAutoApproved{
-            Name:          name,
-            ApproveReason: NewAutoApproveReason(),
-        }))
-    }
+	if isAutoApprovable(name) && price.Value() <= maxAutoApprovePrice {
+		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductAutoApproved{
+			Name:          name,
+			ApproveReason: NewAutoApproveReason(),
+		}))
+	}
 
     return nil
 }
