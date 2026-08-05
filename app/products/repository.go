@@ -35,6 +35,7 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
         quantity        uint64
         createdAt       string
         updatedAt       string
+        previouslyRejected bool
         status          domain.ProductStatus
         approveReason   domain.ProductApproveReason
         rejectionReason domain.ProductRejectionReason
@@ -42,9 +43,9 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
     )
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, user_id, name, category, description, price, quantity, created_at::text, COALESCE(updated_at::text, ''), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`,
+        `SELECT id, user_id, name, category, description, price, quantity, created_at::text, COALESCE(updated_at::text, ''), EXISTS(SELECT 1 FROM event WHERE entry_id = product.id AND event = 'product_rejected'), status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`,
         product.ID(),
-    ).Scan(&id, &userID, &name, &category, &description, &price, &quantity, &createdAt, &updatedAt, &status, &approveReason, &rejectionReason, &version)
+    ).Scan(&id, &userID, &name, &category, &description, &price, &quantity, &createdAt, &updatedAt, &previouslyRejected, &status, &approveReason, &rejectionReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return domain.ErrProductNotFound
     }
@@ -53,18 +54,19 @@ func (r *repository) Load(ctx context.Context, product *domain.Product) error {
     }
 
     product.AddAndApplyEvent(eventsdomain.NewEvent(version, domain.ProductLoaded{
-        ID:              id,
-        UserID:          userID,
-        Name:            name,
-        Category:        category,
-        Description:     description,
-        Price:           price,
-        Quantity:        quantity,
-        CreatedAt:       createdAt,
-        UpdatedAt:       updatedAt,
-        Status:          status,
-        ApproveReason:   approveReason,
-        RejectionReason: rejectionReason,
+        ID:                id,
+        UserID:            userID,
+        Name:              name,
+        Category:          category,
+        Description:       description,
+        Price:             price,
+        Quantity:          quantity,
+        CreatedAt:         createdAt,
+        UpdatedAt:         updatedAt,
+        PreviouslyRejected: previouslyRejected,
+        Status:            status,
+        ApproveReason:     approveReason,
+        RejectionReason:   rejectionReason,
     }))
     product.CleanEventList()
 

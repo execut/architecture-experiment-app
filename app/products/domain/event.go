@@ -53,6 +53,7 @@ type ProductLoaded struct {
     Quantity        uint64
     CreatedAt       string
     UpdatedAt       string
+    PreviouslyRejected bool
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason

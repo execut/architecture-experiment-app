@@ -28,6 +28,7 @@ var (
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
     ErrSelfModeration         = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
+    ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
     ErrProductBlocked         = errors.New("product blocked")
 )
 
@@ -79,6 +80,7 @@ type Product struct {
     description    string
     createdAt      string
     updatedAt      string
+    previouslyRejected bool
     status         ProductStatus
     approveReason  ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -210,7 +212,9 @@ func (p *Product) Reject(moderatorID, reason string) error {
     }
     if reason == "" {
         reason = string(ProductRejectionReasonModerator)
-    } else if utf8.RuneCountInString(reason) < 10 {
+    } else if p.previouslyRejected && utf8.RuneCountInString(reason) < 50 {
+        return ErrSecondRejectReasonTooShort
+    } else if !p.previouslyRejected && utf8.RuneCountInString(reason) < 10 {
         return ErrRejectReasonTooShort
     }
 
@@ -338,6 +342,7 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.description = e.Description
         p.createdAt = e.CreatedAt
         p.updatedAt = e.UpdatedAt
+        p.previouslyRejected = e.PreviouslyRejected
         p.status = e.Status
         p.approveReason = e.ApproveReason
         p.rejectionReason = e.RejectionReason
@@ -360,6 +365,7 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
     case ProductRejected:
         p.status = ProductStatusRejected
         p.rejectionReason = e.Reason
+        p.previouslyRejected = true
     case ProductDeleted:
         p.status = ProductStatusDeleted
         p.approveReason = ""
