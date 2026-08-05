@@ -462,7 +462,7 @@ func (r *productRepository) Save(ctx context.Context, product *domain.Product) e
 	return nil
 }
 
-func (r *productRepository) History(ctx context.Context, productID domain.ProductID, eventType string) ([]domain.HistoryRow, error) {
+func (r *productRepository) History(ctx context.Context, productID domain.ProductID, eventType, from, to string) ([]domain.HistoryRow, error) {
 	query := `
         SELECT id, event, payload
         FROM event
@@ -471,10 +471,24 @@ func (r *productRepository) History(ctx context.Context, productID domain.Produc
 
 	var args []any
 	args = append(args, productID.String())
+	argIndex := 2
 
 	if eventType != "" {
-		query += fmt.Sprintf(" AND event = $%d", 2)
+		query += fmt.Sprintf(" AND event = $%d", argIndex)
 		args = append(args, eventType)
+		argIndex++
+	}
+
+	if from != "" {
+		query += fmt.Sprintf(" AND created_at >= $%d::date", argIndex)
+		args = append(args, from)
+		argIndex++
+	}
+
+	if to != "" {
+		query += fmt.Sprintf(" AND created_at <= $%d::date", argIndex)
+		args = append(args, to)
+		argIndex++
 	}
 
 	query += " ORDER BY created_at, id"

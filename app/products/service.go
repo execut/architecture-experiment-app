@@ -526,7 +526,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 		return nil, mapDomainError(err)
 	}
 
-	history, err := s.repository.History(ctx, productID, string(params.EventType))
+	history, err := s.repository.History(ctx, productID, string(params.EventType), params.DateFrom, params.DateTo)
 	if err != nil {
 		return nil, mapDomainError(err)
 	}
