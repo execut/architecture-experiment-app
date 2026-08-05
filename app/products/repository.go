@@ -308,6 +308,48 @@ func (r *Repository) ModerationStats(ctx context.Context, from, to string) (crea
     return created, approved, rejected, rows.Err()
 }
 
+func (r *Repository) ModerationStatsByModerator(ctx context.Context, from, to string) ([]domain.ModeratorStat, error) {
+    rows, err := r.pool.Query(ctx, `SELECT COALESCE(payload->>'ModeratorID', ''), event, COUNT(*) FROM event WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz AND event IN ($3, $4) GROUP BY payload->>'ModeratorID', event`, from, to, domain.EventProductApproved, domain.EventProductRejected)
+    if err != nil {
+        return nil, err
+    }
+
+    defer rows.Close()
+
+    statsByModerator := make(map[string]*domain.ModeratorStat)
+    for rows.Next() {
+        var moderatorID string
+        var eventType string
+        var count uint64
+        if err := rows.Scan(&moderatorID, &eventType, &count); err != nil {
+            return nil, err
+        }
+
+        stat, ok := statsByModerator[moderatorID]
+        if !ok {
+            stat = &domain.ModeratorStat{ModeratorID: moderatorID}
+            statsByModerator[moderatorID] = stat
+        }
+
+        if eventType == string(domain.EventProductApproved) {
+            stat.TotalApproved += count
+        } else if eventType == string(domain.EventProductRejected) {
+            stat.TotalRejected += count
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    stats := make([]domain.ModeratorStat, 0, len(statsByModerator))
+    for _, stat := range statsByModerator {
+        stats = append(stats, *stat)
+    }
+
+    return stats, nil
+}
+
 func (r *Repository) SearchByName(ctx context.Context, query, searchIn string) ([]domain.Product, error) {
     condition := `name ILIKE '%' || $1 || '%'`
     switch searchIn {

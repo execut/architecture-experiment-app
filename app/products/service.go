@@ -311,12 +311,28 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
         return contract.ModerationStats{}, err
     }
 
+    moderatorStats, err := s.repository.ModerationStatsByModerator(ctx, params.DateFrom, params.DateTo)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    byModerator := make([]contract.ModeratorStat, 0, len(moderatorStats))
+    for _, stat := range moderatorStats {
+        byModerator = append(byModerator, contract.ModeratorStat{
+            ModeratorID:    stat.ModeratorID,
+            TotalApproved:  stat.TotalApproved,
+            TotalRejected:  stat.TotalRejected,
+            AvgTimeSeconds: 0,
+        })
+    }
+
     return contract.ModerationStats{
         PeriodStart:   params.DateFrom,
         PeriodEnd:     params.DateTo,
         TotalCreated:  created,
         TotalApproved: approved,
         TotalRejected: rejected,
+        ByModerator:   byModerator,
     }, nil
 }
 

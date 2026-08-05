@@ -12,4 +12,11 @@ type Repository interface {
     ListByStatus(ctx context.Context, status ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder, createdFrom, createdTo string) ([]Product, error)
     SearchByName(ctx context.Context, query, searchIn string) ([]Product, error)
     ModerationStats(ctx context.Context, from, to string) (created, approved, rejected uint64, err error)
+    ModerationStatsByModerator(ctx context.Context, from, to string) ([]ModeratorStat, error)
+}
+
+type ModeratorStat struct {
+    ModeratorID   string
+    TotalApproved uint64
+    TotalRejected uint64
 }
