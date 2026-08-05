@@ -19,6 +19,14 @@ type ModerationStats struct {
     TotalCreated  uint64
     TotalApproved uint64
     TotalRejected uint64
+    ByModerator   []ModeratorStat
+}
+
+// ModeratorStat — статистика по конкретному модератору.
+type ModeratorStat struct {
+    ModeratorID    string
+    TotalApproved  uint64
+    TotalRejected  uint64
 }
 
 // Repository — интерфейс для загрузки и сохранения агрегата Product.
