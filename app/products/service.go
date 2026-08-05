@@ -555,11 +555,22 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
 		return contract.ModerationStats{}, mapDomainError(err)
 	}
 
-	return contract.ModerationStats{
+	result := contract.ModerationStats{
 		PeriodStart:   stats.PeriodStart,
 		PeriodEnd:     stats.PeriodEnd,
 		TotalCreated:  stats.TotalCreated,
 		TotalApproved: stats.TotalApproved,
 		TotalRejected: stats.TotalRejected,
-	}, nil
+	}
+
+	for _, mod := range stats.ByModerator {
+		result.ByModerator = append(result.ByModerator, contract.ModeratorStat{
+			ModeratorID:    mod.ModeratorID,
+			TotalApproved:  mod.TotalApproved,
+			TotalRejected:  mod.TotalRejected,
+			AvgTimeSeconds: mod.AvgTimeSeconds,
+		})
+	}
+
+	return result, nil
 }

@@ -266,10 +266,9 @@ func (r *productRepository) Search(ctx context.Context, query, searchIn string) 
 
 func (r *productRepository) Statistics(ctx context.Context, from, to string) (domain.ModerationStats, error) {
 	rows, err := r.pool.Query(ctx, `
-        SELECT event, COUNT(*)
+        SELECT event, payload
         FROM event
         WHERE created_at >= $1::date AND created_at <= $2::date
-        GROUP BY event
     `, from, to)
 	if err != nil {
 		return domain.ModerationStats{}, fmt.Errorf("query statistics: %w", err)
@@ -282,26 +281,56 @@ func (r *productRepository) Statistics(ctx context.Context, from, to string) (do
 		PeriodEnd:   to,
 	}
 
+	perModerator := map[string]*domain.ModeratorStat{}
+
 	for rows.Next() {
 		var eventType string
-		var count uint64
+		var payloadJSON []byte
 
-		if err := rows.Scan(&eventType, &count); err != nil {
+		if err := rows.Scan(&eventType, &payloadJSON); err != nil {
 			return domain.ModerationStats{}, fmt.Errorf("scan statistics: %w", err)
 		}
 
 		switch eventType {
 		case "product_created":
-			stats.TotalCreated += count
+			stats.TotalCreated++
 		case "product_approved", "product_auto_approved":
-			stats.TotalApproved += count
+			stats.TotalApproved++
 		case "product_rejected":
-			stats.TotalRejected += count
+			stats.TotalRejected++
+		}
+
+		if eventType == "product_approved" || eventType == "product_rejected" {
+			var payload map[string]any
+			if err := json.Unmarshal(payloadJSON, &payload); err != nil {
+				return domain.ModerationStats{}, fmt.Errorf("unmarshal statistics payload: %w", err)
+			}
+
+			moderatorID := stringValue(payload["moderator_id"])
+			if moderatorID == "" {
+				continue
+			}
+
+			mod := perModerator[moderatorID]
+			if mod == nil {
+				mod = &domain.ModeratorStat{ModeratorID: moderatorID}
+				perModerator[moderatorID] = mod
+			}
+
+			if eventType == "product_approved" {
+				mod.TotalApproved++
+			} else {
+				mod.TotalRejected++
+			}
 		}
 	}
 
 	if err := rows.Err(); err != nil {
 		return domain.ModerationStats{}, fmt.Errorf("iterate statistics: %w", err)
+	}
+
+	for _, mod := range perModerator {
+		stats.ByModerator = append(stats.ByModerator, *mod)
 	}
 
 	return stats, nil
