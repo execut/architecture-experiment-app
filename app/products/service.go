@@ -207,7 +207,30 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
-    if _, err := s.pool.Exec(ctx,
+    var oldPrice uint64
+    if err := s.pool.QueryRow(ctx,
+        `SELECT price FROM product WHERE id = $1`, params.ProductID).Scan(&oldPrice); err != nil {
+        return err
+    }
+
+    change := 0.0
+    if oldPrice > 0 {
+        diff := uint64(0)
+        if params.Price > oldPrice {
+            diff = params.Price - oldPrice
+        } else {
+            diff = oldPrice - params.Price
+        }
+        change = float64(diff) / float64(oldPrice)
+    }
+
+    if change > 0.30 {
+        if _, err := s.pool.Exec(ctx,
+            `UPDATE product SET price = $1, status = $2, approve_reason = '', rejection_reason = '' WHERE id = $3`,
+            params.Price, contract.ProductStatusPending, params.ProductID); err != nil {
+            return err
+        }
+    } else if _, err := s.pool.Exec(ctx,
         `UPDATE product SET price = $1 WHERE id = $2`,
         params.Price, params.ProductID); err != nil {
         return err
