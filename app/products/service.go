@@ -13,6 +13,8 @@ import (
 
 var _ contract.Application = (*Service)(nil)
 
+const maxPendingProducts = 4
+
 type Service struct {
 	pool       *pgxpool.Pool
 	repository domain.Repository
@@ -75,6 +77,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	description, err := domain.NewDescription(params.Description)
 	if err != nil {
 		return mapDomainError(err)
+	}
+
+	pendingCount, err := s.repository.CountPendingByUser(ctx, userID)
+	if err != nil {
+		return mapDomainError(err)
+	}
+
+	if pendingCount >= maxPendingProducts {
+		return contract.ErrTooManyPendingProducts
 	}
 
 	product := domain.NewProduct(productID)

@@ -276,6 +276,21 @@ func (r *productRepository) Search(ctx context.Context, query, searchIn string) 
 	return products, nil
 }
 
+func (r *productRepository) CountPendingByUser(ctx context.Context, userID domain.UserID) (uint64, error) {
+	var count uint64
+
+	err := r.pool.QueryRow(ctx, `
+        SELECT COUNT(*)
+        FROM product
+        WHERE user_id = $1 AND status = $2
+    `, userID.String(), domain.StatusPending.String()).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("count pending products: %w", err)
+	}
+
+	return count, nil
+}
+
 func (r *productRepository) Statistics(ctx context.Context, from, to string) (domain.ModerationStats, error) {
 	rows, err := r.pool.Query(ctx, `
         SELECT event, payload
