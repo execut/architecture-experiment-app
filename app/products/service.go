@@ -61,23 +61,28 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     status := contract.ProductStatusPending
     approveReason := ""
+    rejectionReason := ""
     if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
         status = contract.ProductStatusApproved
         approveReason = string(contract.ProductApproveReasonAuto)
+    }
+    if isFraudulentDescription(params.Description) {
+        status = contract.ProductStatusRejected
+        rejectionReason = string(contract.ProductRejectionReasonAuto)
     }
 
     var res pgconn.CommandTag
     var err error
     if params.IdempotencyKey != "" {
         res, err = s.pool.Exec(ctx,
-            `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, idempotency_key)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            `INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, idempotency_key)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
              ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
-            params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description, params.IdempotencyKey)
+            params.ProductID, name, params.UserID, status, approveReason, rejectionReason, params.Category, params.Price, params.Quantity, params.Description, params.IdempotencyKey)
     } else {
         res, err = s.pool.Exec(ctx,
-            `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description)
+            `INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            params.ProductID, name, params.UserID, status, approveReason, rejectionReason, params.Category, params.Price, params.Quantity, params.Description)
     }
     if err != nil {
         var pgErr *pgconn.PgError
@@ -105,7 +110,27 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if status == contract.ProductStatusRejected && rejectionReason == string(contract.ProductRejectionReasonAuto) {
+        if err := s.writeEvent(ctx, params.ProductID, contract.EventProductRejected, map[string]any{
+            "name":             name,
+            "rejection_reason": rejectionReason,
+        }); err != nil {
+            return err
+        }
+    }
+
     return nil
+}
+
+func isFraudulentDescription(description string) bool {
+    lower := strings.ToLower(description)
+    for _, keyword := range []string{"бесплатно", "гарантия 100%"} {
+        if strings.Contains(lower, keyword) {
+            return true
+        }
+    }
+
+    return false
 }
 
 func (s *Service) writeEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error {
@@ -128,10 +153,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     var currentName string
     var currentVersion int
     var status contract.ProductStatus
+    var currentDescription string
 
     err := s.pool.QueryRow(ctx,
-        `SELECT name, version, status FROM product WHERE id = $1`,
-        params.ProductID).Scan(&currentName, &currentVersion, &status)
+        `SELECT name, version, status, description FROM product WHERE id = $1`,
+        params.ProductID).Scan(&currentName, &currentVersion, &status, &currentDescription)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -142,10 +168,18 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     newName := ""
     if params.Name != "" {
         newName = strings.Join(strings.Fields(params.Name), " ")
-        if newName == currentName {
+        if newName == currentName &&
+            params.NewCategory == nil && params.NewPrice == nil &&
+            params.NewQuantity == nil && params.NewDescription == nil {
             return contract.ErrProductNameNotChanged
         }
     }
+
+    effectiveDescription := currentDescription
+    if params.NewDescription != nil {
+        effectiveDescription = *params.NewDescription
+    }
+    fraudulent := isFraudulentDescription(effectiveDescription)
 
     var sets []string
     var args []any
@@ -175,7 +209,9 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         args = append(args, *params.NewDescription)
         argIdx++
     }
-    if status == contract.ProductStatusApproved {
+    if fraudulent {
+        sets = append(sets, `status = 'rejected'`, `rejection_reason = 'Auto'`, `approve_reason = ''`)
+    } else if status == contract.ProductStatusApproved {
         sets = append(sets, `status = 'pending'`, `approve_reason = ''`)
     } else if status == contract.ProductStatusRejected {
         sets = append(sets, `status = 'pending'`, `rejection_reason = ''`)
@@ -262,13 +298,19 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     var name string
     var status contract.ProductStatus
     var userID string
+    var rejectionReason contract.ProductRejectionReason
     if err := s.pool.QueryRow(ctx,
-        `SELECT name, status, user_id FROM product WHERE id = $1`, params.ProductID).Scan(&name, &status, &userID); err != nil {
+        `SELECT name, status, user_id, COALESCE(rejection_reason, '') FROM product WHERE id = $1`,
+        params.ProductID).Scan(&name, &status, &userID, &rejectionReason); err != nil {
         return err
     }
 
     if userID == params.ModeratorID {
         return contract.ErrSelfModeration
+    }
+
+    if rejectionReason == contract.ProductRejectionReasonAuto {
+        return contract.ErrProductCannotBeApproved
     }
 
     if status == contract.ProductStatusApproved {
