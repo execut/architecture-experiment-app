@@ -116,12 +116,23 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
-    _, version, err := s.productRepository.GetWithVersion(ctx, productID)
+    product, version, err := s.productRepository.GetWithVersion(ctx, productID)
     if err != nil {
         return err
     }
 
-    return s.productRepository.UpdatePrice(ctx, productID, params.Price, version)
+    resetModeration := false
+    if product.Price != 0 {
+        var diff uint64
+        if params.Price > product.Price {
+            diff = params.Price - product.Price
+        } else {
+            diff = product.Price - params.Price
+        }
+        resetModeration = float64(diff)/float64(product.Price) > 0.30
+    }
+
+    return s.productRepository.UpdatePrice(ctx, productID, params.Price, version, resetModeration)
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
