@@ -1778,6 +1778,89 @@ func testApplicationBusinessTasks(t *testing.T) {
             require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
         })
     }
+
+    // Задача 63: нельзя создать товар, если у пользователя уже есть 4 товара, ожидающих модерации.
+    if maxTaskNo >= 63 {
+        t.Run("when_user_has_4_pending_products_then_fifth_create_fails", func(t *testing.T) {
+            productIDList := make([]string, 0, 5)
+            t.Cleanup(func() { testhelper.CleanupProducts(t, ctx, databaseURL, productIDList) })
+            for i := 0; i < 4; i++ {
+                pid := uuid.NewString()
+                productIDList = append(productIDList, pid)
+                err := application.CreateProduct(ctx, contract.CreateProduct{
+                    ProductID: pid,
+                    UserID:    userID,
+                    Name:      fmt.Sprintf("PendingLimit%d", i),
+                })
+                require.NoError(t, err)
+            }
+
+            fifthID := uuid.NewString()
+            productIDList = append(productIDList, fifthID)
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: fifthID,
+                UserID:    userID,
+                Name:      "PendingLimit4",
+            })
+
+            require.ErrorIs(t, err, contract.ErrTooManyPendingProducts)
+        })
+
+        t.Run("when_user_has_3_pending_products_then_fourth_create_succeeds", func(t *testing.T) {
+            productIDList := make([]string, 0, 4)
+            t.Cleanup(func() { testhelper.CleanupProducts(t, ctx, databaseURL, productIDList) })
+            for i := 0; i < 3; i++ {
+                pid := uuid.NewString()
+                productIDList = append(productIDList, pid)
+                err := application.CreateProduct(ctx, contract.CreateProduct{
+                    ProductID: pid,
+                    UserID:    userID,
+                    Name:      fmt.Sprintf("PendingOk%d", i),
+                })
+                require.NoError(t, err)
+            }
+
+            fourthID := uuid.NewString()
+            productIDList = append(productIDList, fourthID)
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: fourthID,
+                UserID:    userID,
+                Name:      "PendingOk3",
+            })
+
+            require.NoError(t, err)
+        })
+
+        t.Run("when_user_has_4_pending_products_and_one_approved_then_create_succeeds", func(t *testing.T) {
+            productIDList := make([]string, 0, 5)
+            t.Cleanup(func() { testhelper.CleanupProducts(t, ctx, databaseURL, productIDList) })
+            for i := 0; i < 4; i++ {
+                pid := uuid.NewString()
+                productIDList = append(productIDList, pid)
+                err := application.CreateProduct(ctx, contract.CreateProduct{
+                    ProductID: pid,
+                    UserID:    userID,
+                    Name:      fmt.Sprintf("PendingApproved%d", i),
+                })
+                require.NoError(t, err)
+            }
+            err := application.ApproveProduct(ctx, contract.ApproveProduct{
+                ProductID:   productIDList[0],
+                ModeratorID: moderatorID,
+            })
+            require.NoError(t, err)
+
+            fifthID := uuid.NewString()
+            productIDList = append(productIDList, fifthID)
+            err = application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: fifthID,
+                UserID:    userID,
+                Name:      "PendingAfterApprove",
+            })
+
+            require.NoError(t, err)
+        })
+    }
 }
 
 func testTaskNo(t testing.TB) int {
