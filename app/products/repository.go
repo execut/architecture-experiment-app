@@ -397,3 +397,13 @@ func (r *Repository) SearchByName(ctx context.Context, query, searchIn string) (
 
     return products, rows.Err()
 }
+
+func (r *Repository) CountPendingByUser(ctx context.Context, userID string) (uint64, error) {
+    var count uint64
+    err := r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM product WHERE user_id = $1 AND status = $2`, userID, domain.ProductStatusPending).Scan(&count)
+    if err != nil {
+        return 0, err
+    }
+
+    return count, nil
+}

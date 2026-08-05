@@ -38,6 +38,17 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if product.Status == domain.ProductStatusPending {
+        count, err := s.repository.CountPendingByUser(ctx, params.UserID)
+        if err != nil {
+            return err
+        }
+
+        if count >= 4 {
+            return contract.ErrTooManyPendingProducts
+        }
+    }
+
     if err := s.repository.Create(ctx, product); err != nil {
         return mapCreateProductError(err)
     }
