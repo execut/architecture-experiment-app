@@ -39,4 +39,5 @@ type Repository interface {
     ListProducts(ctx context.Context, filter ProductFilter) ([]Product, error)
     SearchProducts(ctx context.Context, query, searchIn string) ([]Product, error)
     ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
+    CountPendingByUser(ctx context.Context, userID string) (uint64, error)
 }

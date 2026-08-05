@@ -11,6 +11,9 @@ import (
     "github.com/jackc/pgx/v5/pgxpool"
 )
 
+// maxPendingProducts — максимальное число товаров пользователя, ожидающих модерации.
+const maxPendingProducts uint64 = 4
+
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
@@ -30,6 +33,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product := domain.NewProduct(params.ProductID)
     if err := product.Create(params.UserID, params.Name, params.Category, params.Description, params.IdempotencyKey, params.Price, params.Quantity, params.RequirePriceQuantity); err != nil {
         return mapDomainError(err)
+    }
+
+    pendingCount, err := s.repository.CountPendingByUser(ctx, params.UserID)
+    if err != nil {
+        return mapDomainError(err)
+    }
+    if pendingCount >= maxPendingProducts {
+        return contract.ErrTooManyPendingProducts
     }
 
     if err := s.repository.Save(ctx, product); err != nil {

@@ -574,6 +574,16 @@ func (r *repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo 
     return stats, rows.Err()
 }
 
+func (r *repository) CountPendingByUser(ctx context.Context, userID string) (uint64, error) {
+    var count uint64
+    err := r.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM product WHERE user_id = $1 AND status = 'pending'`,
+        userID,
+    ).Scan(&count)
+
+    return count, err
+}
+
 func (r *repository) productOrderBy(filter domain.ProductFilter) string {
     column := "id"
     switch filter.SortBy {
