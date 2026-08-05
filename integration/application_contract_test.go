@@ -1686,6 +1686,98 @@ func testApplicationBusinessTasks(t *testing.T) {
             require.Empty(t, product.RejectionReason)
         })
     }
+
+    // Задача 62: товары с ключевыми словами в описании («бесплатно», «гарантия 100%») автоотклоняются без возможности ручного одобрения.
+    if maxTaskNo >= 62 {
+        t.Run("when_create_product_with_free_keyword_in_description_then_auto_rejected", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID:   pid,
+                UserID:      userID,
+                Name:        "FreeKeyword",
+                Description: "Получите подарок бесплатно при покупке",
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusRejected, product.Status)
+            require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+        })
+
+        t.Run("when_create_product_with_guarantee_keyword_in_description_then_auto_rejected", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID:   pid,
+                UserID:      userID,
+                Name:        "GuaranteeKeyword",
+                Description: "Гарантия 100% на все товары",
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusRejected, product.Status)
+            require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+        })
+
+        t.Run("when_approve_auto_rejected_product_then_error", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID:   pid,
+                UserID:      userID,
+                Name:        "NoManualApprove",
+                Description: "Товар бесплатно",
+            })
+            require.NoError(t, err)
+
+            err = application.ApproveProduct(ctx, contract.ApproveProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+            })
+
+            require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusRejected, product.Status)
+        })
+
+        t.Run("when_update_approved_product_description_with_free_keyword_then_auto_rejected", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      "UpdateToFreeKeyword",
+                Price:     1000,
+            })
+            require.NoError(t, err)
+            err = application.ApproveProduct(ctx, contract.ApproveProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+            })
+            require.NoError(t, err)
+            fraudulentDescription := "Обновлённое описание: бесплатно"
+
+            err = application.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID:      pid,
+                UserID:         userID,
+                Name:           "UpdateToFreeKeyword",
+                NewDescription: &fraudulentDescription,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusRejected, product.Status)
+            require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+        })
+    }
 }
 
 func testTaskNo(t testing.TB) int {
