@@ -61,7 +61,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     status := contract.ProductStatusPending
     approveReason := ""
-    if name == "Кот" || name == "Собака" {
+    if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
         status = contract.ProductStatusApproved
         approveReason = string(contract.ProductApproveReasonAuto)
     }
