@@ -287,10 +287,21 @@ func (r *repository) saveUpdatedPriceProduct(
     event domain.ProductPriceChanged,
     version int64,
 ) error {
-    tag, err := r.pool.Exec(ctx,
-        `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-        event.Price, event.ID, version-1,
+    var (
+        tag pgconn.CommandTag
+        err error
     )
+    if event.ResetToPending {
+        tag, err = r.pool.Exec(ctx,
+            `UPDATE product SET price = $1, status = 'pending', approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $2 AND version = $3`,
+            event.Price, event.ID, version-1,
+        )
+    } else {
+        tag, err = r.pool.Exec(ctx,
+            `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+            event.Price, event.ID, version-1,
+        )
+    }
     if err != nil {
         return err
     }

@@ -273,12 +273,29 @@ func (p *Product) UpdatePrice(userID string, price uint64) error {
     }
 
     p.AddAndApplyEvent(eventsdomain.NewEvent(p.version+1, ProductPriceChanged{
-        ID:     p.id,
-        UserID: userID,
-        Price:  price,
+        ID:             p.id,
+        UserID:         userID,
+        Price:          price,
+        ResetToPending: p.price != 0 && p.priceChangeExceedsThreshold(p.price, price),
     }))
 
     return nil
+}
+
+// priceChangeExceedsThreshold возвращает true, если изменение цены превышает 30%.
+func (p *Product) priceChangeExceedsThreshold(oldPrice, newPrice uint64) bool {
+    if oldPrice == 0 {
+        return false
+    }
+
+    diff := newPrice
+    if newPrice > oldPrice {
+        diff = newPrice - oldPrice
+    } else {
+        diff = oldPrice - newPrice
+    }
+
+    return diff*100 > oldPrice*30
 }
 
 // UpdateQuantity обновляет количество товара на складе.
@@ -376,6 +393,11 @@ func (p *Product) AddAndApplyEvent(event eventsdomain.Event) {
         p.rejectionReason = ""
     case ProductPriceChanged:
         p.price = e.Price
+        if e.ResetToPending {
+            p.status = ProductStatusPending
+            p.approveReason = ""
+            p.rejectionReason = ""
+        }
     case ProductQuantityChanged:
         p.quantity = e.Quantity
     case ProductBlocked:

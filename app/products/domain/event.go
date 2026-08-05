@@ -108,9 +108,10 @@ type ProductRestored struct {
 
 // ProductPriceChanged — событие об изменении цены товара.
 type ProductPriceChanged struct {
-    ID     string
-    UserID string
-    Price  uint64
+    ID             string
+    UserID         string
+    Price          uint64
+    ResetToPending bool
 }
 
 // ProductQuantityChanged — событие об изменении количества товара на складе.
