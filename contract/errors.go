@@ -29,4 +29,5 @@ var (
     ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
     ErrInvalidPagination          = errors.New("invalid pagination parameters")
     ErrProductCannotBeApproved    = errors.New("product cannot be approved")
+    ErrTooManyPendingProducts     = errors.New("too many pending products")
 )
