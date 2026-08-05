@@ -67,7 +67,20 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
 }
 
 func isAutoApprovable(name ProductName) bool {
-    return name.Value() == "Кот" || name.Value() == "Собака"
+	return name.Value() == "Кот" || name.Value() == "Собака"
+}
+
+func priceChangeExceeds30Percent(oldPrice, newPrice Price) bool {
+	if oldPrice.Value() == 0 {
+		return false
+	}
+
+	change := float64(newPrice.Value()) - float64(oldPrice.Value())
+	if change < 0 {
+		change = -change
+	}
+
+	return change/float64(oldPrice.Value()) > 0.30
 }
 
 func (p *Product) Rename(name ProductName) error {
@@ -268,8 +281,13 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.status = StatusDeleted
     case ProductRestored:
         p.status = StatusPending
-    case ProductPriceChanged:
-        p.price = payload.Price
+	case ProductPriceChanged:
+		if priceChangeExceeds30Percent(p.price, payload.Price) {
+			p.status = StatusPending
+			p.approveReason = ApproveReason{}
+			p.rejectionReason = RejectionReason{}
+		}
+		p.price = payload.Price
     case ProductQuantityChanged:
         p.quantity = payload.Quantity
     case ProductCategoryChanged:
