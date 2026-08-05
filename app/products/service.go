@@ -266,11 +266,26 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    var previouslyRejected bool
+    if err := s.pool.QueryRow(ctx,
+        `SELECT EXISTS(SELECT 1 FROM event WHERE entry_id = $1 AND event = $2)`,
+        params.ProductID, contract.EventProductRejected).Scan(&previouslyRejected); err != nil {
+        return err
+    }
+
     reason := params.Reason
     if reason == "" {
         reason = string(contract.ProductRejectionReasonModerator)
-    } else if utf8.RuneCountInString(reason) < 10 {
-        return contract.ErrRejectReasonTooShort
+    } else {
+        minLen := 10
+        errTooShort := contract.ErrRejectReasonTooShort
+        if previouslyRejected {
+            minLen = 50
+            errTooShort = contract.ErrSecondRejectReasonTooShort
+        }
+        if utf8.RuneCountInString(reason) < minLen {
+            return errTooShort
+        }
     }
 
     var name string
