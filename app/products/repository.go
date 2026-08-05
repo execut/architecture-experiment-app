@@ -25,7 +25,7 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
     return &ProductRepository{pool: pool}
 }
 
-func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.UUID, name string, category string, price uint64, quantity uint64, description string, idempotencyKey string, autoApprove bool) error {
+func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.UUID, name string, category string, price uint64, quantity uint64, description string, idempotencyKey string, autoApprove bool, autoReject bool) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -36,15 +36,20 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
 
     status := "pending"
     approveReason := ""
+    rejectionReason := ""
     if autoApprove {
         status = "approved"
         approveReason = string(contract.ProductApproveReasonAuto)
     }
+    if autoReject {
+        status = "rejected"
+        rejectionReason = string(contract.ProductRejectionReasonAuto)
+    }
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, user_id, name, status, approve_reason, category, price, quantity, description, updated_at, idempotency_key)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NULLIF($10, ''))
-    `, productID, userID, name, status, approveReason, category, price, quantity, description, idempotencyKey)
+        INSERT INTO product (id, user_id, name, status, approve_reason, rejection_reason, category, price, quantity, description, updated_at, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NULLIF($11, ''))
+    `, productID, userID, name, status, approveReason, rejectionReason, category, price, quantity, description, idempotencyKey)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolationCode {
@@ -79,6 +84,19 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
         `, uuid.New(), productID, string(contract.EventProductAutoApproved), map[string]any{
             "name":           name,
             "approve_reason": string(contract.ProductApproveReasonAuto),
+        })
+        if err != nil {
+            return err
+        }
+    }
+
+    if autoReject {
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4)
+        `, uuid.New(), productID, string(contract.EventProductRejected), map[string]any{
+            "name":             name,
+            "rejection_reason": string(contract.ProductRejectionReasonAuto),
         })
         if err != nil {
             return err
@@ -717,7 +735,7 @@ func (r *ProductRepository) GetWithVersion(ctx context.Context, productID uuid.U
     return product, version, nil
 }
 
-func (r *ProductRepository) Update(ctx context.Context, productID uuid.UUID, name string, category *string, price *uint64, quantity *uint64, description *string, version int, resetModeration bool) error {
+func (r *ProductRepository) Update(ctx context.Context, productID uuid.UUID, name string, category *string, price *uint64, quantity *uint64, description *string, version int, resetModeration bool, autoReject bool) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
         return err
@@ -733,7 +751,12 @@ func (r *ProductRepository) Update(ctx context.Context, productID uuid.UUID, nam
         description = COALESCE($5, description),
         version = version + 1,
         updated_at = NOW()`
-    if resetModeration {
+    if autoReject {
+        setClauses += `,
+        status = 'rejected',
+        rejection_reason = 'Auto',
+        approve_reason = ''`
+    } else if resetModeration {
         setClauses += `,
         status = 'pending',
         approve_reason = '',

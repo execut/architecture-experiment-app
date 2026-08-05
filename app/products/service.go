@@ -65,8 +65,12 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     autoApprove := (name == "Кот" || name == "Собака") && params.Price <= 5000
+    autoReject := containsFraudKeyword(params.Description)
+    if autoReject {
+        autoApprove = false
+    }
 
-    return s.productRepository.Create(ctx, productID, userID, name, params.Category, params.Price, params.Quantity, params.Description, params.IdempotencyKey, autoApprove)
+    return s.productRepository.Create(ctx, productID, userID, name, params.Category, params.Price, params.Quantity, params.Description, params.IdempotencyKey, autoApprove, autoReject)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -89,17 +93,34 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if product.Name == name {
+    hasOtherChanges := params.NewCategory != nil || params.NewPrice != nil || params.NewQuantity != nil || params.NewDescription != nil
+
+    if product.Name == name && !hasOtherChanges {
         return contract.ErrProductNameNotChanged
     }
 
     resetModeration := product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected
 
-    return s.productRepository.Update(ctx, productID, name, params.NewCategory, params.NewPrice, params.NewQuantity, params.NewDescription, version, resetModeration)
+    newDescription := product.Description
+    if params.NewDescription != nil {
+        newDescription = *params.NewDescription
+    }
+    autoReject := containsFraudKeyword(newDescription)
+    if autoReject {
+        resetModeration = false
+    }
+
+    return s.productRepository.Update(ctx, productID, name, params.NewCategory, params.NewPrice, params.NewQuantity, params.NewDescription, version, resetModeration, autoReject)
 }
 
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
+}
+
+func containsFraudKeyword(description string) bool {
+    lower := strings.ToLower(description)
+
+    return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
@@ -171,6 +192,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if product.UserID == params.ModeratorID {
         return contract.ErrSelfModeration
+    }
+
+    if product.RejectionReason == contract.ProductRejectionReasonAuto {
+        return contract.ErrProductCannotBeApproved
     }
 
     if product.Status == contract.ProductStatusApproved {
