@@ -360,10 +360,10 @@ func (r *repository) mapSaveError(err error) error {
     return err
 }
 
-func (r *repository) LoadHistory(ctx context.Context, productID, eventType string) ([]domain.HistoryEntry, error) {
+func (r *repository) LoadHistory(ctx context.Context, productID, eventType, dateFrom, dateTo string) ([]domain.HistoryEntry, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT id, event, payload FROM event WHERE entry_id = $1 AND ($2 = '' OR event = $2) ORDER BY created_at, id`,
-        productID, eventType,
+        `SELECT id, event, payload FROM event WHERE entry_id = $1 AND ($2 = '' OR event = $2) AND ($3 = '' OR created_at >= $3::date) AND ($4 = '' OR created_at <= $4::date) ORDER BY created_at, id`,
+        productID, eventType, dateFrom, dateTo,
     )
     if err != nil {
         return nil, err

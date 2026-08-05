@@ -33,7 +33,7 @@ type ModeratorStat struct {
 type Repository interface {
     Load(ctx context.Context, product *Product) error
     Save(ctx context.Context, product *Product) error
-    LoadHistory(ctx context.Context, productID, eventType string) ([]HistoryEntry, error)
+    LoadHistory(ctx context.Context, productID, eventType, dateFrom, dateTo string) ([]HistoryEntry, error)
     PendingProducts(ctx context.Context, page, limit uint64) ([]Product, error)
     RejectedProducts(ctx context.Context) ([]Product, error)
     ListProducts(ctx context.Context, filter ProductFilter) ([]Product, error)
