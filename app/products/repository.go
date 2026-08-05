@@ -41,11 +41,20 @@ func (r *Repository) Create(ctx context.Context, product *domain.Product) error 
         _ = tx.Rollback(ctx)
     }()
 
-    _, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, version, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
-        product.ID, product.Name, product.UserID, product.Category, product.Price, product.Quantity, product.LowStockThreshold, product.Description, product.Status, product.ApproveReason, product.Version)
+    var idempotencyKey any
+    if product.IdempotencyKey != "" {
+        idempotencyKey = product.IdempotencyKey
+    }
+
+    _, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, version, updated_at, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12)`,
+        product.ID, product.Name, product.UserID, product.Category, product.Price, product.Quantity, product.LowStockThreshold, product.Description, product.Status, product.ApproveReason, product.Version, idempotencyKey)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+            if product.IdempotencyKey != "" {
+                return nil
+            }
+
             return domain.ErrProductAlreadyExists
         }
 

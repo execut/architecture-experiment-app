@@ -65,13 +65,14 @@ type Product struct {
     Status            ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
-    CreatedAt       time.Time
-    UpdatedAt       time.Time
-    Version         int
-    events          []Event
+    CreatedAt         time.Time
+    UpdatedAt         time.Time
+    IdempotencyKey    string
+    Version           int
+    events            []Event
 }
 
-func NewProduct(id, userID, name, category, description string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool) (*Product, error) {
+func NewProduct(id, userID, name, category, description string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool, idempotencyKey string) (*Product, error) {
     if _, err := uuid.Parse(id); err != nil {
         return nil, ErrInvalidProductID
     }
@@ -107,6 +108,7 @@ func NewProduct(id, userID, name, category, description string, price, quantity,
         Quantity:          quantity,
         LowStockThreshold: lowStockThreshold,
         Description:       description,
+        IdempotencyKey:    idempotencyKey,
         Status:            ProductStatusPending,
         Version:           1,
     }
