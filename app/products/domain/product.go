@@ -29,7 +29,21 @@ var (
     ErrProductNotDeleted      = errors.New("product not deleted")
     ErrProductBlocked         = errors.New("product blocked")
     ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+    ErrProductCannotBeApproved = errors.New("product cannot be approved")
 )
+
+var blockedKeywords = []string{"бесплатно", "гарантия 100%"}
+
+func HasBlockedKeyword(description string) bool {
+    lower := strings.ToLower(description)
+    for _, keyword := range blockedKeywords {
+        if strings.Contains(lower, strings.ToLower(keyword)) {
+            return true
+        }
+    }
+
+    return false
+}
 
 type ProductStatus string
 
@@ -52,6 +66,7 @@ type ProductRejectionReason string
 
 const (
     ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+    ProductRejectionReasonAuto      ProductRejectionReason = "Auto"
 )
 
 type Product struct {
@@ -119,6 +134,18 @@ func NewProduct(id, userID, name, category, description string, price, quantity,
         Type: EventProductCreated,
         Name: name,
     })
+
+    if HasBlockedKeyword(description) {
+        product.Status = ProductStatusRejected
+        product.RejectionReason = ProductRejectionReasonAuto
+
+        product.events = append(product.events, Event{
+            ID:              uuid.NewString(),
+            Type:            EventProductRejected,
+            Name:            name,
+            RejectionReason: ProductRejectionReasonAuto,
+        })
+    }
 
     return product, nil
 }
@@ -191,7 +218,10 @@ func (p *Product) UpdateQuantity(quantity uint64) {
 func (p *Product) UpdateDetails(newName string, newCategory *string, newPrice, newQuantity *uint64, newDescription *string) error {
     newName = normalizeName(newName)
 
-    if newName == p.Name {
+    hasOptional := newCategory != nil || newPrice != nil || newQuantity != nil || newDescription != nil
+    nameChanged := newName != p.Name
+
+    if !nameChanged && !hasOptional {
         return ErrProductNameNotChanged
     }
 
@@ -215,13 +245,9 @@ func (p *Product) UpdateDetails(newName string, newCategory *string, newPrice, n
 
     p.Version++
 
-    if p.Status == ProductStatusApproved {
+    if nameChanged && (p.Status == ProductStatusApproved || p.Status == ProductStatusRejected) {
         p.Status = ProductStatusPending
         p.ApproveReason = ""
-    }
-
-    if p.Status == ProductStatusRejected {
-        p.Status = ProductStatusPending
         p.RejectionReason = ""
     }
 
@@ -231,12 +257,28 @@ func (p *Product) UpdateDetails(newName string, newCategory *string, newPrice, n
         Name: newName,
     })
 
+    if HasBlockedKeyword(p.Description) {
+        p.Status = ProductStatusRejected
+        p.RejectionReason = ProductRejectionReasonAuto
+
+        p.events = append(p.events, Event{
+            ID:              uuid.NewString(),
+            Type:            EventProductRejected,
+            Name:            newName,
+            RejectionReason: ProductRejectionReasonAuto,
+        })
+    }
+
     return nil
 }
 
 func (p *Product) Approve(reason ProductApproveReason, moderatorID string) error {
     if p.Status == ProductStatusApproved {
         return ErrProductAlreadyApproved
+    }
+
+    if p.RejectionReason == ProductRejectionReasonAuto {
+        return ErrProductCannotBeApproved
     }
 
     if p.UserID == moderatorID {
