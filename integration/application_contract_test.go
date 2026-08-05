@@ -1568,6 +1568,124 @@ func testApplicationBusinessTasks(t *testing.T) {
             require.Equal(t, contract.ProductStatusRejected, product.Status)
         })
     }
+
+    // Задача 61: при изменении цены более чем на 30% (в любую сторону) товар отправляется на модерацию.
+    if maxTaskNo >= 61 {
+        t.Run("when_update_approved_product_price_increase_over_30_percent_then_returns_to_moderation", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      "PriceJumpUp",
+                Price:     1000,
+            })
+            require.NoError(t, err)
+            err = application.ApproveProduct(ctx, contract.ApproveProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+            })
+            require.NoError(t, err)
+
+            err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+                ProductID: pid,
+                UserID:    userID,
+                Price:     1310,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusPending, product.Status)
+            require.Empty(t, product.ApproveReason)
+        })
+
+        t.Run("when_update_approved_product_price_exactly_30_percent_then_stays_approved", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      "PriceBoundary",
+                Price:     1000,
+            })
+            require.NoError(t, err)
+            err = application.ApproveProduct(ctx, contract.ApproveProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+            })
+            require.NoError(t, err)
+
+            err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+                ProductID: pid,
+                UserID:    userID,
+                Price:     1300,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusApproved, product.Status)
+        })
+
+        t.Run("when_update_approved_product_price_decrease_over_30_percent_then_returns_to_moderation", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      "PriceJumpDown",
+                Price:     1000,
+            })
+            require.NoError(t, err)
+            err = application.ApproveProduct(ctx, contract.ApproveProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+            })
+            require.NoError(t, err)
+
+            err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+                ProductID: pid,
+                UserID:    userID,
+                Price:     690,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusPending, product.Status)
+            require.Empty(t, product.ApproveReason)
+        })
+
+        t.Run("when_update_rejected_product_price_over_30_percent_then_returns_to_moderation", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            err := application.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      "PriceJumpRejected",
+                Price:     1000,
+            })
+            require.NoError(t, err)
+            err = application.RejectProduct(ctx, contract.RejectProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+            })
+            require.NoError(t, err)
+
+            err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+                ProductID: pid,
+                UserID:    userID,
+                Price:     1310,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusPending, product.Status)
+            require.Empty(t, product.RejectionReason)
+        })
+    }
 }
 
 func testTaskNo(t testing.TB) int {
