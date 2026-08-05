@@ -82,7 +82,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapDomainError(err)
 	}
 
-	if err := s.repository.Create(ctx, product); err != nil {
+	if err := s.repository.Create(ctx, product, params.IdempotencyKey); err != nil {
 		return mapDomainError(err)
 	}
 

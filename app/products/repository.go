@@ -28,7 +28,7 @@ func newProductRepository(pool *pgxpool.Pool) *productRepository {
 	return &productRepository{pool: pool}
 }
 
-func (r *productRepository) Create(ctx context.Context, product *domain.Product) error {
+func (r *productRepository) Create(ctx context.Context, product *domain.Product, idempotencyKey string) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
@@ -38,10 +38,22 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 		_ = tx.Rollback(ctx)
 	}()
 
+	var idempotencyValue any
+	if idempotencyKey == "" {
+		idempotencyValue = nil
+	} else {
+		idempotencyValue = idempotencyKey
+
+		var storedKey *string
+		if scanErr := tx.QueryRow(ctx, `SELECT idempotency_key FROM product WHERE id = $1`, product.ID().String()).Scan(&storedKey); scanErr == nil && storedKey != nil && *storedKey == idempotencyKey {
+			return nil
+		}
+	}
+
 	_, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity, low_stock_threshold, description, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
-    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().Value())
+        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity, low_stock_threshold, description, updated_at, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12)
+    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().Value(), idempotencyValue)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {

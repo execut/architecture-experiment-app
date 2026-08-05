@@ -4,7 +4,7 @@ import "context"
 
 // Repository — интерфейс репозитория агрегата Product.
 type Repository interface {
-    Create(ctx context.Context, product *Product) error
+	Create(ctx context.Context, product *Product, idempotencyKey string) error
     Load(ctx context.Context, product *Product) error
     Save(ctx context.Context, product *Product) error
 	History(ctx context.Context, productID ProductID, eventType, from, to string) ([]HistoryRow, error)
