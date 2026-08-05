@@ -1491,6 +1491,83 @@ func testApplicationBusinessTasks(t *testing.T) {
             require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
         })
     }
+
+    // Задача 60: при повторном отклонении (после исправления) непустая причина не короче 50 символов.
+    if maxTaskNo >= 60 {
+        t.Run("when_reject_again_with_short_reason_then_error", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            testApplicationCreateProduct(t, ctx, application, pid, userID, "RejectAgainShort")
+            err := application.RejectProduct(ctx, contract.RejectProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+                Reason:      "Первое отклонение с причиной",
+            })
+            require.NoError(t, err)
+            err = application.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      "RejectAgainShortFixed",
+            })
+            require.NoError(t, err)
+
+            err = application.RejectProduct(ctx, contract.RejectProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+                Reason:      "Второе отклонение коротко",
+            })
+
+            require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+        })
+
+        t.Run("when_reject_again_with_long_reason_then_rejected", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            testApplicationCreateProduct(t, ctx, application, pid, userID, "RejectAgainFifty")
+            err := application.RejectProduct(ctx, contract.RejectProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+                Reason:      "Первое отклонение с причиной",
+            })
+            require.NoError(t, err)
+            err = application.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID: pid,
+                UserID:    userID,
+                Name:      "RejectAgainFiftyFixed",
+            })
+            require.NoError(t, err)
+            longReason := "Причина отклонения должна содержать не менее пятидесяти символов."
+
+            err = application.RejectProduct(ctx, contract.RejectProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+                Reason:      longReason,
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusRejected, product.Status)
+            require.Equal(t, contract.ProductRejectionReason(longReason), product.RejectionReason)
+        })
+
+        t.Run("when_first_reject_with_medium_reason_then_rejected", func(t *testing.T) {
+            pid := uuid.NewString()
+            t.Cleanup(func() { testhelper.CleanupProduct(t, ctx, databaseURL, pid) })
+            testApplicationCreateProduct(t, ctx, application, pid, userID, "FirstRejectMedium")
+
+            err := application.RejectProduct(ctx, contract.RejectProduct{
+                ProductID:   pid,
+                ModeratorID: moderatorID,
+                Reason:      "Причина средней длины",
+            })
+
+            require.NoError(t, err)
+            product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusRejected, product.Status)
+        })
+    }
 }
 
 func testTaskNo(t testing.TB) int {
