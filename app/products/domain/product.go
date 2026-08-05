@@ -59,6 +59,9 @@ var autoApprovableNames = map[string]struct{}{
 // maxProductPrice — максимально допустимая цена товара.
 const maxProductPrice uint64 = 10_000_000
 
+// maxAutoApprovePrice — максимальная цена для автоматического одобрения.
+const maxAutoApprovePrice uint64 = 5000
+
 type ProductRejectionReason string
 
 const (
@@ -135,6 +138,10 @@ func (p *Product) Create(userID, name, category, description, idempotencyKey str
 
 // isAutoApprovable возвращает true, если товар должен быть автоматически одобрен.
 func (p *Product) isAutoApprovable() bool {
+    if p.price > maxAutoApprovePrice {
+        return false
+    }
+
     _, ok := autoApprovableNames[p.name]
 
     return ok
