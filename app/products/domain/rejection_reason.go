@@ -2,7 +2,10 @@ package domain
 
 import "unicode/utf8"
 
-const minRejectReasonLength = 10
+const (
+	minRejectReasonLength       = 10
+	minSecondRejectReasonLength = 50
+)
 
 // RejectionReason — VO причины отклонения товара.
 type RejectionReason struct {
@@ -23,6 +26,19 @@ func NewRejectionReason(value string) (RejectionReason, error) {
 
 func NewModeratorRejectionReason() RejectionReason {
 	return RejectionReason{value: "Moderator"}
+}
+
+// NewSecondRejectionReason создаёт причину повторного отклонения (не короче 50 символов).
+func NewSecondRejectionReason(value string) (RejectionReason, error) {
+	if value == "" {
+		return RejectionReason{}, ErrRejectReasonRequired
+	}
+
+	if utf8.RuneCountInString(value) < minSecondRejectReasonLength {
+		return RejectionReason{}, ErrSecondRejectReasonTooShort
+	}
+
+	return RejectionReason{value: value}, nil
 }
 
 func (r RejectionReason) Value() string {

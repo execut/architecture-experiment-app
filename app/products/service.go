@@ -135,6 +135,8 @@ func mapDomainError(err error) error {
 		return contract.ErrRejectReasonRequired
 	case errors.Is(err, domain.ErrRejectReasonTooShort):
 		return contract.ErrRejectReasonTooShort
+	case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+		return contract.ErrSecondRejectReasonTooShort
 	default:
 		return err
 	}
@@ -305,9 +307,22 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapDomainError(err)
 	}
 
+	history, err := s.repository.History(ctx, productID, "product_rejected", "", "")
+	if err != nil {
+		return mapDomainError(err)
+	}
+
+	isSecondRejection := len(history) > 0
+
 	var rejectionReason domain.RejectionReason
 	if params.Reason == "" {
 		rejectionReason = domain.NewModeratorRejectionReason()
+	} else if isSecondRejection {
+		reason, err := domain.NewSecondRejectionReason(params.Reason)
+		if err != nil {
+			return mapDomainError(err)
+		}
+		rejectionReason = reason
 	} else {
 		reason, err := domain.NewRejectionReason(params.Reason)
 		if err != nil {
