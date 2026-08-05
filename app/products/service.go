@@ -59,6 +59,16 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    var pendingCount int
+    if err := s.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM product WHERE user_id = $1 AND status = $2`,
+        params.UserID, contract.ProductStatusPending).Scan(&pendingCount); err != nil {
+        return err
+    }
+    if pendingCount >= 4 {
+        return contract.ErrTooManyPendingProducts
+    }
+
     status := contract.ProductStatusPending
     approveReason := ""
     rejectionReason := ""
