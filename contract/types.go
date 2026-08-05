@@ -29,6 +29,7 @@ const (
 
 const (
 	ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+	ProductRejectionReasonAuto      ProductRejectionReason = "Auto" // task 62: автоматическое отклонение по ключевым словам в описании
 )
 
 const (
