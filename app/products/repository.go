@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "fmt"
     "strings"
     "time"
 
@@ -77,16 +78,27 @@ func (r *ProductRepository) Create(ctx context.Context, productID, userID uuid.U
     return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.UUID, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
+func (r *ProductRepository) ProductHistory(ctx context.Context, productID uuid.UUID, eventType contract.ProductEvent, dateFrom string, dateTo string) ([]contract.ProductHistoryRow, error) {
     query := `
         SELECT id, event, payload
         FROM event
         WHERE entry_id = $1
     `
     args := []any{productID}
+    placeholder := 2
     if eventType != "" {
         query += " AND event = $2"
         args = append(args, string(eventType))
+        placeholder = 3
+    }
+    if dateFrom != "" {
+        query += fmt.Sprintf(" AND created_at::date >= $%d::date", placeholder)
+        args = append(args, dateFrom)
+        placeholder++
+    }
+    if dateTo != "" {
+        query += fmt.Sprintf(" AND created_at::date <= $%d::date", placeholder)
+        args = append(args, dateTo)
     }
     query += " ORDER BY created_at"
 
