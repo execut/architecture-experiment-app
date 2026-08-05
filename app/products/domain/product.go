@@ -90,7 +90,7 @@ func NewProduct(id string) *Product {
 }
 
 // Create создаёт товар с указанными пользователем, названием, категорией, ценой и количеством.
-func (p *Product) Create(userID, name, category, description string, price, quantity uint64, requirePriceQuantity bool) error {
+func (p *Product) Create(userID, name, category, description, idempotencyKey string, price, quantity uint64, requirePriceQuantity bool) error {
     if _, err := uuid.Parse(p.id); err != nil {
         return ErrInvalidProductID
     }
@@ -112,13 +112,14 @@ func (p *Product) Create(userID, name, category, description string, price, quan
     }
 
     p.AddAndApplyEvent(eventsdomain.NewEvent(1, ProductCreated{
-        ID:          p.id,
-        UserID:      userID,
-        Name:        name,
-        Category:    category,
-        Description: description,
-        Price:       price,
-        Quantity:    quantity,
+        ID:             p.id,
+        UserID:         userID,
+        Name:           name,
+        Category:       category,
+        Description:    description,
+        Price:          price,
+        Quantity:       quantity,
+        IdempotencyKey: idempotencyKey,
     }))
 
     if p.isAutoApprovable() {

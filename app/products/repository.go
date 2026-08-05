@@ -131,12 +131,17 @@ func (r *repository) saveCreatedProduct(
     event domain.ProductCreated,
     version int64,
 ) error {
+    idempotencyKey := any(event.IdempotencyKey)
+    if event.IdempotencyKey == "" {
+        idempotencyKey = nil
+    }
+
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, category, description, price, quantity, updated_at, version) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, NOW(), $8)`,
-        event.ID, event.Name, event.UserID, event.Category, event.Description, event.Price, event.Quantity, version,
+        `INSERT INTO product (id, name, user_id, status, category, description, price, quantity, updated_at, idempotency_key, version) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, NOW(), $8, $9)`,
+        event.ID, event.Name, event.UserID, event.Category, event.Description, event.Price, event.Quantity, idempotencyKey, version,
     )
     if err != nil {
-        return r.mapSaveError(err)
+        return r.mapCreateError(err, event.IdempotencyKey)
     }
 
     return r.saveEvent(ctx, event.ID, "product_created", event)
@@ -355,6 +360,21 @@ func (r *repository) mapSaveError(err error) error {
     var pgErr *pgconn.PgError
     if errors.As(err, &pgErr) && pgErr.Code == "23505" {
         return domain.ErrProductAlreadyExists
+    }
+
+    return err
+}
+
+// mapCreateError обрабатывает ошибки вставки товара. При заданном ключе
+// идемпотентности повторная вставка считается успешной (идемпотентной).
+func (r *repository) mapCreateError(err error, idempotencyKey string) error {
+    if idempotencyKey == "" {
+        return r.mapSaveError(err)
+    }
+
+    var pgErr *pgconn.PgError
+    if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+        return nil
     }
 
     return err

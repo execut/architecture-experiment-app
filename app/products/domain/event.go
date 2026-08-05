@@ -39,6 +39,7 @@ type ProductCreated struct {
     Description string
     Price       uint64
     Quantity    uint64
+    IdempotencyKey string
 }
 
 // ProductLoaded — событие о загрузке текущего состояния товара из хранилища.
