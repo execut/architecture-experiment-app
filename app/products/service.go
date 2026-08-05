@@ -64,7 +64,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
-    autoApprove := name == "Кот" || name == "Собака"
+    autoApprove := (name == "Кот" || name == "Собака") && params.Price <= 5000
 
     return s.productRepository.Create(ctx, productID, userID, name, params.Category, params.Price, params.Quantity, params.Description, params.IdempotencyKey, autoApprove)
 }
