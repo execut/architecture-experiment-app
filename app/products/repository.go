@@ -185,6 +185,21 @@ func (r *ProductRepository) ListPending(ctx context.Context, page uint64, limit 
     return r.listByStatus(ctx, "pending", page, limit)
 }
 
+func (r *ProductRepository) CountPendingByUser(ctx context.Context, userID uuid.UUID) (uint64, error) {
+    var count uint64
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT COUNT(*)
+        FROM product
+        WHERE user_id = $1 AND status = 'pending'
+    `, userID).Scan(&count)
+    if err != nil {
+        return 0, err
+    }
+
+    return count, nil
+}
+
 func (r *ProductRepository) ListRejected(ctx context.Context) ([]contract.Product, error) {
     return r.listByStatus(ctx, "rejected", 0, 0)
 }

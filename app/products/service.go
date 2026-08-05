@@ -46,6 +46,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
+    pendingCount, err := s.productRepository.CountPendingByUser(ctx, userID)
+    if err != nil {
+        return err
+    }
+    if pendingCount >= 4 {
+        return contract.ErrTooManyPendingProducts
+    }
+
     name := normalizeName(params.Name)
     if name == "" {
         return contract.ErrProductNameRequired
