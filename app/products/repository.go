@@ -123,13 +123,23 @@ func (r *Repository) Update(ctx context.Context, product *domain.Product) error 
     return tx.Commit(ctx)
 }
 
-func (r *Repository) GetHistory(ctx context.Context, productID string, eventType domain.EventType) ([]domain.Event, error) {
+func (r *Repository) GetHistory(ctx context.Context, productID string, eventType domain.EventType, dateFrom, dateTo string) ([]domain.Event, error) {
     query := `SELECT payload FROM event WHERE entry_id = $1`
     args := []any{productID}
 
     if eventType != "" {
-        query += ` AND event = $2`
         args = append(args, eventType)
+        query += ` AND event = $` + strconv.Itoa(len(args))
+    }
+
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        query += ` AND created_at >= $` + strconv.Itoa(len(args)) + `::timestamptz`
+    }
+
+    if dateTo != "" {
+        args = append(args, dateTo)
+        query += ` AND created_at <= $` + strconv.Itoa(len(args)) + `::timestamptz`
     }
 
     query += ` ORDER BY created_at ASC`
