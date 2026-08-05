@@ -1,11 +1,15 @@
 package domain
 
 import (
+	"strings"
+
 	eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
 	versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 )
 
 const maxAutoApprovePrice = uint64(5000)
+
+var forbiddenKeywords = []string{"бесплатно", "гарантия 100%"}
 
 var _ eventdomain.Entity = (*Product)(nil)
 
@@ -63,7 +67,13 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
 		}))
 	}
 
-    return nil
+	if containsForbiddenKeyword(description.Value()) {
+		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductAutoRejected{
+			RejectionReason: NewAutoRejectionReason(),
+		}))
+	}
+
+	return nil
 }
 
 func isAutoApprovable(name ProductName) bool {
@@ -83,6 +93,17 @@ func priceChangeExceeds30Percent(oldPrice, newPrice Price) bool {
 	return change/float64(oldPrice.Value()) > 0.30
 }
 
+func containsForbiddenKeyword(description string) bool {
+	lower := strings.ToLower(description)
+	for _, keyword := range forbiddenKeywords {
+		if strings.Contains(lower, keyword) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (p *Product) Rename(name ProductName) error {
     if p.name == name {
         return ErrProductNameNotChanged
@@ -98,6 +119,10 @@ func (p *Product) Rename(name ProductName) error {
 func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
 	if p.status == StatusApproved {
 		return ErrProductAlreadyApproved
+	}
+
+	if p.rejectionReason.Value() == "Auto" {
+		return ErrProductCannotBeApproved
 	}
 
 	if moderatorID.String() == p.userID.String() {
@@ -208,6 +233,13 @@ func (p *Product) UpdateInfo(name ProductName, category *ProductCategory, price 
 		p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductDescriptionChanged{
 			Description: *description,
 		}))
+
+		if containsForbiddenKeyword(description.Value()) {
+			p.AddAndApplyEvent(eventdomain.NewEvent(p.version.Next(), ProductAutoRejected{
+				RejectionReason: NewAutoRejectionReason(),
+			}))
+		}
+
 		changed = true
 	}
 
@@ -273,11 +305,14 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
     case ProductRejected:
         p.status = StatusRejected
         p.rejectionReason = payload.RejectionReason
-    case ProductAutoApproved:
-        p.status = StatusApproved
-        p.approveReason = payload.ApproveReason
-        p.name = payload.Name
-    case ProductDeleted:
+	case ProductAutoApproved:
+		p.status = StatusApproved
+		p.approveReason = payload.ApproveReason
+		p.name = payload.Name
+	case ProductAutoRejected:
+		p.status = StatusRejected
+		p.rejectionReason = payload.RejectionReason
+	case ProductDeleted:
         p.status = StatusDeleted
     case ProductRestored:
         p.status = StatusPending

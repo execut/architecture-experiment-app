@@ -51,9 +51,9 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product,
 	}
 
 	_, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, version, category, price, quantity, low_stock_threshold, description, updated_at, idempotency_key)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12)
-    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().Value(), idempotencyValue)
+        INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, version, category, price, quantity, low_stock_threshold, description, updated_at, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), $13)
+    `, product.ID().String(), product.Name().Value(), product.UserID().String(), product.Status().String(), product.ApproveReason().Value(), product.RejectionReason().Value(), product.Version().Value(), product.Category().Value(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().Value(), idempotencyValue)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -406,9 +406,12 @@ func buildProductFromRow(row pgx.Row) (*domain.Product, error) {
 
 	if domain.ProductStatus(status) == domain.StatusRejected && rejectionReason != nil {
 		var reasonVO domain.RejectionReason
-		if *rejectionReason == "Moderator" {
+		switch *rejectionReason {
+		case "Moderator":
 			reasonVO = domain.NewModeratorRejectionReason()
-		} else {
+		case "Auto":
+			reasonVO = domain.NewAutoRejectionReason()
+		default:
 			reasonVO, _ = domain.NewRejectionReason(*rejectionReason)
 		}
 		product.AddAndApplyEvent(eventdomain.NewEvent(versionVO, domain.ProductRejected{
@@ -637,6 +640,12 @@ func insertEvent(ctx context.Context, tx pgx.Tx, productID domain.ProductID, eve
 			"name":           e.Name.Value(),
 			"approve_reason": e.ApproveReason.Value(),
 			"version":        event.Version().Value(),
+		}
+	case domain.ProductAutoRejected:
+		eventType = "product_auto_rejected"
+		payload = map[string]any{
+			"rejection_reason": e.RejectionReason.Value(),
+			"version":          event.Version().Value(),
 		}
 	case domain.ProductDeleted:
 		eventType = "product_deleted"

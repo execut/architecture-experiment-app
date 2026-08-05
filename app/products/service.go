@@ -137,6 +137,8 @@ func mapDomainError(err error) error {
 		return contract.ErrRejectReasonTooShort
 	case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
 		return contract.ErrSecondRejectReasonTooShort
+	case errors.Is(err, domain.ErrProductCannotBeApproved):
+		return contract.ErrProductCannotBeApproved
 	default:
 		return err
 	}

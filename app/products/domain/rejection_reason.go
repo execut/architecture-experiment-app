@@ -28,6 +28,11 @@ func NewModeratorRejectionReason() RejectionReason {
 	return RejectionReason{value: "Moderator"}
 }
 
+// NewAutoRejectionReason возвращает причину автоматического отклонения.
+func NewAutoRejectionReason() RejectionReason {
+	return RejectionReason{value: "Auto"}
+}
+
 // NewSecondRejectionReason создаёт причину повторного отклонения (не короче 50 символов).
 func NewSecondRejectionReason(value string) (RejectionReason, error) {
 	if value == "" {

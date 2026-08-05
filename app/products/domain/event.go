@@ -33,8 +33,13 @@ type ProductRejected struct {
 
 // ProductAutoApproved — событие автоматического одобрения товара.
 type ProductAutoApproved struct {
-    Name          ProductName
-    ApproveReason ApproveReason
+	Name          ProductName
+	ApproveReason ApproveReason
+}
+
+// ProductAutoRejected — событие автоматического отклонения товара.
+type ProductAutoRejected struct {
+	RejectionReason RejectionReason
 }
 
 // ProductDeleted — событие удаления товара.
