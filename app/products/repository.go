@@ -242,9 +242,36 @@ func (r *ProductRepository) Unblock(ctx context.Context, productID string, statu
     return nil
 }
 
+// ListByStatusPaginated возвращает товары со статусом с пагинацией.
+func (r *ProductRepository) ListByStatusPaginated(ctx context.Context, status string, limit uint64, offset uint64) ([]Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at
+        FROM product
+        WHERE status = $1
+        ORDER BY created_at, id
+        LIMIT $2 OFFSET $3
+    `, status, limit, offset)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []Product
+
+    for rows.Next() {
+        product, err := scanProduct(rows)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 // ListFiltered возвращает товары по заданным фильтрам с сортировкой.
-func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error) {
-    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at FROM product WHERE 1 = 1`
+func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error) {    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at FROM product WHERE 1 = 1`
     var conditions []string
     var args []interface{}
 

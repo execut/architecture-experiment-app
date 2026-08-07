@@ -487,7 +487,20 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.ListByStatus(ctx, string(contract.ProductStatusPending))
+    var products []Product
+    var err error
+
+    if params.Limit > 0 {
+        offset := uint64(0)
+        if params.Page > 0 {
+            offset = (params.Page - 1) * params.Limit
+        }
+
+        products, err = s.productRepository.ListByStatusPaginated(ctx, string(contract.ProductStatusPending), params.Limit, offset)
+    } else {
+        products, err = s.productRepository.ListByStatus(ctx, string(contract.ProductStatusPending))
+    }
+
     if err != nil {
         return nil, err
     }
