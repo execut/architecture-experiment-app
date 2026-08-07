@@ -195,6 +195,25 @@ func (r *ProductRepository) Block(ctx context.Context, productID string, status 
     return nil
 }
 
+// Unblock разблокирует товар с использованием оптимистичной блокировки.
+func (r *ProductRepository) Unblock(ctx context.Context, productID string, status string, version int) error {
+    commandTag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET status = $1, blocked_at = NULL, version = version + 1
+        WHERE id = $2 AND version = $3
+    `, status, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if commandTag.RowsAffected() == 0 {
+        return errProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func scanProduct(row pgx.Row) (Product, error) {    var product Product
     var approveReason *string
     var rejectionReason *string

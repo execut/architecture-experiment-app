@@ -371,6 +371,27 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        if errors.Is(err, errProductNotFound) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    if err := s.productRepository.Unblock(ctx, product.ID, string(contract.ProductStatusPending), product.Version); err != nil {
+        if errors.Is(err, errProductAlreadyChanged) {
+            return contract.ErrProductAlreadyChanged
+        }
+
+        return err
+    }
+
     return nil
 }
 
