@@ -31,6 +31,7 @@ var (
 	ErrRejectReasonTooShort       = errors.New("reject reason must be at least 10 characters")
 	ErrProductBlocked             = errors.New("product blocked")
 	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+	ErrProductCannotBeApproved    = errors.New("product cannot be approved")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -102,11 +103,20 @@ func (p *Product) Create(name string, userID string, category string, price uint
 
 	p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description, IdempotencyKey: idempotencyKey}))
 
+	if hasForbiddenKeyword(description) {
+		p.AutoReject()
+		return nil
+	}
+
 	if (name == "Кот" || name == "Собака") && price <= MaxAutoApprovePrice {
 		p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductAutoApproved{Name: name, ApproveReason: "Auto"}))
 	}
 
 	return nil
+}
+
+func (p *Product) AutoReject() {
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{Name: p.name, RejectionReason: "Auto"}))
 }
 
 func normalizeName(name string) string {
@@ -121,6 +131,12 @@ func hasValidNameChars(name string) bool {
 	}
 
 	return true
+}
+
+func hasForbiddenKeyword(description string) bool {
+	lower := strings.ToLower(description)
+
+	return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func isPriceJump(oldPrice uint64, newPrice uint64) bool {
@@ -139,6 +155,10 @@ func isPriceJump(oldPrice uint64, newPrice uint64) bool {
 }
 
 func (p *Product) Approve(moderatorID string, reason string) error {
+	if p.status == "rejected" && p.rejectionReason == "Auto" {
+		return ErrProductCannotBeApproved
+	}
+
 	if p.status == "approved" {
 		return ErrProductAlreadyApproved
 	}
@@ -270,6 +290,10 @@ func (p *Product) Update(name string, newCategory *string, newPrice *uint64, new
 	}
 
 	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductUpdated{Name: newName, Category: newCategory, Price: newPrice, Quantity: newQuantity, Description: newDescription}))
+
+	if p.description != "" && hasForbiddenKeyword(p.description) {
+		p.AutoReject()
+	}
 
 	return nil
 }
