@@ -34,10 +34,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapError(err)
 	}
 
-	err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold)
-	if err != nil {
-		return mapError(err)
-	}
+    err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity)
+    if err != nil {
+        return mapError(err)
+    }
 
 	err = s.productRepository.Save(ctx, product)
 	if err != nil {
@@ -410,8 +410,12 @@ func mapError(err error) error {
 		return contract.ErrProductAlreadyApproved
 	case errors.Is(err, domain.ErrProductAlreadyRejected):
 		return contract.ErrProductAlreadyRejected
-	case errors.Is(err, domain.ErrProductAlreadyDeleted):
-		return contract.ErrProductAlreadyDeleted
+    case errors.Is(err, domain.ErrProductAlreadyDeleted):
+        return contract.ErrProductAlreadyDeleted
+    case errors.Is(err, domain.ErrProductPriceRequired):
+        return contract.ErrProductPriceRequired
+    case errors.Is(err, domain.ErrProductQuantityRequired):
+        return contract.ErrProductQuantityRequired
 	default:
 		return err
 	}

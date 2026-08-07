@@ -19,7 +19,9 @@ var (
 	ErrProductAlreadyChanged  = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
-	ErrProductAlreadyDeleted  = errors.New("product already deleted")
+    ErrProductAlreadyDeleted  = errors.New("product already deleted")
+    ErrProductPriceRequired   = errors.New("product price is required")
+    ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -47,17 +49,26 @@ func NewProduct(id string) (*Product, error) {
 	return &Product{id: id}, nil
 }
 
-func (p *Product) Create(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64) error {
-	name = normalizeName(name)
-	if name == "" {
-		return ErrProductNameRequired
-	}
+func (p *Product) Create(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64, requirePriceQuantity bool) error {
+    name = normalizeName(name)
+    if name == "" {
+        return ErrProductNameRequired
+    }
 
-	if _, err := uuid.Parse(userID); err != nil {
-		return ErrInvalidUserID
-	}
+    if _, err := uuid.Parse(userID); err != nil {
+        return ErrInvalidUserID
+    }
 
-	p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold}))
+    if requirePriceQuantity {
+        if price == 0 {
+            return ErrProductPriceRequired
+        }
+        if quantity == 0 {
+            return ErrProductQuantityRequired
+        }
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold}))
 
 	if name == "Кот" || name == "Собака" {
 		p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductAutoApproved{Name: name, ApproveReason: "Auto"}))
