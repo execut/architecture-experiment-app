@@ -1,31 +1,31 @@
 package domain
 
 import (
-    "errors"
-    "strings"
-    "unicode"
-    "unicode/utf8"
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
-    eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+	eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
-    "github.com/google/uuid"
+	"github.com/google/uuid"
 )
 
 var (
-	ErrInvalidProductID       = errors.New("invalid product id")
-	ErrInvalidUserID          = errors.New("invalid user id")
-	ErrProductNameRequired    = errors.New("product name is required")
-	ErrProductAlreadyExists   = errors.New("product already exists")
-	ErrProductNotFound        = errors.New("product not found")
-	ErrProductNameNotChanged  = errors.New("product name has not changed")
-	ErrProductAlreadyChanged  = errors.New("product already changed by other request")
-	ErrProductAlreadyApproved = errors.New("product already approved")
-	ErrProductAlreadyRejected = errors.New("product already rejected")
-    ErrProductAlreadyDeleted  = errors.New("product already deleted")
-    ErrProductPriceRequired   = errors.New("product price is required")
-    ErrProductQuantityRequired = errors.New("product quantity is required")
-    ErrProductNameTooLong      = errors.New("product name too long")
-    ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
+	ErrInvalidProductID        = errors.New("invalid product id")
+	ErrInvalidUserID           = errors.New("invalid user id")
+	ErrProductNameRequired     = errors.New("product name is required")
+	ErrProductAlreadyExists    = errors.New("product already exists")
+	ErrProductNotFound         = errors.New("product not found")
+	ErrProductNameNotChanged   = errors.New("product name has not changed")
+	ErrProductAlreadyChanged   = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved  = errors.New("product already approved")
+	ErrProductAlreadyRejected  = errors.New("product already rejected")
+	ErrProductAlreadyDeleted   = errors.New("product already deleted")
+	ErrProductPriceRequired    = errors.New("product price is required")
+	ErrProductQuantityRequired = errors.New("product quantity is required")
+	ErrProductNameTooLong      = errors.New("product name too long")
+	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -38,6 +38,7 @@ type Product struct {
 	price             uint64
 	quantity          uint64
 	lowStockThreshold uint64
+	description       string
 	status            string
 	approveReason     string
 	rejectionReason   string
@@ -53,34 +54,34 @@ func NewProduct(id string) (*Product, error) {
 	return &Product{id: id}, nil
 }
 
-func (p *Product) Create(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64, requirePriceQuantity bool) error {
-    name = normalizeName(name)
-    if name == "" {
-        return ErrProductNameRequired
-    }
+func (p *Product) Create(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64, requirePriceQuantity bool, description string) error {
+	name = normalizeName(name)
+	if name == "" {
+		return ErrProductNameRequired
+	}
 
-    if utf8.RuneCountInString(name) > 200 {
-        return ErrProductNameTooLong
-    }
+	if utf8.RuneCountInString(name) > 200 {
+		return ErrProductNameTooLong
+	}
 
-    if !hasValidNameChars(name) {
-        return ErrProductNameInvalidChars
-    }
+	if !hasValidNameChars(name) {
+		return ErrProductNameInvalidChars
+	}
 
-    if _, err := uuid.Parse(userID); err != nil {
-        return ErrInvalidUserID
-    }
+	if _, err := uuid.Parse(userID); err != nil {
+		return ErrInvalidUserID
+	}
 
-    if requirePriceQuantity {
-        if price == 0 {
-            return ErrProductPriceRequired
-        }
-        if quantity == 0 {
-            return ErrProductQuantityRequired
-        }
-    }
+	if requirePriceQuantity {
+		if price == 0 {
+			return ErrProductPriceRequired
+		}
+		if quantity == 0 {
+			return ErrProductQuantityRequired
+		}
+	}
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold}))
+	p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description}))
 
 	if name == "Кот" || name == "Собака" {
 		p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductAutoApproved{Name: name, ApproveReason: "Auto"}))
@@ -105,17 +106,17 @@ func (p *Product) UpdateName(name string) error {
 }
 
 func normalizeName(name string) string {
-    return strings.Join(strings.Fields(name), " ")
+	return strings.Join(strings.Fields(name), " ")
 }
 
 func hasValidNameChars(name string) bool {
-    for _, r := range name {
-        if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsSpace(r) {
-            return false
-        }
-    }
+	for _, r := range name {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsSpace(r) {
+			return false
+		}
+	}
 
-    return true
+	return true
 }
 
 func (p *Product) Approve(moderatorID string, reason string) error {
@@ -183,23 +184,23 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 }
 
 func (p *Product) Block(moderatorID string) error {
-    if _, err := uuid.Parse(moderatorID); err != nil {
-        return ErrInvalidUserID
-    }
+	if _, err := uuid.Parse(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductBlocked{ModeratorID: moderatorID}))
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductBlocked{ModeratorID: moderatorID}))
 
-    return nil
+	return nil
 }
 
 func (p *Product) Unblock(moderatorID string) error {
-    if _, err := uuid.Parse(moderatorID); err != nil {
-        return ErrInvalidUserID
-    }
+	if _, err := uuid.Parse(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductUnblocked{ModeratorID: moderatorID}))
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductUnblocked{ModeratorID: moderatorID}))
 
-    return nil
+	return nil
 }
 
 func (p *Product) ID() string {
@@ -228,6 +229,10 @@ func (p *Product) Quantity() uint64 {
 
 func (p *Product) LowStockThreshold() uint64 {
 	return p.lowStockThreshold
+}
+
+func (p *Product) Description() string {
+	return p.description
 }
 
 func (p *Product) Status() string {
@@ -259,6 +264,7 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 		p.price = payload.Price
 		p.quantity = payload.Quantity
 		p.lowStockThreshold = payload.LowStockThreshold
+		p.description = payload.Description
 		p.status = "pending"
 		p.version = event.Version()
 	case ProductUpdated:
@@ -293,16 +299,16 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 	case ProductPriceChanged:
 		p.price = payload.Price
 		p.version = event.Version()
-    case ProductQuantityChanged:
-        p.quantity = payload.Quantity
-        p.version = event.Version()
-    case ProductBlocked:
-        p.status = "blocked"
-        p.version = event.Version()
-    case ProductUnblocked:
-        p.status = "pending"
-        p.version = event.Version()
-    }
+	case ProductQuantityChanged:
+		p.quantity = payload.Quantity
+		p.version = event.Version()
+	case ProductBlocked:
+		p.status = "blocked"
+		p.version = event.Version()
+	case ProductUnblocked:
+		p.status = "pending"
+		p.version = event.Version()
+	}
 
 	p.eventList = append(p.eventList, event)
 }
@@ -311,13 +317,14 @@ func (p *Product) CleanEventList() {
 	p.eventList = nil
 }
 
-func (p *Product) ApplySnapshot(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64, status string, approveReason string, rejectionReason string) {
+func (p *Product) ApplySnapshot(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64, description string, status string, approveReason string, rejectionReason string) {
 	p.name = name
 	p.userID = userID
 	p.category = category
 	p.price = price
 	p.quantity = quantity
 	p.lowStockThreshold = lowStockThreshold
+	p.description = description
 	p.status = status
 	p.approveReason = approveReason
 	p.rejectionReason = rejectionReason

@@ -34,10 +34,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapError(err)
 	}
 
-    err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity, params.Description)
+	if err != nil {
+		return mapError(err)
+	}
 
 	err = s.productRepository.Save(ctx, product)
 	if err != nil {
@@ -216,51 +216,51 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.Block(params.ModeratorID)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Block(params.ModeratorID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.Unblock(params.ModeratorID)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Unblock(params.ModeratorID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
@@ -287,6 +287,7 @@ func toContractProduct(product *domain.Product) contract.Product {
 		Price:             product.Price(),
 		Quantity:          product.Quantity(),
 		LowStockThreshold: product.LowStockThreshold(),
+		Description:       product.Description(),
 		ApproveReason:     contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason:   contract.ProductRejectionReason(product.RejectionReason()),
 	}
@@ -321,10 +322,10 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder)
-    if err != nil {
-        return nil, mapError(err)
-    }
+	products, err := s.productRepository.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder)
+	if err != nil {
+		return nil, mapError(err)
+	}
 
 	result := make([]contract.Product, 0, len(products))
 	for _, product := range products {
@@ -335,17 +336,17 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.Search(ctx, params.Query)
-    if err != nil {
-        return nil, mapError(err)
-    }
+	products, err := s.productRepository.Search(ctx, params.Query)
+	if err != nil {
+		return nil, mapError(err)
+	}
 
-    result := make([]contract.Product, 0, len(products))
-    for _, product := range products {
-        result = append(result, toContractProduct(product))
-    }
+	result := make([]contract.Product, 0, len(products))
+	for _, product := range products {
+		result = append(result, toContractProduct(product))
+	}
 
-    return result, nil
+	return result, nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
@@ -366,28 +367,28 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 			ModeratorID:     row.ModeratorID,
 			Name:            row.Name,
 			ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
-            RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
-            Quantity:        row.Quantity,
-            Price:           row.Price,
-        })
+			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+			Quantity:        row.Quantity,
+			Price:           row.Price,
+		})
 	}
 
 	return result, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    stats, err := s.productRepository.ModerationStatistics(ctx, params.DateFrom, params.DateTo)
-    if err != nil {
-        return contract.ModerationStats{}, mapError(err)
-    }
+	stats, err := s.productRepository.ModerationStatistics(ctx, params.DateFrom, params.DateTo)
+	if err != nil {
+		return contract.ModerationStats{}, mapError(err)
+	}
 
-    return contract.ModerationStats{
-        PeriodStart:   params.DateFrom,
-        PeriodEnd:     params.DateTo,
-        TotalCreated:  stats.TotalCreated,
-        TotalApproved: stats.TotalApproved,
-        TotalRejected: stats.TotalRejected,
-    }, nil
+	return contract.ModerationStats{
+		PeriodStart:   params.DateFrom,
+		PeriodEnd:     params.DateTo,
+		TotalCreated:  stats.TotalCreated,
+		TotalApproved: stats.TotalApproved,
+		TotalRejected: stats.TotalRejected,
+	}, nil
 }
 
 func mapError(err error) error {
@@ -410,16 +411,16 @@ func mapError(err error) error {
 		return contract.ErrProductAlreadyApproved
 	case errors.Is(err, domain.ErrProductAlreadyRejected):
 		return contract.ErrProductAlreadyRejected
-    case errors.Is(err, domain.ErrProductAlreadyDeleted):
-        return contract.ErrProductAlreadyDeleted
-    case errors.Is(err, domain.ErrProductPriceRequired):
-        return contract.ErrProductPriceRequired
-    case errors.Is(err, domain.ErrProductQuantityRequired):
-        return contract.ErrProductQuantityRequired
-    case errors.Is(err, domain.ErrProductNameTooLong):
-        return contract.ErrProductNameTooLong
-    case errors.Is(err, domain.ErrProductNameInvalidChars):
-        return contract.ErrProductNameInvalidChars
+	case errors.Is(err, domain.ErrProductAlreadyDeleted):
+		return contract.ErrProductAlreadyDeleted
+	case errors.Is(err, domain.ErrProductPriceRequired):
+		return contract.ErrProductPriceRequired
+	case errors.Is(err, domain.ErrProductQuantityRequired):
+		return contract.ErrProductQuantityRequired
+	case errors.Is(err, domain.ErrProductNameTooLong):
+		return contract.ErrProductNameTooLong
+	case errors.Is(err, domain.ErrProductNameInvalidChars):
+		return contract.ErrProductNameInvalidChars
 	default:
 		return err
 	}

@@ -50,8 +50,8 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 }
 
 func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
-    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), event.Version())
+    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Description(), product.Status(), event.Version())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -168,7 +168,7 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, er
 }
 
 func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
-    query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
+    query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason FROM product`
     conditions := make([]string, 0)
     args := make([]interface{}, 0)
     if status != "" {
@@ -248,7 +248,7 @@ func sortDirection(sortOrder string) string {
 
 func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
     rows, err := r.conn.Query(ctx,
-        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE name ILIKE '%' || $1 || '%'`, query)
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason FROM product WHERE name ILIKE '%' || $1 || '%'`, query)
     if err != nil {
         return nil, err
     }
@@ -259,7 +259,7 @@ func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain
 
 func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.conn.Query(ctx,
-        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
     if err != nil {
         return nil, err
     }
@@ -271,10 +271,10 @@ func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*dom
 func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
     result := make([]*domain.Product, 0)
     for rows.Next() {
-        var id, name, userID, category, status string
+        var id, name, userID, category, description, status string
         var price, quantity, lowStockThreshold uint64
         var approveReason, rejectionReason *string
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &status, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &description, &status, &approveReason, &rejectionReason); err != nil {
             return nil, err
         }
 
@@ -283,7 +283,7 @@ func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
             return nil, err
         }
 
-        product.ApplySnapshot(name, userID, category, price, quantity, lowStockThreshold, status, strPtr(approveReason), strPtr(rejectionReason))
+        product.ApplySnapshot(name, userID, category, price, quantity, lowStockThreshold, description, status, strPtr(approveReason), strPtr(rejectionReason))
         result = append(result, product)
     }
     if err := rows.Err(); err != nil {
