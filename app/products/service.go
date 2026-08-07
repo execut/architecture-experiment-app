@@ -81,7 +81,11 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    return contract.Product{}, nil
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return contract.Product{}, contract.ErrInvalidProductID
+	}
+
+	return s.productRepository.Get(ctx, params.ProductID)
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

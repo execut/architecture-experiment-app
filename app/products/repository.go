@@ -6,6 +6,7 @@ import (
 
 	"architecture-bricks/contract"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -14,6 +15,7 @@ var _ productRepositoryContract = (*ProductRepository)(nil)
 
 type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct) error
+	Get(ctx context.Context, productID string) (contract.Product, error)
 }
 
 type ProductRepository struct {
@@ -37,4 +39,20 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 	}
 
 	return nil
+}
+
+func (r *ProductRepository) Get(ctx context.Context, productID string) (contract.Product, error) {
+	var product contract.Product
+
+	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status FROM product WHERE id = $1`, productID).
+		Scan(&product.ID, &product.Name, &product.UserID, &product.Status)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return contract.Product{}, contract.ErrProductNotFound
+		}
+
+		return contract.Product{}, err
+	}
+
+	return product, nil
 }
