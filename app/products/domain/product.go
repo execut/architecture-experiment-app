@@ -26,10 +26,10 @@ var (
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong      = errors.New("product name too long")
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
-    ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
-    ErrSelfModeration          = errors.New("cannot moderate own product")
-    ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
-    ErrProductBlocked          = errors.New("product blocked")
+	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
+	ErrSelfModeration          = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
+	ErrProductBlocked          = errors.New("product blocked")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -47,6 +47,7 @@ type Product struct {
 	quantity          uint64
 	lowStockThreshold uint64
 	description       string
+	idempotencyKey    string
 	status            string
 	approveReason     string
 	rejectionReason   string
@@ -62,7 +63,7 @@ func NewProduct(id string) (*Product, error) {
 	return &Product{id: id}, nil
 }
 
-func (p *Product) Create(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64, requirePriceQuantity bool, description string) error {
+func (p *Product) Create(name string, userID string, category string, price uint64, quantity uint64, lowStockThreshold uint64, requirePriceQuantity bool, description string, idempotencyKey string) error {
 	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
@@ -93,7 +94,7 @@ func (p *Product) Create(name string, userID string, category string, price uint
 		return ErrProductPriceExceeded
 	}
 
-	p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description}))
+	p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description, IdempotencyKey: idempotencyKey}))
 
 	if name == "Кот" || name == "Собака" {
 		p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductAutoApproved{Name: name, ApproveReason: "Auto"}))
@@ -274,6 +275,10 @@ func (p *Product) Description() string {
 	return p.description
 }
 
+func (p *Product) IdempotencyKey() string {
+	return p.idempotencyKey
+}
+
 func (p *Product) Status() string {
 	return p.status
 }
@@ -304,6 +309,7 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 		p.quantity = payload.Quantity
 		p.lowStockThreshold = payload.LowStockThreshold
 		p.description = payload.Description
+		p.idempotencyKey = payload.IdempotencyKey
 		p.status = "pending"
 		p.version = event.Version()
 	case ProductUpdated:

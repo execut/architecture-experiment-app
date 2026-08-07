@@ -29,12 +29,22 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+	if params.IdempotencyKey != "" {
+		exists, err := s.productRepository.ExistsByKey(ctx, params.IdempotencyKey)
+		if err != nil {
+			return mapError(err)
+		}
+		if exists {
+			return nil
+		}
+	}
+
 	product, err := domain.NewProduct(params.ProductID)
 	if err != nil {
 		return mapError(err)
 	}
 
-	err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity, params.Description)
+	err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity, params.Description, params.IdempotencyKey)
 	if err != nil {
 		return mapError(err)
 	}

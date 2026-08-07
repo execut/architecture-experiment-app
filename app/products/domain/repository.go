@@ -12,6 +12,7 @@ type Repository interface {
     Search(ctx context.Context, query string, searchIn string) ([]*Product, error)
     ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
     Timestamps(ctx context.Context, productID string) (string, string, error)
+    ExistsByKey(ctx context.Context, idempotencyKey string) (bool, error)
 }
 
 type ModerationStats struct {

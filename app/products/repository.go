@@ -50,8 +50,8 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 }
 
 func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
-    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Description(), product.Status(), event.Version())
+    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, idempotency_key, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, $11)`,
+        product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Description(), product.IdempotencyKey(), product.Status(), event.Version())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -314,6 +314,17 @@ func (r *ProductRepository) Timestamps(ctx context.Context, productID string) (s
     }
 
     return createdAt, updatedAt, nil
+}
+
+func (r *ProductRepository) ExistsByKey(ctx context.Context, idempotencyKey string) (bool, error) {
+    var exists bool
+    err := r.conn.QueryRow(ctx,
+        `SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)`, idempotencyKey).Scan(&exists)
+    if err != nil {
+        return false, err
+    }
+
+    return exists, nil
 }
 
 func sortColumn(sortBy string) string {
