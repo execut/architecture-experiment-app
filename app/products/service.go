@@ -80,23 +80,28 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     status := string(contract.ProductStatusPending)
     approveReason := ""
-    if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
+    rejectionReason := ""
+    if containsFraudKeyword(params.Description) {
+        status = string(contract.ProductStatusRejected)
+        rejectionReason = string(contract.ProductRejectionReasonAuto)
+    } else if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
         status = string(contract.ProductStatusApproved)
         approveReason = string(contract.ProductApproveReasonAuto)
     }
 
     product := Product{
-        ID:            params.ProductID,
-        UserID:        params.UserID,
-        Name:          name,
-        Category:      params.Category,
-        Price:         params.Price,
-        Quantity:      params.Quantity,
-        Description:   params.Description,
-        Status:        status,
-        ApproveReason: approveReason,
-        IdempotencyKey: params.IdempotencyKey,
-        Version:       1,
+        ID:              params.ProductID,
+        UserID:          params.UserID,
+        Name:            name,
+        Category:        params.Category,
+        Price:           params.Price,
+        Quantity:        params.Quantity,
+        Description:     params.Description,
+        Status:          status,
+        ApproveReason:   approveReason,
+        RejectionReason: rejectionReason,
+        IdempotencyKey:  params.IdempotencyKey,
+        Version:         1,
     }
 
     if err := s.productRepository.Create(ctx, product); err != nil {
@@ -120,7 +125,20 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if rejectionReason != "" {
+        autoEvent := map[string]interface{}{"name": name, "rejection_reason": rejectionReason}
+        if err := s.eventRepository.Add(ctx, params.ProductID, string(contract.EventProductRejected), autoEvent, now.Add(time.Nanosecond)); err != nil {
+            return err
+        }
+    }
+
     return nil
+}
+
+func containsFraudKeyword(description string) bool {
+    lower := strings.ToLower(description)
+
+    return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func normalizeName(name string) string {
@@ -197,14 +215,21 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     newStatus := product.Status
     approveReason := product.ApproveReason
     rejectionReason := product.RejectionReason
-    if product.Status == string(contract.ProductStatusApproved) {
-        newStatus = string(contract.ProductStatusPending)
-        approveReason = ""
-    }
 
-    if product.Status == string(contract.ProductStatusRejected) {
-        newStatus = string(contract.ProductStatusPending)
-        rejectionReason = ""
+    if containsFraudKeyword(description) {
+        newStatus = string(contract.ProductStatusRejected)
+        rejectionReason = string(contract.ProductRejectionReasonAuto)
+        approveReason = ""
+    } else {
+        if product.Status == string(contract.ProductStatusApproved) {
+            newStatus = string(contract.ProductStatusPending)
+            approveReason = ""
+        }
+
+        if product.Status == string(contract.ProductStatusRejected) {
+            newStatus = string(contract.ProductStatusPending)
+            rejectionReason = ""
+        }
     }
 
     if err := s.productRepository.Update(ctx, product.ID, name, newStatus, approveReason, rejectionReason, category, price, quantity, description, product.Version); err != nil {
@@ -312,6 +337,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if params.ModeratorID == product.UserID {
         return contract.ErrSelfModeration
+    }
+
+    if product.RejectionReason == string(contract.ProductRejectionReasonAuto) {
+        return contract.ErrProductCannotBeApproved
     }
 
     if product.Status == string(contract.ProductStatusApproved) {

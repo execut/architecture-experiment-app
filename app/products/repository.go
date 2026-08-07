@@ -46,9 +46,9 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
     }
 
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version, created_at, updated_at, idempotency_key)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW(), $11)
-    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Price, product.Quantity, product.Description, product.Version, idempotencyKey)
+        INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW(), $12)
+    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.RejectionReason, product.Category, product.Price, product.Quantity, product.Description, product.Version, idempotencyKey)
 
     if err != nil {
         var pgErr *pgconn.PgError
