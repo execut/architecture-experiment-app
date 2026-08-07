@@ -28,10 +28,10 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
     for _, event := range product.EventList() {
         switch event.Payload().(type) {
         case domain.ProductCreated:
-            if err := r.insertProduct(ctx, product); err != nil {
+            if err := r.insertProduct(ctx, product, event); err != nil {
                 return err
             }
-        case domain.ProductUpdated:
+        case domain.ProductUpdated, domain.ProductApproved, domain.ProductRejected, domain.ProductAutoApproved:
             if err := r.updateProduct(ctx, product, event); err != nil {
                 return err
             }
@@ -47,9 +47,9 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
     return nil
 }
 
-func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.Product) error {
+func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
     _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
-        product.ID(), product.Name(), product.UserID(), product.Status(), product.Version())
+        product.ID(), product.Name(), product.UserID(), product.Status(), event.Version())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
