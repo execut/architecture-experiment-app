@@ -46,6 +46,16 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    if params.RequirePriceQuantity {
+        if params.Price == 0 {
+            return contract.ErrProductPriceRequired
+        }
+
+        if params.Quantity == 0 {
+            return contract.ErrProductQuantityRequired
+        }
+    }
+
     status := string(contract.ProductStatusPending)
     approveReason := ""
     if name == "Кот" || name == "Собака" {
