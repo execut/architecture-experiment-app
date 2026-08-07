@@ -192,13 +192,13 @@ func (r *ProductRepository) Restore(ctx context.Context, productID string, statu
     return nil
 }
 
-// UpdatePrice обновляет цену товара с использованием оптимистичной блокировки.
-func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
+// UpdatePrice обновляет цену и статус товара с использованием оптимистичной блокировки.
+func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, status string, approveReason string, rejectionReason string, price uint64, version int) error {
     commandTag, err := r.pool.Exec(ctx, `
         UPDATE product
-        SET price = $1, version = version + 1
-        WHERE id = $2 AND version = $3
-    `, price, productID, version)
+        SET price = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
+        WHERE id = $5 AND version = $6
+    `, price, status, approveReason, rejectionReason, productID, version)
 
     if err != nil {
         return err

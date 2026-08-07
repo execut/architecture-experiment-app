@@ -127,8 +127,23 @@ func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
 
-func isValidName(name string) bool {
-    for _, r := range name {
+func priceChangeExceeds30Percent(oldPrice uint64, newPrice uint64) bool {
+    if oldPrice == 0 {
+        return false
+    }
+
+    if newPrice*100 > oldPrice*130 {
+        return true
+    }
+
+    if newPrice*100 < oldPrice*70 {
+        return true
+    }
+
+    return false
+}
+
+func isValidName(name string) bool {    for _, r := range name {
         if unicode.IsLetter(r) || unicode.IsDigit(r) || r == ' ' {
             continue
         }
@@ -226,7 +241,16 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return err
     }
 
-    if err := s.productRepository.UpdatePrice(ctx, product.ID, params.Price, product.Version); err != nil {
+    newStatus := product.Status
+    approveReason := product.ApproveReason
+    rejectionReason := product.RejectionReason
+    if priceChangeExceeds30Percent(product.Price, params.Price) {
+        newStatus = string(contract.ProductStatusPending)
+        approveReason = ""
+        rejectionReason = ""
+    }
+
+    if err := s.productRepository.UpdatePrice(ctx, product.ID, newStatus, approveReason, rejectionReason, params.Price, product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
         }
