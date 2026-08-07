@@ -26,9 +26,12 @@ var (
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong      = errors.New("product name too long")
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
+	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
+
+const MaxProductPrice uint64 = 10000000
 
 type Product struct {
 	id                string
@@ -79,6 +82,10 @@ func (p *Product) Create(name string, userID string, category string, price uint
 		if quantity == 0 {
 			return ErrProductQuantityRequired
 		}
+	}
+
+	if price > MaxProductPrice {
+		return ErrProductPriceExceeded
 	}
 
 	p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description}))
@@ -157,6 +164,10 @@ func (p *Product) Restore() error {
 }
 
 func (p *Product) UpdatePrice(price uint64) error {
+	if price > MaxProductPrice {
+		return ErrProductPriceExceeded
+	}
+
 	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductPriceChanged{Price: price}))
 
 	return nil
