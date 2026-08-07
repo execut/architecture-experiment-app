@@ -157,6 +157,25 @@ func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, p
     return nil
 }
 
+// UpdateQuantity обновляет количество товара с использованием оптимистичной блокировки.
+func (r *ProductRepository) UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error {
+    commandTag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET quantity = $1, version = version + 1
+        WHERE id = $2 AND version = $3
+    `, quantity, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if commandTag.RowsAffected() == 0 {
+        return errProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func scanProduct(row pgx.Row) (Product, error) {    var product Product
     var approveReason *string
     var rejectionReason *string
