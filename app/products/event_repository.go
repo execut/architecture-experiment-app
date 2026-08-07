@@ -47,8 +47,26 @@ func (r *EventRepository) Add(ctx context.Context, productID string, eventType s
     return err
 }
 
+// CountByTypeForProduct возвращает количество событий указанного типа для товара.
+func (r *EventRepository) CountByTypeForProduct(ctx context.Context, productID string, eventType string) (uint64, error) {
+    var count uint64
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT COUNT(*)
+        FROM event
+        WHERE entry_id = $1 AND event = $2
+    `, productID, eventType).Scan(&count)
+
+    if err != nil {
+        return 0, err
+    }
+
+    return count, nil
+}
+
 // CountByType возвращает количество событий указанного типа за период.
-func (r *EventRepository) CountByType(ctx context.Context, eventType string, from time.Time, to time.Time) (uint64, error) {    var count uint64
+func (r *EventRepository) CountByType(ctx context.Context, eventType string, from time.Time, to time.Time) (uint64, error) {
+    var count uint64
 
     err := r.pool.QueryRow(ctx, `
         SELECT COUNT(*)

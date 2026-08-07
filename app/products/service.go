@@ -339,8 +339,22 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     rejectionReason := string(contract.ProductRejectionReasonModerator)
     if params.Reason != "" {
+        rejectedBefore, err := s.eventRepository.CountByTypeForProduct(ctx, product.ID, string(contract.EventProductRejected))
+        if err != nil {
+            return err
+        }
+
         rejectionReason = params.Reason
-        if len([]rune(rejectionReason)) < 10 {
+        minLength := 10
+        if rejectedBefore > 0 {
+            minLength = 50
+        }
+
+        if len([]rune(rejectionReason)) < minLength {
+            if rejectedBefore > 0 {
+                return contract.ErrSecondRejectReasonTooShort
+            }
+
             return contract.ErrRejectReasonTooShort
         }
     }
