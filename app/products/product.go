@@ -6,6 +6,7 @@ type Product struct {
     UserID          string
     Name            string
     Category        string
+    Price           uint64
     Status          string
     ApproveReason   string
     RejectionReason string

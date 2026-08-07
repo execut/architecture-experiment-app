@@ -39,9 +39,9 @@ func (r *ProductRepository) Close(ctx context.Context) error {
 // Create сохраняет товар в хранилище.
 func (r *ProductRepository) Create(ctx context.Context, product Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, category, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
-    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Version)
+        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Price, product.Version)
 
     if err != nil {
         var pgErr *pgconn.PgError
@@ -58,7 +58,7 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
 // Get возвращает товар по его идентификатору.
 func (r *ProductRepository) Get(ctx context.Context, productID string) (Product, error) {
     product, err := scanProduct(r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, version
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, version
         FROM product
         WHERE id = $1
     `, productID))
@@ -77,7 +77,7 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (Product,
 // ListByStatus возвращает товары с указанным статусом.
 func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, version
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, version
         FROM product
         WHERE status = $1
     `, status)
@@ -142,7 +142,7 @@ func scanProduct(row pgx.Row) (Product, error) {    var product Product
     var approveReason *string
     var rejectionReason *string
 
-    err := row.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Version)
+    err := row.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Version)
     if err != nil {
         return Product{}, err
     }
