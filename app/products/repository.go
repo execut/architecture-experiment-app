@@ -167,7 +167,7 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, er
     return r.byStatus(ctx, "rejected")
 }
 
-func (r *ProductRepository) List(ctx context.Context, status string, category string) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
     query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
     conditions := make([]string, 0)
     args := make([]interface{}, 0)
@@ -178,6 +178,14 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
     if category != "" {
         args = append(args, category)
         conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+    }
+    if priceFrom > 0 {
+        args = append(args, priceFrom)
+        conditions = append(conditions, fmt.Sprintf("price >= $%d", len(args)))
+    }
+    if priceTo > 0 {
+        args = append(args, priceTo)
+        conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
     }
     if len(conditions) > 0 {
         query += " WHERE " + strings.Join(conditions, " AND ")
