@@ -611,7 +611,19 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         return nil, contract.ErrInvalidProductID
     }
 
-    events, err := s.eventRepository.ListByProduct(ctx, params.ProductID, string(params.EventType))
+    from, err := time.Parse("2006-01-02", params.DateFrom)
+    if err != nil {
+        from = time.Time{}
+    }
+
+    to, err := time.Parse("2006-01-02", params.DateTo)
+    if err != nil {
+        to = time.Time{}
+    } else {
+        to = to.AddDate(0, 0, 1)
+    }
+
+    events, err := s.eventRepository.ListByProduct(ctx, params.ProductID, string(params.EventType), from, to)
     if err != nil {
         return nil, err
     }
