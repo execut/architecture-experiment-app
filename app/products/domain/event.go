@@ -40,3 +40,7 @@ type ProductRestored struct {
 type ProductPriceChanged struct {
     Price uint64
 }
+
+type ProductQuantityChanged struct {
+    Quantity uint64
+}

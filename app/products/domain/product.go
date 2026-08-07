@@ -142,6 +142,12 @@ func (p *Product) UpdatePrice(price uint64) error {
     return nil
 }
 
+func (p *Product) UpdateQuantity(quantity uint64) error {
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductQuantityChanged{Quantity: quantity}))
+
+    return nil
+}
+
 func (p *Product) ID() string {
     return p.id
 }
@@ -227,6 +233,9 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.version = event.Version()
     case ProductPriceChanged:
         p.price = payload.Price
+        p.version = event.Version()
+    case ProductQuantityChanged:
+        p.quantity = payload.Quantity
         p.version = event.Version()
     }
 
