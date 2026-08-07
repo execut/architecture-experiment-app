@@ -178,6 +178,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return err
     }
 
+    if product.Status == string(contract.ProductStatusRejected) {
+        return contract.ErrProductAlreadyRejected
+    }
+
     if err := s.productRepository.Reject(ctx, product.ID, string(contract.ProductStatusRejected), string(contract.ProductRejectionReasonModerator), product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
