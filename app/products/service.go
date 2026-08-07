@@ -207,7 +207,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
-    if err := s.productRepository.Reject(ctx, product.ID, string(contract.ProductStatusRejected), string(contract.ProductRejectionReasonModerator), product.Version); err != nil {
+    rejectionReason := string(contract.ProductRejectionReasonModerator)
+    if params.Reason != "" {
+        rejectionReason = params.Reason
+    }
+
+    if err := s.productRepository.Reject(ctx, product.ID, string(contract.ProductStatusRejected), rejectionReason, product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
         }
@@ -218,7 +223,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     rejectEvent := map[string]interface{}{
         "name":             product.Name,
         "moderator_id":     params.ModeratorID,
-        "rejection_reason": string(contract.ProductRejectionReasonModerator),
+        "rejection_reason": rejectionReason,
     }
     if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductRejected), rejectEvent, time.Now()); err != nil {
         return err
