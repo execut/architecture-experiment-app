@@ -38,6 +38,8 @@ const MaxProductPrice uint64 = 10000000
 
 const MinRejectReasonLength = 10
 
+const MaxAutoApprovePrice uint64 = 5000
+
 type Product struct {
 	id                string
 	name              string
@@ -96,7 +98,7 @@ func (p *Product) Create(name string, userID string, category string, price uint
 
 	p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description, IdempotencyKey: idempotencyKey}))
 
-	if name == "Кот" || name == "Собака" {
+	if (name == "Кот" || name == "Собака") && price <= MaxAutoApprovePrice {
 		p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductAutoApproved{Name: name, ApproveReason: "Auto"}))
 	}
 
