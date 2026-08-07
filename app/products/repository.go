@@ -15,7 +15,8 @@ var _ productRepositoryContract = (*ProductRepository)(nil)
 
 type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct) error
-	Get(ctx context.Context, productID string) (contract.Product, error)
+	Get(ctx context.Context, productID string) (contract.Product, int, error)
+	UpdateName(ctx context.Context, productID string, name string, version int) error
 }
 
 type ProductRepository struct {
@@ -41,18 +42,33 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 	return nil
 }
 
-func (r *ProductRepository) Get(ctx context.Context, productID string) (contract.Product, error) {
+func (r *ProductRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {
 	var product contract.Product
+	var version int
 
-	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status FROM product WHERE id = $1`, productID).
-		Scan(&product.ID, &product.Name, &product.UserID, &product.Status)
+	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, version FROM product WHERE id = $1`, productID).
+		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return contract.Product{}, contract.ErrProductNotFound
+			return contract.Product{}, 0, contract.ErrProductNotFound
 		}
 
-		return contract.Product{}, err
+		return contract.Product{}, 0, err
 	}
 
-	return product, nil
+	return product, version, nil
+}
+
+func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+		name, productID, version)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	return nil
 }
