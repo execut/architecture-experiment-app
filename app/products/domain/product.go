@@ -149,6 +149,16 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 	return nil
 }
 
+func (p *Product) Block(moderatorID string) error {
+    if _, err := uuid.Parse(moderatorID); err != nil {
+        return ErrInvalidUserID
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductBlocked{ModeratorID: moderatorID}))
+
+    return nil
+}
+
 func (p *Product) ID() string {
 	return p.id
 }
@@ -240,10 +250,13 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 	case ProductPriceChanged:
 		p.price = payload.Price
 		p.version = event.Version()
-	case ProductQuantityChanged:
-		p.quantity = payload.Quantity
-		p.version = event.Version()
-	}
+    case ProductQuantityChanged:
+        p.quantity = payload.Quantity
+        p.version = event.Version()
+    case ProductBlocked:
+        p.status = "blocked"
+        p.version = event.Version()
+    }
 
 	p.eventList = append(p.eventList, event)
 }
