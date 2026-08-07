@@ -146,6 +146,10 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
             p.status = "pending"
             p.approveReason = ""
         }
+        if p.status == "rejected" {
+            p.status = "pending"
+            p.rejectionReason = ""
+        }
         p.version = event.Version()
     case ProductApproved:
         p.status = "approved"
