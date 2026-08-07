@@ -25,6 +25,29 @@ func NewProductRepository(conn *pgxpool.Pool) *ProductRepository {
 }
 
 func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) error {
+    for _, event := range product.EventList() {
+        switch event.Payload().(type) {
+        case domain.ProductCreated:
+            if err := r.insertProduct(ctx, product); err != nil {
+                return err
+            }
+        case domain.ProductUpdated:
+            if err := r.updateProduct(ctx, product, event); err != nil {
+                return err
+            }
+        }
+
+        if err := r.writeEvent(ctx, product.ID(), event); err != nil {
+            return err
+        }
+    }
+
+    product.CleanEventList()
+
+    return nil
+}
+
+func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.Product) error {
     _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
         product.ID(), product.Name(), product.UserID(), product.Status(), product.Version())
     if err != nil {
@@ -36,22 +59,34 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
         return err
     }
 
-    for _, event := range product.EventList() {
-        payload, err := json.Marshal(event.Payload())
-        if err != nil {
-            return err
-        }
+    return nil
+}
 
-        _, err = r.conn.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
-            uuid.NewString(), product.ID(), eventType(event.Payload()), payload)
-        if err != nil {
-            return err
-        }
+func (r *ProductRepository) updateProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
+    tag, err := r.conn.Exec(ctx,
+        `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+        product.Name(), product.ID(), event.Version()-1)
+    if err != nil {
+        return err
     }
 
-    product.CleanEventList()
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
 
     return nil
+}
+
+func (r *ProductRepository) writeEvent(ctx context.Context, entryID string, event eventdomain.Event) error {
+    payload, err := json.Marshal(event.Payload())
+    if err != nil {
+        return err
+    }
+
+    _, err = r.conn.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), entryID, eventType(event.Payload()), payload)
+
+    return err
 }
 
 func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) error {
@@ -97,6 +132,8 @@ func eventType(payload interface{}) string {
     switch payload.(type) {
     case domain.ProductCreated:
         return "product_created"
+    case domain.ProductUpdated:
+        return "product_updated"
     default:
         return ""
     }
@@ -106,6 +143,13 @@ func decodeEvent(eventType string, payload []byte, version int64) (eventdomain.E
     switch eventType {
     case "product_created":
         var p domain.ProductCreated
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return eventdomain.Event{}, err
+        }
+
+        return eventdomain.NewEvent(version, p), nil
+    case "product_updated":
+        var p domain.ProductUpdated
         if err := json.Unmarshal(payload, &p); err != nil {
             return eventdomain.Event{}, err
         }

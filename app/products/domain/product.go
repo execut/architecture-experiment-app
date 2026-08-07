@@ -14,6 +14,8 @@ var (
     ErrProductNameRequired  = errors.New("product name is required")
     ErrProductAlreadyExists = errors.New("product already exists")
     ErrProductNotFound      = errors.New("product not found")
+    ErrProductNameNotChanged = errors.New("product name has not changed")
+    ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -49,6 +51,20 @@ func (p *Product) Create(name string, userID string) error {
     return nil
 }
 
+func (p *Product) UpdateName(name string) error {
+    if name == "" {
+        return ErrProductNameRequired
+    }
+
+    if name == p.name {
+        return ErrProductNameNotChanged
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductUpdated{Name: name}))
+
+    return nil
+}
+
 func (p *Product) ID() string {
     return p.id
 }
@@ -79,6 +95,9 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.name = payload.Name
         p.userID = payload.UserID
         p.status = "pending"
+        p.version = event.Version()
+    case ProductUpdated:
+        p.name = payload.Name
         p.version = event.Version()
     }
 

@@ -47,6 +47,26 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    product, err := domain.NewProduct(params.ProductID)
+    if err != nil {
+        return mapError(err)
+    }
+
+    err = s.productRepository.Load(ctx, product)
+    if err != nil {
+        return mapError(err)
+    }
+
+    err = product.UpdateName(params.Name)
+    if err != nil {
+        return mapError(err)
+    }
+
+    err = s.productRepository.Save(ctx, product)
+    if err != nil {
+        return mapError(err)
+    }
+
     return nil
 }
 
@@ -137,6 +157,10 @@ func mapError(err error) error {
         return contract.ErrProductAlreadyExists
     case errors.Is(err, domain.ErrProductNotFound):
         return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductNameNotChanged):
+        return contract.ErrProductNameNotChanged
+    case errors.Is(err, domain.ErrProductAlreadyChanged):
+        return contract.ErrProductAlreadyChanged
     default:
         return err
     }
