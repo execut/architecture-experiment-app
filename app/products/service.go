@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "time"
 
     "architecture-bricks/contract"
 
@@ -13,6 +14,7 @@ var _ contract.Application = (*Service)(nil)
 
 type Service struct {
     productRepository *ProductRepository
+    eventRepository   *EventRepository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
@@ -21,7 +23,12 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
         return nil, err
     }
 
-    return &Service{productRepository: productRepository}, nil
+    eventRepository, err := NewEventRepository(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{productRepository: productRepository, eventRepository: eventRepository}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
@@ -37,12 +44,20 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    status := string(contract.ProductStatusPending)
+    approveReason := ""
+    if params.Name == "Кот" || params.Name == "Собака" {
+        status = string(contract.ProductStatusApproved)
+        approveReason = string(contract.ProductApproveReasonAuto)
+    }
+
     product := Product{
-        ID:      params.ProductID,
-        UserID:  params.UserID,
-        Name:    params.Name,
-        Status:  string(contract.ProductStatusPending),
-        Version: 1,
+        ID:            params.ProductID,
+        UserID:        params.UserID,
+        Name:          params.Name,
+        Status:        status,
+        ApproveReason: approveReason,
+        Version:       1,
     }
 
     if err := s.productRepository.Create(ctx, product); err != nil {
@@ -51,6 +66,19 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
 
         return err
+    }
+
+    now := time.Now()
+    createdEvent := map[string]interface{}{"name": params.Name}
+    if err := s.eventRepository.Add(ctx, params.ProductID, string(contract.EventProductCreated), createdEvent, now); err != nil {
+        return err
+    }
+
+    if approveReason != "" {
+        autoEvent := map[string]interface{}{"name": params.Name, "approve_reason": approveReason}
+        if err := s.eventRepository.Add(ctx, params.ProductID, string(contract.EventProductAutoApproved), autoEvent, now.Add(time.Nanosecond)); err != nil {
+            return err
+        }
     }
 
     return nil
@@ -200,7 +228,46 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
+    events, err := s.eventRepository.ListByProduct(ctx, params.ProductID)
+    if err != nil {
+        return nil, err
+    }
+
+    rows := make([]contract.ProductHistoryRow, 0, len(events))
+    for _, event := range events {
+        rows = append(rows, productHistoryRowFromEvent(event))
+    }
+
+    return rows, nil
+}
+
+func productHistoryRowFromEvent(event Event) contract.ProductHistoryRow {
+    row := contract.ProductHistoryRow{
+        ID:    event.ID,
+        Event: contract.ProductEvent(event.Event),
+    }
+
+    if value, ok := event.Payload["name"].(string); ok {
+        row.Name = value
+    }
+
+    if value, ok := event.Payload["moderator_id"].(string); ok {
+        row.ModeratorID = value
+    }
+
+    if value, ok := event.Payload["approve_reason"].(string); ok {
+        row.ApproveReason = contract.ProductApproveReason(value)
+    }
+
+    if value, ok := event.Payload["rejection_reason"].(string); ok {
+        row.RejectionReason = contract.ProductRejectionReason(value)
+    }
+
+    return row
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

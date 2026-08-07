@@ -39,9 +39,9 @@ func (r *ProductRepository) Close(ctx context.Context) error {
 // Create сохраняет товар в хранилище.
 func (r *ProductRepository) Create(ctx context.Context, product Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, version)
-        VALUES ($1, $2, $3, $4, $5)
-    `, product.ID, product.Name, product.UserID, product.Status, product.Version)
+        INSERT INTO product (id, name, user_id, status, approve_reason, version)
+        VALUES ($1, $2, $3, $4, $5, $6)
+    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Version)
 
     if err != nil {
         var pgErr *pgconn.PgError
