@@ -48,8 +48,7 @@ func (r *EventRepository) Add(ctx context.Context, productID string, eventType s
 }
 
 // CountByType возвращает количество событий указанного типа за период.
-func (r *EventRepository) CountByType(ctx context.Context, eventType string, from time.Time, to time.Time) (uint64, error) {
-    var count uint64
+func (r *EventRepository) CountByType(ctx context.Context, eventType string, from time.Time, to time.Time) (uint64, error) {    var count uint64
 
     err := r.pool.QueryRow(ctx, `
         SELECT COUNT(*)
@@ -62,6 +61,62 @@ func (r *EventRepository) CountByType(ctx context.Context, eventType string, fro
     }
 
     return count, nil
+}
+
+// ModerationCount — агрегированная статистика модерации по модератору.
+type ModerationCount struct {
+    ModeratorID string
+    Approved    uint64
+    Rejected    uint64
+}
+
+// CountModerationByModerator возвращает статистику одобрений и отклонений по модераторам за период.
+func (r *EventRepository) CountModerationByModerator(ctx context.Context, approvedType string, rejectedType string, from time.Time, to time.Time) ([]ModerationCount, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT payload->>'moderator_id', event, COUNT(*)
+        FROM event
+        WHERE event IN ($1, $2) AND created_at >= $3 AND created_at < $4
+        GROUP BY payload->>'moderator_id', event
+    `, approvedType, rejectedType, from, to)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    aggregated := map[string]*ModerationCount{}
+
+    for rows.Next() {
+        var moderatorID *string
+        var eventType string
+        var count uint64
+
+        if err := rows.Scan(&moderatorID, &eventType, &count); err != nil {
+            return nil, err
+        }
+
+        if moderatorID == nil {
+            continue
+        }
+
+        entry, ok := aggregated[*moderatorID]
+        if !ok {
+            entry = &ModerationCount{ModeratorID: *moderatorID}
+            aggregated[*moderatorID] = entry
+        }
+
+        if eventType == approvedType {
+            entry.Approved += count
+        } else {
+            entry.Rejected += count
+        }
+    }
+
+    result := make([]ModerationCount, 0, len(aggregated))
+    for _, entry := range aggregated {
+        result = append(result, *entry)
+    }
+
+    return result, rows.Err()
 }
 
 // ListByProduct возвращает события товара в порядке их возникновения.
