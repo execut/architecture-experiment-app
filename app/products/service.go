@@ -335,7 +335,12 @@ func productToContract(product Product) contract.Product {
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.productRepository.ListByStatus(ctx, string(contract.ProductStatusRejected))
+    if err != nil {
+        return nil, err
+    }
+
+    return productsToContract(products), nil
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
