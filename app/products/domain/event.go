@@ -25,3 +25,7 @@ type ProductAutoApproved struct {
     Name          string
     ApproveReason string
 }
+
+type ProductDeleted struct {
+    UserID string
+}

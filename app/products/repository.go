@@ -250,6 +250,8 @@ func eventType(payload interface{}) string {
         return "product_rejected"
     case domain.ProductAutoApproved:
         return "product_auto_approved"
+    case domain.ProductDeleted:
+        return "product_deleted"
     default:
         return ""
     }
@@ -287,6 +289,13 @@ func decodeEvent(eventType string, payload []byte, version int64) (eventdomain.E
         return eventdomain.NewEvent(version, p), nil
     case "product_auto_approved":
         var p domain.ProductAutoApproved
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return eventdomain.Event{}, err
+        }
+
+        return eventdomain.NewEvent(version, p), nil
+    case "product_deleted":
+        var p domain.ProductDeleted
         if err := json.Unmarshal(payload, &p); err != nil {
             return eventdomain.Event{}, err
         }
