@@ -100,6 +100,25 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
     return products, rows.Err()
 }
 
+// Delete помечает товар как удалённый с использованием оптимистичной блокировки.
+func (r *ProductRepository) Delete(ctx context.Context, productID string, status string, version int) error {
+    commandTag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET status = $1, deleted_at = NOW(), version = version + 1
+        WHERE id = $2 AND version = $3
+    `, status, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if commandTag.RowsAffected() == 0 {
+        return errProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func scanProduct(row pgx.Row) (Product, error) {
     var product Product
     var approveReason *string
