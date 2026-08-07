@@ -34,7 +34,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapError(err)
 	}
 
-	err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity)
+	err = product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold)
 	if err != nil {
 		return mapError(err)
 	}
@@ -72,51 +72,51 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.UpdatePrice(params.Price)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.UpdatePrice(params.Price)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.UpdateQuantity(params.Quantity)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.UpdateQuantity(params.Quantity)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
@@ -239,15 +239,16 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func toContractProduct(product *domain.Product) contract.Product {
 	return contract.Product{
-		ID:              product.ID(),
-		Name:            product.Name(),
-		UserID:          product.UserID(),
-		Status:          contract.ProductStatus(product.Status()),
-		Category:        product.Category(),
-		Price:           product.Price(),
-		Quantity:        product.Quantity(),
-		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
-		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+		ID:                product.ID(),
+		Name:              product.Name(),
+		UserID:            product.UserID(),
+		Status:            contract.ProductStatus(product.Status()),
+		Category:          product.Category(),
+		Price:             product.Price(),
+		Quantity:          product.Quantity(),
+		LowStockThreshold: product.LowStockThreshold(),
+		ApproveReason:     contract.ProductApproveReason(product.ApproveReason()),
+		RejectionReason:   contract.ProductRejectionReason(product.RejectionReason()),
 	}
 }
 
@@ -316,6 +317,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 			Name:            row.Name,
 			ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
 			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+			Quantity:        row.Quantity,
 		})
 	}
 

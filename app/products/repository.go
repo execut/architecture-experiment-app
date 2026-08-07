@@ -48,8 +48,8 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 }
 
 func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
-    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.Status(), event.Version())
+    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), event.Version())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -171,7 +171,7 @@ func (r *ProductRepository) List(ctx context.Context, status string) ([]*domain.
 
 func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.conn.Query(ctx,
-        `SELECT id, name, user_id, category, price, quantity, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
     if err != nil {
         return nil, err
     }
@@ -180,9 +180,9 @@ func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*dom
     result := make([]*domain.Product, 0)
     for rows.Next() {
         var id, name, userID, category, status string
-        var price, quantity uint64
+        var price, quantity, lowStockThreshold uint64
         var approveReason, rejectionReason *string
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &status, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &status, &approveReason, &rejectionReason); err != nil {
             return nil, err
         }
 
@@ -191,7 +191,7 @@ func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*dom
             return nil, err
         }
 
-        product.ApplySnapshot(name, userID, category, price, quantity, status, strPtr(approveReason), strPtr(rejectionReason))
+        product.ApplySnapshot(name, userID, category, price, quantity, lowStockThreshold, status, strPtr(approveReason), strPtr(rejectionReason))
         result = append(result, product)
     }
     if err := rows.Err(); err != nil {
@@ -246,6 +246,13 @@ func historyRow(id string, eventType string, payload []byte) (domain.HistoryRow,
         }
 
         return domain.HistoryRow{ID: id, Event: eventType, Name: p.Name, ApproveReason: p.ApproveReason}, nil
+    case "product_quantity_changed":
+        var p domain.ProductQuantityChanged
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return domain.HistoryRow{}, err
+        }
+
+        return domain.HistoryRow{Event: eventType, Quantity: p.Quantity}, nil
     default:
         return domain.HistoryRow{ID: id, Event: eventType}, nil
     }
