@@ -31,7 +31,7 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
             if err := r.insertProduct(ctx, product, event); err != nil {
                 return err
             }
-        case domain.ProductUpdated, domain.ProductApproved, domain.ProductRejected, domain.ProductAutoApproved, domain.ProductDeleted, domain.ProductRestored, domain.ProductPriceChanged, domain.ProductQuantityChanged, domain.ProductBlocked:
+        case domain.ProductUpdated, domain.ProductApproved, domain.ProductRejected, domain.ProductAutoApproved, domain.ProductDeleted, domain.ProductRestored, domain.ProductPriceChanged, domain.ProductQuantityChanged, domain.ProductBlocked, domain.ProductUnblocked:
             if err := r.updateProduct(ctx, product, event); err != nil {
                 return err
             }
@@ -287,6 +287,8 @@ func eventType(payload interface{}) string {
         return "product_quantity_changed"
     case domain.ProductBlocked:
         return "product_blocked"
+    case domain.ProductUnblocked:
+        return "product_unblocked"
     default:
         return ""
     }
@@ -359,6 +361,13 @@ func decodeEvent(eventType string, payload []byte, version int64) (eventdomain.E
         return eventdomain.NewEvent(version, p), nil
     case "product_blocked":
         var p domain.ProductBlocked
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return eventdomain.Event{}, err
+        }
+
+        return eventdomain.NewEvent(version, p), nil
+    case "product_unblocked":
+        var p domain.ProductUnblocked
         if err := json.Unmarshal(payload, &p); err != nil {
             return eventdomain.Event{}, err
         }

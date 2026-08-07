@@ -159,6 +159,16 @@ func (p *Product) Block(moderatorID string) error {
     return nil
 }
 
+func (p *Product) Unblock(moderatorID string) error {
+    if _, err := uuid.Parse(moderatorID); err != nil {
+        return ErrInvalidUserID
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductUnblocked{ModeratorID: moderatorID}))
+
+    return nil
+}
+
 func (p *Product) ID() string {
 	return p.id
 }
@@ -255,6 +265,9 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.version = event.Version()
     case ProductBlocked:
         p.status = "blocked"
+        p.version = event.Version()
+    case ProductUnblocked:
+        p.status = "pending"
         p.version = event.Version()
     }
 
