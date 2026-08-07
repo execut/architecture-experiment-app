@@ -1,0 +1,103 @@
+package domain
+
+import (
+	"errors"
+
+	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+
+	"github.com/google/uuid"
+)
+
+var (
+	ErrInvalidProductID     = errors.New("invalid product id")
+	ErrInvalidUserID        = errors.New("invalid user id")
+	ErrProductNameRequired  = errors.New("product name is required")
+	ErrProductAlreadyExists = errors.New("product already exists")
+)
+
+type ProductStatus string
+
+const (
+	StatusPending  ProductStatus = "pending"
+	StatusApproved ProductStatus = "approved"
+	StatusRejected ProductStatus = "rejected"
+	StatusDeleted  ProductStatus = "deleted"
+	StatusBlocked  ProductStatus = "blocked"
+)
+
+type Product struct {
+	id      string
+	name    string
+	userID  string
+	status  ProductStatus
+	version int64
+	events  []pkgdomain.Event
+}
+
+var _ pkgdomain.Entity = (*Product)(nil)
+
+func NewProduct(id string) (*Product, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return nil, ErrInvalidProductID
+	}
+
+	return &Product{
+		id:      id,
+		status:  StatusPending,
+		version: 0,
+	}, nil
+}
+
+func (p *Product) Create(name, userID string) error {
+	if _, err := uuid.Parse(userID); err != nil {
+		return ErrInvalidUserID
+	}
+	if name == "" {
+		return ErrProductNameRequired
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID}))
+
+	return nil
+}
+
+func (p *Product) ID() string {
+	return p.id
+}
+
+func (p *Product) Name() string {
+	return p.name
+}
+
+func (p *Product) UserID() string {
+	return p.userID
+}
+
+func (p *Product) Status() ProductStatus {
+	return p.status
+}
+
+func (p *Product) Version() int64 {
+	return p.version
+}
+
+func (p *Product) EventList() []pkgdomain.Event {
+	return p.events
+}
+
+func (p *Product) CleanEventList() {
+	p.events = nil
+}
+
+func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
+	p.events = append(p.events, event)
+
+	switch event.Payload().(type) {
+	case ProductCreated:
+		created := event.Payload().(ProductCreated)
+		p.name = created.Name
+		p.userID = created.UserID
+		p.status = StatusPending
+		p.version = event.Version()
+	}
+}
