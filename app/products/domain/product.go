@@ -119,6 +119,12 @@ func (p *Product) Delete() error {
     return nil
 }
 
+func (p *Product) Restore() error {
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRestored{UserID: p.userID}))
+
+    return nil
+}
+
 func (p *Product) ID() string {
     return p.id
 }
@@ -184,6 +190,9 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
     case ProductDeleted:
         p.status = "deleted"
         p.version = event.Version()
+    case ProductRestored:
+        p.status = "pending"
+        p.version = event.Version()
     }
 
     p.eventList = append(p.eventList, event)
@@ -193,7 +202,7 @@ func (p *Product) CleanEventList() {
     p.eventList = nil
 }
 
-func (p *Product) Restore(name string, userID string, status string, approveReason string, rejectionReason string) {
+func (p *Product) ApplySnapshot(name string, userID string, status string, approveReason string, rejectionReason string) {
     p.name = name
     p.userID = userID
     p.status = status

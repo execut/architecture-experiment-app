@@ -178,7 +178,7 @@ func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, err
             return nil, err
         }
 
-        product.Restore(name, userID, status, strPtr(approveReason), strPtr(rejectionReason))
+        product.ApplySnapshot(name, userID, status, strPtr(approveReason), strPtr(rejectionReason))
         result = append(result, product)
     }
     if err := rows.Err(); err != nil {
@@ -252,6 +252,8 @@ func eventType(payload interface{}) string {
         return "product_auto_approved"
     case domain.ProductDeleted:
         return "product_deleted"
+    case domain.ProductRestored:
+        return "product_restored"
     default:
         return ""
     }
@@ -296,6 +298,13 @@ func decodeEvent(eventType string, payload []byte, version int64) (eventdomain.E
         return eventdomain.NewEvent(version, p), nil
     case "product_deleted":
         var p domain.ProductDeleted
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return eventdomain.Event{}, err
+        }
+
+        return eventdomain.NewEvent(version, p), nil
+    case "product_restored":
+        var p domain.ProductRestored
         if err := json.Unmarshal(payload, &p); err != nil {
             return eventdomain.Event{}, err
         }

@@ -29,3 +29,7 @@ type ProductAutoApproved struct {
 type ProductDeleted struct {
     UserID string
 }
+
+type ProductRestored struct {
+    UserID string
+}
