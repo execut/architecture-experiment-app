@@ -10,8 +10,9 @@ import (
 )
 
 var (
-    errProductAlreadyExists = errors.New("product already exists")
-    errProductNotFound      = errors.New("product not found")
+    errProductAlreadyExists  = errors.New("product already exists")
+    errProductNotFound       = errors.New("product not found")
+    errProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 // ProductRepository — репозиторий товара, инкапсулирующий работу с хранилищем.
@@ -73,4 +74,23 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (Product,
     }
 
     return product, nil
+}
+
+// UpdateName обновляет название товара с использованием оптимистичной блокировки.
+func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int) error {
+    commandTag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET name = $1, version = version + 1
+        WHERE id = $2 AND version = $3
+    `, name, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if commandTag.RowsAffected() == 0 {
+        return errProductAlreadyChanged
+    }
+
+    return nil
 }

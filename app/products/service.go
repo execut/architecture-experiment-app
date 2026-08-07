@@ -57,6 +57,31 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        if errors.Is(err, errProductNotFound) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    if product.Name == params.Name {
+        return contract.ErrProductNameNotChanged
+    }
+
+    if err := s.productRepository.UpdateName(ctx, product.ID, params.Name, product.Version); err != nil {
+        if errors.Is(err, errProductAlreadyChanged) {
+            return contract.ErrProductAlreadyChanged
+        }
+
+        return err
+    }
+
     return nil
 }
 
