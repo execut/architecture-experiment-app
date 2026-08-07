@@ -128,6 +128,56 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
     return nil
 }
 
+func (r *ProductRepository) History(ctx context.Context, productID string) ([]domain.HistoryRow, error) {
+    rows, err := r.conn.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`, productID)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    result := make([]domain.HistoryRow, 0)
+    for rows.Next() {
+        var id, eventType string
+        var payload []byte
+        if err := rows.Scan(&id, &eventType, &payload); err != nil {
+            return nil, err
+        }
+
+        row, err := historyRow(id, eventType, payload)
+        if err != nil {
+            return nil, err
+        }
+
+        result = append(result, row)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return result, nil
+}
+
+func historyRow(id string, eventType string, payload []byte) (domain.HistoryRow, error) {
+    switch eventType {
+    case "product_created":
+        var p domain.ProductCreated
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return domain.HistoryRow{}, err
+        }
+
+        return domain.HistoryRow{ID: id, Event: eventType, Name: p.Name}, nil
+    case "product_auto_approved":
+        var p domain.ProductAutoApproved
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return domain.HistoryRow{}, err
+        }
+
+        return domain.HistoryRow{ID: id, Event: eventType, Name: p.Name, ApproveReason: p.ApproveReason}, nil
+    default:
+        return domain.HistoryRow{ID: id, Event: eventType}, nil
+    }
+}
+
 func eventType(payload interface{}) string {
     switch payload.(type) {
     case domain.ProductCreated:
@@ -138,6 +188,8 @@ func eventType(payload interface{}) string {
         return "product_approved"
     case domain.ProductRejected:
         return "product_rejected"
+    case domain.ProductAutoApproved:
+        return "product_auto_approved"
     default:
         return ""
     }
@@ -168,6 +220,13 @@ func decodeEvent(eventType string, payload []byte, version int64) (eventdomain.E
         return eventdomain.NewEvent(version, p), nil
     case "product_rejected":
         var p domain.ProductRejected
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return eventdomain.Event{}, err
+        }
+
+        return eventdomain.NewEvent(version, p), nil
+    case "product_auto_approved":
+        var p domain.ProductAutoApproved
         if err := json.Unmarshal(payload, &p); err != nil {
             return eventdomain.Event{}, err
         }

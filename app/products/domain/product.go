@@ -50,6 +50,10 @@ func (p *Product) Create(name string, userID string) error {
 
     p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID}))
 
+    if name == "Кот" || name == "Собака" {
+        p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductAutoApproved{Name: name, ApproveReason: "Auto"}))
+    }
+
     return nil
 }
 
@@ -136,6 +140,10 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
     case ProductRejected:
         p.status = "rejected"
         p.rejectionReason = payload.RejectionReason
+        p.version = event.Version()
+    case ProductAutoApproved:
+        p.status = "approved"
+        p.approveReason = payload.ApproveReason
         p.version = event.Version()
     }
 
