@@ -8,6 +8,7 @@ type Product struct {
     Category        string
     Price           uint64
     Quantity        uint64
+    Description     string
     Status          string
     ApproveReason   string
     RejectionReason string

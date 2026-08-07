@@ -40,9 +40,9 @@ func (r *ProductRepository) Close(ctx context.Context) error {
 // Create сохраняет товар в хранилище.
 func (r *ProductRepository) Create(ctx context.Context, product Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Price, product.Quantity, product.Version)
+        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Price, product.Quantity, product.Description, product.Version)
 
     if err != nil {
         var pgErr *pgconn.PgError
@@ -59,7 +59,7 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
 // Get возвращает товар по его идентификатору.
 func (r *ProductRepository) Get(ctx context.Context, productID string) (Product, error) {
     product, err := scanProduct(r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version
         FROM product
         WHERE id = $1
     `, productID))
@@ -78,7 +78,7 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (Product,
 // ListByStatus возвращает товары с указанным статусом.
 func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version
         FROM product
         WHERE status = $1
     `, status)
@@ -104,7 +104,7 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 // SearchByName возвращает товары, название которых содержит искомую строку.
 func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version
         FROM product
         WHERE name ILIKE '%' || $1 || '%'
     `, query)
@@ -243,7 +243,7 @@ func (r *ProductRepository) Unblock(ctx context.Context, productID string, statu
 
 // ListFiltered возвращает товары по заданным фильтрам с сортировкой.
 func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error) {
-    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version FROM product WHERE 1 = 1`
+    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version FROM product WHERE 1 = 1`
     var conditions []string
     var args []interface{}
 
@@ -299,7 +299,7 @@ func scanProduct(row pgx.Row) (Product, error) {    var product Product
     var approveReason *string
     var rejectionReason *string
 
-    err := row.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Version)
+    err := row.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description, &product.Version)
     if err != nil {
         return Product{}, err
     }
