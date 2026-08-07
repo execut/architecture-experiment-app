@@ -553,7 +553,19 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         sortOrder = "desc"
     }
 
-    products, err := s.productRepository.ListFiltered(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, sortBy, sortOrder)
+    createdFrom, err := time.Parse("2006-01-02", params.CreatedFrom)
+    if err != nil {
+        createdFrom = time.Time{}
+    }
+
+    createdTo, err := time.Parse("2006-01-02", params.CreatedTo)
+    if err != nil {
+        createdTo = time.Time{}
+    } else {
+        createdTo = createdTo.AddDate(0, 0, 1)
+    }
+
+    products, err := s.productRepository.ListFiltered(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, createdFrom, createdTo, sortBy, sortOrder)
     if err != nil {
         return nil, err
     }

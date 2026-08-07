@@ -269,9 +269,9 @@ func (r *ProductRepository) ListByStatusPaginated(ctx context.Context, status st
 
     return products, rows.Err()
 }
-
 // ListFiltered возвращает товары по заданным фильтрам с сортировкой.
-func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error) {    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at FROM product WHERE 1 = 1`
+func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, createdFrom time.Time, createdTo time.Time, sortBy string, sortOrder string) ([]Product, error) {
+    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at FROM product WHERE 1 = 1`
     var conditions []string
     var args []interface{}
 
@@ -293,6 +293,16 @@ func (r *ProductRepository) ListFiltered(ctx context.Context, status string, cat
     if priceTo > 0 {
         conditions = append(conditions, "price <= $"+strconv.Itoa(len(args)+1))
         args = append(args, priceTo)
+    }
+
+    if !createdFrom.IsZero() {
+        conditions = append(conditions, "created_at >= $"+strconv.Itoa(len(args)+1))
+        args = append(args, createdFrom)
+    }
+
+    if !createdTo.IsZero() {
+        conditions = append(conditions, "created_at < $"+strconv.Itoa(len(args)+1))
+        args = append(args, createdTo)
     }
 
     for _, condition := range conditions {
