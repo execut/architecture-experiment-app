@@ -379,6 +379,14 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return err
     }
 
+    deleteEvent := map[string]interface{}{
+        "name":   product.Name,
+        "reason": params.Reason,
+    }
+    if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductDeleted), deleteEvent, time.Now()); err != nil {
+        return err
+    }
+
     return nil
 }
 
