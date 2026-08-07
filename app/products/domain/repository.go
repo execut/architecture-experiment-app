@@ -6,7 +6,7 @@ type Repository interface {
     Save(ctx context.Context, product *Product) error
     Load(ctx context.Context, product *Product) error
     History(ctx context.Context, productID string) ([]HistoryRow, error)
-    Pending(ctx context.Context) ([]*Product, error)
+    Pending(ctx context.Context, page uint64, limit uint64) ([]*Product, error)
     Rejected(ctx context.Context) ([]*Product, error)
     List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
     Search(ctx context.Context, query string) ([]*Product, error)

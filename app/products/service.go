@@ -306,7 +306,7 @@ func toContractProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	products, err := s.productRepository.Pending(ctx)
+	products, err := s.productRepository.Pending(ctx, params.Page, params.Limit)
 	if err != nil {
 		return nil, mapError(err)
 	}

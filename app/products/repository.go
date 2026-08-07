@@ -159,8 +159,23 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]do
     return result, nil
 }
 
-func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
-    return r.byStatus(ctx, "pending")
+func (r *ProductRepository) Pending(ctx context.Context, page uint64, limit uint64) ([]*domain.Product, error) {
+    query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason FROM product WHERE status = 'pending'`
+    args := make([]interface{}, 0)
+    if limit > 0 {
+        args = append(args, limit)
+        query += fmt.Sprintf(" LIMIT $%d", len(args))
+        args = append(args, (page-1)*limit)
+        query += fmt.Sprintf(" OFFSET $%d", len(args))
+    }
+
+    rows, err := r.conn.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return scanProducts(rows)
 }
 
 func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, error) {
