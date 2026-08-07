@@ -17,4 +17,5 @@ type Product struct {
     Version         int
     CreatedAt       time.Time
     UpdatedAt       *time.Time
+    IdempotencyKey  string
 }

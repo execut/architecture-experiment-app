@@ -40,10 +40,15 @@ func (r *ProductRepository) Close(ctx context.Context) error {
 
 // Create сохраняет товар в хранилище.
 func (r *ProductRepository) Create(ctx context.Context, product Product) error {
+    var idempotencyKey interface{}
+    if product.IdempotencyKey != "" {
+        idempotencyKey = product.IdempotencyKey
+    }
+
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
-    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Price, product.Quantity, product.Description, product.Version)
+        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version, created_at, updated_at, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW(), $11)
+    `, product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Price, product.Quantity, product.Description, product.Version, idempotencyKey)
 
     if err != nil {
         var pgErr *pgconn.PgError
@@ -55,6 +60,21 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
     }
 
     return nil
+}
+
+// ExistsByIdempotencyKey возвращает true, если существует товар с данным ключом идемпотентности.
+func (r *ProductRepository) ExistsByIdempotencyKey(ctx context.Context, key string) (bool, error) {
+    var exists bool
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)
+    `, key).Scan(&exists)
+
+    if err != nil {
+        return false, err
+    }
+
+    return exists, nil
 }
 
 // Get возвращает товар по его идентификатору.

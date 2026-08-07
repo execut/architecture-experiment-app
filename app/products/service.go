@@ -57,6 +57,17 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameInvalidChars
     }
 
+    if params.IdempotencyKey != "" {
+        exists, err := s.productRepository.ExistsByIdempotencyKey(ctx, params.IdempotencyKey)
+        if err != nil {
+            return err
+        }
+
+        if exists {
+            return nil
+        }
+    }
+
     if params.RequirePriceQuantity {
         if params.Price == 0 {
             return contract.ErrProductPriceRequired
@@ -84,6 +95,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         Description:   params.Description,
         Status:        status,
         ApproveReason: approveReason,
+        IdempotencyKey: params.IdempotencyKey,
         Version:       1,
     }
 
