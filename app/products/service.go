@@ -252,6 +252,31 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        if errors.Is(err, errProductNotFound) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    if product.Status != string(contract.ProductStatusDeleted) {
+        return contract.ErrProductNotDeleted
+    }
+
+    if err := s.productRepository.Restore(ctx, product.ID, string(contract.ProductStatusPending), product.Version); err != nil {
+        if errors.Is(err, errProductAlreadyChanged) {
+            return contract.ErrProductAlreadyChanged
+        }
+
+        return err
+    }
+
     return nil
 }
 
