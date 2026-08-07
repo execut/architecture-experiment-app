@@ -140,6 +140,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
+    if product.Status == string(contract.ProductStatusApproved) {
+        return contract.ErrProductAlreadyApproved
+    }
+
     if err := s.productRepository.Approve(ctx, product.ID, string(contract.ProductStatusApproved), string(contract.ProductApproveReasonModerator), product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
