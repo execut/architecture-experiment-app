@@ -1,0 +1,89 @@
+package domain
+
+import (
+    "errors"
+
+    eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+
+    "github.com/google/uuid"
+)
+
+var (
+    ErrInvalidProductID     = errors.New("invalid product id")
+    ErrInvalidUserID        = errors.New("invalid user id")
+    ErrProductNameRequired  = errors.New("product name is required")
+    ErrProductAlreadyExists = errors.New("product already exists")
+)
+
+var _ eventdomain.Entity = (*Product)(nil)
+
+type Product struct {
+    id        string
+    name      string
+    userID    string
+    status    string
+    version   int64
+    eventList []eventdomain.Event
+}
+
+func NewProduct(id string) (*Product, error) {
+    if _, err := uuid.Parse(id); err != nil {
+        return nil, ErrInvalidProductID
+    }
+
+    return &Product{id: id}, nil
+}
+
+func (p *Product) Create(name string, userID string) error {
+    if name == "" {
+        return ErrProductNameRequired
+    }
+
+    if _, err := uuid.Parse(userID); err != nil {
+        return ErrInvalidUserID
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID}))
+
+    return nil
+}
+
+func (p *Product) ID() string {
+    return p.id
+}
+
+func (p *Product) Name() string {
+    return p.name
+}
+
+func (p *Product) UserID() string {
+    return p.userID
+}
+
+func (p *Product) Status() string {
+    return p.status
+}
+
+func (p *Product) Version() int64 {
+    return p.version
+}
+
+func (p *Product) EventList() []eventdomain.Event {
+    return p.eventList
+}
+
+func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
+    switch payload := event.Payload().(type) {
+    case ProductCreated:
+        p.name = payload.Name
+        p.userID = payload.UserID
+        p.status = "pending"
+        p.version = event.Version()
+    }
+
+    p.eventList = append(p.eventList, event)
+}
+
+func (p *Product) CleanEventList() {
+    p.eventList = nil
+}
