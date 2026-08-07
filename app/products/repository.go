@@ -203,6 +203,30 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
     return scanProducts(rows)
 }
 
+func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (domain.ModerationStats, error) {
+    var stats domain.ModerationStats
+
+    err := r.conn.QueryRow(ctx,
+        `SELECT COUNT(*) FROM product WHERE created_at >= $1 AND created_at <= $2`, dateFrom, dateTo).Scan(&stats.TotalCreated)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    err = r.conn.QueryRow(ctx,
+        `SELECT COUNT(*) FROM event WHERE event = 'product_approved' AND created_at >= $1 AND created_at <= $2`, dateFrom, dateTo).Scan(&stats.TotalApproved)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    err = r.conn.QueryRow(ctx,
+        `SELECT COUNT(*) FROM event WHERE event = 'product_rejected' AND created_at >= $1 AND created_at <= $2`, dateFrom, dateTo).Scan(&stats.TotalRejected)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    return stats, nil
+}
+
 func sortColumn(sortBy string) string {
     switch sortBy {
     case "price":
