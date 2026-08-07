@@ -440,6 +440,8 @@ func mapError(err error) error {
 		return contract.ErrSelfModeration
 	case errors.Is(err, domain.ErrRejectReasonTooShort):
 		return contract.ErrRejectReasonTooShort
+	case errors.Is(err, domain.ErrProductBlocked):
+		return contract.ErrProductBlocked
 	default:
 		return err
 	}

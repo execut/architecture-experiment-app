@@ -29,6 +29,7 @@ var (
     ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
     ErrSelfModeration          = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
+    ErrProductBlocked          = errors.New("product blocked")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -160,6 +161,10 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 func (p *Product) Delete(reason string) error {
 	if p.status == "deleted" {
 		return ErrProductAlreadyDeleted
+	}
+
+	if p.status == "blocked" {
+		return ErrProductBlocked
 	}
 
 	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductDeleted{UserID: p.userID, Reason: reason}))
