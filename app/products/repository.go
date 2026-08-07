@@ -4,12 +4,14 @@ import (
     "context"
     "errors"
 
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
 
 var (
     errProductAlreadyExists = errors.New("product already exists")
+    errProductNotFound      = errors.New("product not found")
 )
 
 // ProductRepository — репозиторий товара, инкапсулирующий работу с хранилищем.
@@ -50,4 +52,25 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
     }
 
     return nil
+}
+
+// Get возвращает товар по его идентификатору.
+func (r *ProductRepository) Get(ctx context.Context, productID string) (Product, error) {
+    var product Product
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, name, user_id, status, version
+        FROM product
+        WHERE id = $1
+    `, productID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Version)
+
+    if errors.Is(err, pgx.ErrNoRows) {
+        return Product{}, errProductNotFound
+    }
+
+    if err != nil {
+        return Product{}, err
+    }
+
+    return product, nil
 }
