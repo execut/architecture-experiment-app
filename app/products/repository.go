@@ -167,7 +167,7 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, er
     return r.byStatus(ctx, "rejected")
 }
 
-func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
     query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
     conditions := make([]string, 0)
     args := make([]interface{}, 0)
@@ -190,6 +190,9 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
     if len(conditions) > 0 {
         query += " WHERE " + strings.Join(conditions, " AND ")
     }
+    if sortBy != "" {
+        query += " ORDER BY " + sortColumn(sortBy) + " " + sortDirection(sortOrder)
+    }
 
     rows, err := r.conn.Query(ctx, query, args...)
     if err != nil {
@@ -198,6 +201,25 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
     defer rows.Close()
 
     return scanProducts(rows)
+}
+
+func sortColumn(sortBy string) string {
+    switch sortBy {
+    case "price":
+        return "price"
+    case "created_at":
+        return "created_at"
+    default:
+        return "price"
+    }
+}
+
+func sortDirection(sortOrder string) string {
+    if sortOrder == "desc" {
+        return "DESC"
+    }
+
+    return "ASC"
 }
 
 func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {

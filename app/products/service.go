@@ -321,7 +321,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo)
+    products, err := s.productRepository.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder)
     if err != nil {
         return nil, mapError(err)
     }
