@@ -5,6 +5,7 @@ import (
     "encoding/json"
     "errors"
     "fmt"
+    "strings"
 
     "architecture-bricks/app/products/domain"
     eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
@@ -166,8 +167,29 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, er
     return r.byStatus(ctx, "rejected")
 }
 
-func (r *ProductRepository) List(ctx context.Context, status string) ([]*domain.Product, error) {
-    return r.byStatus(ctx, status)
+func (r *ProductRepository) List(ctx context.Context, status string, category string) ([]*domain.Product, error) {
+    query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
+    conditions := make([]string, 0)
+    args := make([]interface{}, 0)
+    if status != "" {
+        args = append(args, status)
+        conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
+    }
+    if category != "" {
+        args = append(args, category)
+        conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+    }
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+
+    rows, err := r.conn.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return scanProducts(rows)
 }
 
 func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {

@@ -321,10 +321,10 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	products, err := s.productRepository.List(ctx, string(params.Status))
-	if err != nil {
-		return nil, mapError(err)
-	}
+    products, err := s.productRepository.List(ctx, string(params.Status), params.Category)
+    if err != nil {
+        return nil, mapError(err)
+    }
 
 	result := make([]contract.Product, 0, len(products))
 	for _, product := range products {
