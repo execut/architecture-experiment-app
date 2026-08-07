@@ -142,6 +142,32 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        if errors.Is(err, errProductNotFound) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    if err := s.productRepository.UpdatePrice(ctx, product.ID, params.Price, product.Version); err != nil {
+        if errors.Is(err, errProductAlreadyChanged) {
+            return contract.ErrProductAlreadyChanged
+        }
+
+        return err
+    }
+
+    priceEvent := map[string]interface{}{"price": params.Price}
+    if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductPriceChanged), priceEvent, time.Now()); err != nil {
+        return err
+    }
+
     return nil
 }
 
