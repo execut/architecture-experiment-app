@@ -328,6 +328,9 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     rejectionReason := string(contract.ProductRejectionReasonModerator)
     if params.Reason != "" {
         rejectionReason = params.Reason
+        if len([]rune(rejectionReason)) < 10 {
+            return contract.ErrRejectReasonTooShort
+        }
     }
 
     if err := s.productRepository.Reject(ctx, product.ID, string(contract.ProductStatusRejected), rejectionReason, product.Version); err != nil {
