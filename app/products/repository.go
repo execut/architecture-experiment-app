@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"architecture-bricks/app/products/domain"
+	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -52,6 +53,47 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 
 	if err := tx.Commit(ctx); err != nil {
 		return err
+	}
+
+	product.CleanEventList()
+
+	return nil
+}
+
+func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) error {
+	rows, err := r.pool.Query(ctx, `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`, product.ID())
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	found := false
+	version := int64(0)
+	for rows.Next() {
+		found = true
+		version++
+
+		var eventType string
+		var payload []byte
+		if err := rows.Scan(&eventType, &payload); err != nil {
+			return err
+		}
+
+		switch eventType {
+		case domain.EventProductCreated:
+			var created domain.ProductCreated
+			if err := json.Unmarshal(payload, &created); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, created))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	if !found {
+		return domain.ErrProductNotFound
 	}
 
 	product.CleanEventList()
