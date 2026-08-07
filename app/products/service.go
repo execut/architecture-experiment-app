@@ -164,7 +164,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
-    if err := s.productRepository.Approve(ctx, product.ID, string(contract.ProductStatusApproved), string(contract.ProductApproveReasonModerator), product.Version); err != nil {
+    approveReason := string(contract.ProductApproveReasonModerator)
+    if params.Reason != "" {
+        approveReason = params.Reason
+    }
+
+    if err := s.productRepository.Approve(ctx, product.ID, string(contract.ProductStatusApproved), approveReason, product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
         }
@@ -175,7 +180,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     approveEvent := map[string]interface{}{
         "name":           product.Name,
         "moderator_id":   params.ModeratorID,
-        "approve_reason": string(contract.ProductApproveReasonModerator),
+        "approve_reason": approveReason,
     }
     if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductApproved), approveEvent, time.Now()); err != nil {
         return err
