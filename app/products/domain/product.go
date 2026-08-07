@@ -81,7 +81,7 @@ func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
 
-func (p *Product) Approve(moderatorID string) error {
+func (p *Product) Approve(moderatorID string, reason string) error {
     if p.status == "approved" {
         return ErrProductAlreadyApproved
     }
@@ -90,7 +90,11 @@ func (p *Product) Approve(moderatorID string) error {
         return ErrInvalidUserID
     }
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductApproved{Name: p.name, ApproveReason: "Moderator", ModeratorID: moderatorID}))
+    if reason == "" {
+        reason = "Moderator"
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductApproved{Name: p.name, ApproveReason: reason, ModeratorID: moderatorID}))
 
     return nil
 }

@@ -90,10 +90,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return mapError(err)
 	}
 
-	err = product.Approve(params.ModeratorID)
-	if err != nil {
-		return mapError(err)
-	}
+    err = product.Approve(params.ModeratorID, params.Reason)
+    if err != nil {
+        return mapError(err)
+    }
 
 	err = s.productRepository.Save(ctx, product)
 	if err != nil {
