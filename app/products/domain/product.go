@@ -30,6 +30,7 @@ type Product struct {
     userID          string
     category        string
     price           uint64
+    quantity        uint64
     status          string
     approveReason   string
     rejectionReason string
@@ -45,7 +46,7 @@ func NewProduct(id string) (*Product, error) {
     return &Product{id: id}, nil
 }
 
-func (p *Product) Create(name string, userID string, category string, price uint64) error {
+func (p *Product) Create(name string, userID string, category string, price uint64, quantity uint64) error {
     name = normalizeName(name)
     if name == "" {
         return ErrProductNameRequired
@@ -55,7 +56,7 @@ func (p *Product) Create(name string, userID string, category string, price uint
         return ErrInvalidUserID
     }
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price}))
+    p.AddAndApplyEvent(eventdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity}))
 
     if name == "Кот" || name == "Собака" {
         p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductAutoApproved{Name: name, ApproveReason: "Auto"}))
@@ -155,6 +156,10 @@ func (p *Product) Price() uint64 {
     return p.price
 }
 
+func (p *Product) Quantity() uint64 {
+    return p.quantity
+}
+
 func (p *Product) Status() string {
     return p.status
 }
@@ -182,6 +187,7 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.userID = payload.UserID
         p.category = payload.Category
         p.price = payload.Price
+        p.quantity = payload.Quantity
         p.status = "pending"
         p.version = event.Version()
     case ProductUpdated:
@@ -222,11 +228,12 @@ func (p *Product) CleanEventList() {
     p.eventList = nil
 }
 
-func (p *Product) ApplySnapshot(name string, userID string, category string, price uint64, status string, approveReason string, rejectionReason string) {
+func (p *Product) ApplySnapshot(name string, userID string, category string, price uint64, quantity uint64, status string, approveReason string, rejectionReason string) {
     p.name = name
     p.userID = userID
     p.category = category
     p.price = price
+    p.quantity = quantity
     p.status = status
     p.approveReason = approveReason
     p.rejectionReason = rejectionReason
