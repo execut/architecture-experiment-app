@@ -130,8 +130,16 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
     return nil
 }
 
-func (r *ProductRepository) History(ctx context.Context, productID string) ([]domain.HistoryRow, error) {
-    rows, err := r.conn.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`, productID)
+func (r *ProductRepository) History(ctx context.Context, productID string, eventType string) ([]domain.HistoryRow, error) {
+    query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
+    args := []interface{}{productID}
+    if eventType != "" {
+        args = append(args, eventType)
+        query += fmt.Sprintf(" AND event = $%d", len(args))
+    }
+    query += " ORDER BY created_at"
+
+    rows, err := r.conn.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
