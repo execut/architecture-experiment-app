@@ -190,6 +190,10 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 }
 
 func (p *Product) Block(moderatorID string, reason string) error {
+	if p.status == "deleted" {
+		return ErrProductAlreadyDeleted
+	}
+
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
