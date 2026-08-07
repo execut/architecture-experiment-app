@@ -100,6 +100,32 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
     return products, rows.Err()
 }
 
+// SearchByName возвращает товары, название которых содержит искомую строку.
+func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version
+        FROM product
+        WHERE name ILIKE '%' || $1 || '%'
+    `, query)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []Product
+
+    for rows.Next() {
+        product, err := scanProduct(rows)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 // Delete помечает товар как удалённый с использованием оптимистичной блокировки.
 func (r *ProductRepository) Delete(ctx context.Context, productID string, status string, version int) error {
     commandTag, err := r.pool.Exec(ctx, `

@@ -467,7 +467,12 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.productRepository.SearchByName(ctx, params.Query)
+    if err != nil {
+        return nil, err
+    }
+
+    return productsToContract(products), nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
