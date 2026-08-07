@@ -165,6 +165,10 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, er
     return r.byStatus(ctx, "rejected")
 }
 
+func (r *ProductRepository) List(ctx context.Context, status string) ([]*domain.Product, error) {
+    return r.byStatus(ctx, status)
+}
+
 func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.conn.Query(ctx,
         `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
