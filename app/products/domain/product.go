@@ -1,12 +1,14 @@
 package domain
 
 import (
-	"errors"
-	"strings"
+    "errors"
+    "strings"
+    "unicode"
+    "unicode/utf8"
 
-	eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+    eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
-	"github.com/google/uuid"
+    "github.com/google/uuid"
 )
 
 var (
@@ -22,6 +24,8 @@ var (
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
+    ErrProductNameTooLong      = errors.New("product name too long")
+    ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -53,6 +57,14 @@ func (p *Product) Create(name string, userID string, category string, price uint
     name = normalizeName(name)
     if name == "" {
         return ErrProductNameRequired
+    }
+
+    if utf8.RuneCountInString(name) > 200 {
+        return ErrProductNameTooLong
+    }
+
+    if !hasValidNameChars(name) {
+        return ErrProductNameInvalidChars
     }
 
     if _, err := uuid.Parse(userID); err != nil {
@@ -93,7 +105,17 @@ func (p *Product) UpdateName(name string) error {
 }
 
 func normalizeName(name string) string {
-	return strings.Join(strings.Fields(name), " ")
+    return strings.Join(strings.Fields(name), " ")
+}
+
+func hasValidNameChars(name string) bool {
+    for _, r := range name {
+        if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsSpace(r) {
+            return false
+        }
+    }
+
+    return true
 }
 
 func (p *Product) Approve(moderatorID string, reason string) error {

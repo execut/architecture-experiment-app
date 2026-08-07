@@ -416,6 +416,10 @@ func mapError(err error) error {
         return contract.ErrProductPriceRequired
     case errors.Is(err, domain.ErrProductQuantityRequired):
         return contract.ErrProductQuantityRequired
+    case errors.Is(err, domain.ErrProductNameTooLong):
+        return contract.ErrProductNameTooLong
+    case errors.Is(err, domain.ErrProductNameInvalidChars):
+        return contract.ErrProductNameInvalidChars
 	default:
 		return err
 	}
