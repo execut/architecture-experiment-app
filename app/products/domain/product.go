@@ -29,13 +29,14 @@ const (
 )
 
 type Product struct {
-	id        string
-	name      string
-	userID    string
-	status    ProductStatus
-	version   int64
-	events    []pkgdomain.Event
-	persisted bool
+	id            string
+	name          string
+	userID        string
+	status        ProductStatus
+	approveReason ProductApproveReason
+	version       int64
+	events        []pkgdomain.Event
+	persisted     bool
 }
 
 var _ pkgdomain.Entity = (*Product)(nil)
@@ -95,8 +96,21 @@ func (p *Product) UpdateName(newName string) error {
 	return nil
 }
 
+func (p *Product) Approve(moderatorID string) error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductApproved{
+		ModeratorID:   moderatorID,
+		ApproveReason: ApproveReasonModerator,
+	}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
+}
+
+func (p *Product) ApproveReason() ProductApproveReason {
+	return p.approveReason
 }
 
 func (p *Product) Version() int64 {
@@ -124,6 +138,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 	case ProductNameUpdated:
 		updated := event.Payload().(ProductNameUpdated)
 		p.name = updated.Name
+		p.version = event.Version()
+	case ProductApproved:
+		approved := event.Payload().(ProductApproved)
+		p.status = StatusApproved
+		p.approveReason = approved.ApproveReason
 		p.version = event.Version()
 	}
 }

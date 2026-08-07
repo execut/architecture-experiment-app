@@ -31,8 +31,8 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 	if product.Persisted() {
 		expectedVersion := product.Version() - int64(len(product.EventList()))
 
-		tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, version=$2 WHERE id=$3 AND version=$4`,
-			product.Name(), product.Version(), product.ID(), expectedVersion)
+		tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, version=$4 WHERE id=$5 AND version=$6`,
+			product.Name(), string(product.Status()), string(product.ApproveReason()), product.Version(), product.ID(), expectedVersion)
 		if err != nil {
 			return err
 		}
@@ -105,6 +105,12 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 				return err
 			}
 			product.AddAndApplyEvent(pkgdomain.NewEvent(version, updated))
+		case domain.EventProductApproved:
+			var approved domain.ProductApproved
+			if err := json.Unmarshal(payload, &approved); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, approved))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -127,6 +133,8 @@ func eventName(payload interface{}) string {
 		return domain.EventProductCreated
 	case domain.ProductNameUpdated:
 		return domain.EventProductUpdated
+	case domain.ProductApproved:
+		return domain.EventProductApproved
 	}
 
 	return ""
