@@ -454,11 +454,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    if params.Status == "" {
-        return nil, nil
-    }
-
-    products, err := s.productRepository.ListByStatus(ctx, string(params.Status))
+    products, err := s.productRepository.ListFiltered(ctx, string(params.Status), params.Category)
     if err != nil {
         return nil, err
     }

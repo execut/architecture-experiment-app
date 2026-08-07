@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "strconv"
 
     "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
@@ -238,6 +239,46 @@ func (r *ProductRepository) Unblock(ctx context.Context, productID string, statu
     }
 
     return nil
+}
+
+// ListFiltered возвращает товары по заданным фильтрам статуса и категории.
+func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string) ([]Product, error) {
+    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version FROM product WHERE 1 = 1`
+    var conditions []string
+    var args []interface{}
+
+    if status != "" {
+        conditions = append(conditions, "status = $"+strconv.Itoa(len(args)+1))
+        args = append(args, status)
+    }
+
+    if category != "" {
+        conditions = append(conditions, "category = $"+strconv.Itoa(len(args)+1))
+        args = append(args, category)
+    }
+
+    for _, condition := range conditions {
+        query += " AND " + condition
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []Product
+
+    for rows.Next() {
+        product, err := scanProduct(rows)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
 }
 
 func scanProduct(row pgx.Row) (Product, error) {    var product Product
