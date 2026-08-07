@@ -2,20 +2,57 @@ package products
 
 import (
     "context"
+    "errors"
 
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    productRepository *ProductRepository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    productRepository, err := NewProductRepository(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{productRepository: productRepository}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    product := Product{
+        ID:      params.ProductID,
+        UserID:  params.UserID,
+        Name:    params.Name,
+        Status:  string(contract.ProductStatusPending),
+        Version: 1,
+    }
+
+    if err := s.productRepository.Create(ctx, product); err != nil {
+        if errors.Is(err, errProductAlreadyExists) {
+            return contract.ErrProductAlreadyExists
+        }
+
+        return err
+    }
+
     return nil
 }
 
