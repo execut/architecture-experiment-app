@@ -537,5 +537,38 @@ func productHistoryRowFromEvent(event Event) contract.ProductHistoryRow {
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    from, err := time.Parse("2006-01-02", params.DateFrom)
+    if err != nil {
+        from = time.Time{}
+    }
+
+    to, err := time.Parse("2006-01-02", params.DateTo)
+    if err != nil {
+        to = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
+    } else {
+        to = to.AddDate(0, 0, 1)
+    }
+
+    totalCreated, err := s.eventRepository.CountByType(ctx, string(contract.EventProductCreated), from, to)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    totalApproved, err := s.eventRepository.CountByType(ctx, string(contract.EventProductApproved), from, to)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    totalRejected, err := s.eventRepository.CountByType(ctx, string(contract.EventProductRejected), from, to)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    return contract.ModerationStats{
+        PeriodStart:   params.DateFrom,
+        PeriodEnd:     params.DateTo,
+        TotalCreated:  totalCreated,
+        TotalApproved: totalApproved,
+        TotalRejected: totalRejected,
+    }, nil
 }
