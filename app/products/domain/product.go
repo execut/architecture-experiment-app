@@ -19,6 +19,7 @@ var (
     ErrProductAlreadyChanged = errors.New("product already changed by other request")
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
+    ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -109,6 +110,10 @@ func (p *Product) Reject(moderatorID string) error {
 }
 
 func (p *Product) Delete() error {
+    if p.status == "deleted" {
+        return ErrProductAlreadyDeleted
+    }
+
     p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductDeleted{UserID: p.userID}))
 
     return nil
