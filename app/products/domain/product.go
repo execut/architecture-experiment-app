@@ -14,6 +14,8 @@ var (
 	ErrProductNameRequired  = errors.New("product name is required")
 	ErrProductAlreadyExists = errors.New("product already exists")
 	ErrProductNotFound      = errors.New("product not found")
+	ErrProductNameNotChanged = errors.New("product name has not changed")
+	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 type ProductStatus string
@@ -27,12 +29,13 @@ const (
 )
 
 type Product struct {
-	id      string
-	name    string
-	userID  string
-	status  ProductStatus
-	version int64
-	events  []pkgdomain.Event
+	id        string
+	name      string
+	userID    string
+	status    ProductStatus
+	version   int64
+	events    []pkgdomain.Event
+	persisted bool
 }
 
 var _ pkgdomain.Entity = (*Product)(nil)
@@ -74,6 +77,24 @@ func (p *Product) UserID() string {
 	return p.userID
 }
 
+func (p *Product) Persisted() bool {
+	return p.persisted
+}
+
+func (p *Product) MarkPersisted() {
+	p.persisted = true
+}
+
+func (p *Product) UpdateName(newName string) error {
+	if newName == p.name {
+		return ErrProductNameNotChanged
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductNameUpdated{Name: newName}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
 }
@@ -99,6 +120,10 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.name = created.Name
 		p.userID = created.UserID
 		p.status = StatusPending
+		p.version = event.Version()
+	case ProductNameUpdated:
+		updated := event.Payload().(ProductNameUpdated)
+		p.name = updated.Name
 		p.version = event.Version()
 	}
 }

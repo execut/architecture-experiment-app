@@ -28,14 +28,27 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 		_ = tx.Rollback(ctx)
 	}()
 
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
-		product.ID(), product.Name(), product.UserID(), string(product.Status()), product.Version())
-	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return domain.ErrProductAlreadyExists
+	if product.Persisted() {
+		expectedVersion := product.Version() - int64(len(product.EventList()))
+
+		tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, version=$2 WHERE id=$3 AND version=$4`,
+			product.Name(), product.Version(), product.ID(), expectedVersion)
+		if err != nil {
+			return err
 		}
-		return err
+		if tag.RowsAffected() == 0 {
+			return domain.ErrProductAlreadyChanged
+		}
+	} else {
+		_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
+			product.ID(), product.Name(), product.UserID(), string(product.Status()), product.Version())
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return domain.ErrProductAlreadyExists
+			}
+			return err
+		}
 	}
 
 	for _, event := range product.EventList() {
@@ -86,6 +99,12 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 				return err
 			}
 			product.AddAndApplyEvent(pkgdomain.NewEvent(version, created))
+		case domain.EventProductUpdated:
+			var updated domain.ProductNameUpdated
+			if err := json.Unmarshal(payload, &updated); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, updated))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -96,6 +115,7 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 		return domain.ErrProductNotFound
 	}
 
+	product.MarkPersisted()
 	product.CleanEventList()
 
 	return nil
@@ -105,6 +125,8 @@ func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.ProductCreated:
 		return domain.EventProductCreated
+	case domain.ProductNameUpdated:
+		return domain.EventProductUpdated
 	}
 
 	return ""
