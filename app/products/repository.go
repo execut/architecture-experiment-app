@@ -48,8 +48,8 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 }
 
 func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
-    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
-        product.ID(), product.Name(), product.UserID(), product.Status(), event.Version())
+    _, err := r.conn.Exec(ctx, `INSERT INTO product (id, name, user_id, category, status, version) VALUES ($1, $2, $3, $4, $5, $6)`,
+        product.ID(), product.Name(), product.UserID(), product.Category(), product.Status(), event.Version())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -171,7 +171,7 @@ func (r *ProductRepository) List(ctx context.Context, status string) ([]*domain.
 
 func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.conn.Query(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
+        `SELECT id, name, user_id, category, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
     if err != nil {
         return nil, err
     }
@@ -179,9 +179,9 @@ func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*dom
 
     result := make([]*domain.Product, 0)
     for rows.Next() {
-        var id, name, userID, status string
+        var id, name, userID, category, status string
         var approveReason, rejectionReason *string
-        if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &status, &approveReason, &rejectionReason); err != nil {
             return nil, err
         }
 
@@ -190,7 +190,7 @@ func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*dom
             return nil, err
         }
 
-        product.ApplySnapshot(name, userID, status, strPtr(approveReason), strPtr(rejectionReason))
+        product.ApplySnapshot(name, userID, category, status, strPtr(approveReason), strPtr(rejectionReason))
         result = append(result, product)
     }
     if err := rows.Err(); err != nil {

@@ -34,7 +34,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapError(err)
 	}
 
-	err = product.Create(params.Name, params.UserID)
+	err = product.Create(params.Name, params.UserID, params.Category)
 	if err != nil {
 		return mapError(err)
 	}
@@ -90,10 +90,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return mapError(err)
 	}
 
-    err = product.Approve(params.ModeratorID, params.Reason)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Approve(params.ModeratorID, params.Reason)
+	if err != nil {
+		return mapError(err)
+	}
 
 	err = s.productRepository.Save(ctx, product)
 	if err != nil {
@@ -114,10 +114,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapError(err)
 	}
 
-    err = product.Reject(params.ModeratorID, params.Reason)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Reject(params.ModeratorID, params.Reason)
+	if err != nil {
+		return mapError(err)
+	}
 
 	err = s.productRepository.Save(ctx, product)
 	if err != nil {
@@ -128,51 +128,51 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.Delete()
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Delete()
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.Restore()
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Restore()
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
@@ -203,6 +203,7 @@ func toContractProduct(product *domain.Product) contract.Product {
 		Name:            product.Name(),
 		UserID:          product.UserID(),
 		Status:          contract.ProductStatus(product.Status()),
+		Category:        product.Category(),
 		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
 	}
@@ -223,31 +224,31 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.Rejected(ctx)
-    if err != nil {
-        return nil, mapError(err)
-    }
+	products, err := s.productRepository.Rejected(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
 
-    result := make([]contract.Product, 0, len(products))
-    for _, product := range products {
-        result = append(result, toContractProduct(product))
-    }
+	result := make([]contract.Product, 0, len(products))
+	for _, product := range products {
+		result = append(result, toContractProduct(product))
+	}
 
-    return result, nil
+	return result, nil
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.List(ctx, string(params.Status))
-    if err != nil {
-        return nil, mapError(err)
-    }
+	products, err := s.productRepository.List(ctx, string(params.Status))
+	if err != nil {
+		return nil, mapError(err)
+	}
 
-    result := make([]contract.Product, 0, len(products))
-    for _, product := range products {
-        result = append(result, toContractProduct(product))
-    }
+	result := make([]contract.Product, 0, len(products))
+	for _, product := range products {
+		result = append(result, toContractProduct(product))
+	}
 
-    return result, nil
+	return result, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
@@ -301,10 +302,10 @@ func mapError(err error) error {
 		return contract.ErrProductAlreadyChanged
 	case errors.Is(err, domain.ErrProductAlreadyApproved):
 		return contract.ErrProductAlreadyApproved
-    case errors.Is(err, domain.ErrProductAlreadyRejected):
-        return contract.ErrProductAlreadyRejected
-    case errors.Is(err, domain.ErrProductAlreadyDeleted):
-        return contract.ErrProductAlreadyDeleted
+	case errors.Is(err, domain.ErrProductAlreadyRejected):
+		return contract.ErrProductAlreadyRejected
+	case errors.Is(err, domain.ErrProductAlreadyDeleted):
+		return contract.ErrProductAlreadyDeleted
 	default:
 		return err
 	}
