@@ -102,13 +102,19 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
     return products, rows.Err()
 }
 
-// SearchByName возвращает товары, название которых содержит искомую строку.
-func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]Product, error) {
-    rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at
-        FROM product
-        WHERE name ILIKE '%' || $1 || '%'
-    `, query)
+// Search возвращает товары по искомой строке в указанных полях.
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]Product, error) {
+    condition := "name ILIKE '%' || $1 || '%'"
+    switch searchIn {
+    case "description":
+        condition = "description ILIKE '%' || $1 || '%'"
+    case "all":
+        condition = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+    }
+
+    sqlQuery := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version, created_at, updated_at FROM product WHERE ` + condition
+
+    rows, err := r.pool.Query(ctx, sqlQuery, query)
     if err != nil {
         return nil, err
     }
