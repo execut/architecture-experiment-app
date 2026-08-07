@@ -158,8 +158,16 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]do
 }
 
 func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
+    return r.byStatus(ctx, "pending")
+}
+
+func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, error) {
+    return r.byStatus(ctx, "rejected")
+}
+
+func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.conn.Query(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = 'pending'`)
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
     if err != nil {
         return nil, err
     }
