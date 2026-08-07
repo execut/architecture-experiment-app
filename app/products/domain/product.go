@@ -12,24 +12,25 @@ import (
 )
 
 var (
-	ErrInvalidProductID        = errors.New("invalid product id")
-	ErrInvalidUserID           = errors.New("invalid user id")
-	ErrProductNameRequired     = errors.New("product name is required")
-	ErrProductAlreadyExists    = errors.New("product already exists")
-	ErrProductNotFound         = errors.New("product not found")
-	ErrProductNameNotChanged   = errors.New("product name has not changed")
-	ErrProductAlreadyChanged   = errors.New("product already changed by other request")
-	ErrProductAlreadyApproved  = errors.New("product already approved")
-	ErrProductAlreadyRejected  = errors.New("product already rejected")
-	ErrProductAlreadyDeleted   = errors.New("product already deleted")
-	ErrProductPriceRequired    = errors.New("product price is required")
-	ErrProductQuantityRequired = errors.New("product quantity is required")
-	ErrProductNameTooLong      = errors.New("product name too long")
-	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
-	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
-	ErrSelfModeration          = errors.New("cannot moderate own product")
-	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
-	ErrProductBlocked          = errors.New("product blocked")
+	ErrInvalidProductID           = errors.New("invalid product id")
+	ErrInvalidUserID              = errors.New("invalid user id")
+	ErrProductNameRequired        = errors.New("product name is required")
+	ErrProductAlreadyExists       = errors.New("product already exists")
+	ErrProductNotFound            = errors.New("product not found")
+	ErrProductNameNotChanged      = errors.New("product name has not changed")
+	ErrProductAlreadyChanged      = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved     = errors.New("product already approved")
+	ErrProductAlreadyRejected     = errors.New("product already rejected")
+	ErrProductAlreadyDeleted      = errors.New("product already deleted")
+	ErrProductPriceRequired       = errors.New("product price is required")
+	ErrProductQuantityRequired    = errors.New("product quantity is required")
+	ErrProductNameTooLong         = errors.New("product name too long")
+	ErrProductNameInvalidChars    = errors.New("product name contains invalid characters")
+	ErrProductPriceExceeded       = errors.New("product price exceeds maximum")
+	ErrSelfModeration             = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort       = errors.New("reject reason must be at least 10 characters")
+	ErrProductBlocked             = errors.New("product blocked")
+	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -39,6 +40,8 @@ const MaxProductPrice uint64 = 10000000
 const MinRejectReasonLength = 10
 
 const MaxAutoApprovePrice uint64 = 5000
+
+const MinSecondRejectReasonLength = 50
 
 type Product struct {
 	id                string
@@ -53,6 +56,7 @@ type Product struct {
 	status            string
 	approveReason     string
 	rejectionReason   string
+	rejectionCount    uint64
 	version           int64
 	eventList         []eventdomain.Event
 }
@@ -152,8 +156,18 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 
 	if reason == "" {
 		reason = "Moderator"
-	} else if utf8.RuneCountInString(reason) < MinRejectReasonLength {
-		return ErrRejectReasonTooShort
+	} else {
+		minLen := MinRejectReasonLength
+		if p.rejectionCount > 0 {
+			minLen = MinSecondRejectReasonLength
+		}
+		if utf8.RuneCountInString(reason) < minLen {
+			if p.rejectionCount > 0 {
+				return ErrSecondRejectReasonTooShort
+			}
+
+			return ErrRejectReasonTooShort
+		}
 	}
 
 	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{Name: p.name, RejectionReason: reason, ModeratorID: moderatorID}))
@@ -344,6 +358,7 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 	case ProductRejected:
 		p.status = "rejected"
 		p.rejectionReason = payload.RejectionReason
+		p.rejectionCount++
 		p.version = event.Version()
 	case ProductAutoApproved:
 		p.status = "approved"
