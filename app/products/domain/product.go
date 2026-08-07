@@ -90,28 +90,13 @@ func (p *Product) Create(name string, userID string, category string, price uint
 	return nil
 }
 
-func (p *Product) UpdateName(name string) error {
-	name = normalizeName(name)
-	if name == "" {
-		return ErrProductNameRequired
-	}
-
-	if name == p.name {
-		return ErrProductNameNotChanged
-	}
-
-	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductUpdated{Name: name}))
-
-	return nil
-}
-
 func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
 func hasValidNameChars(name string) bool {
 	for _, r := range name {
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsSpace(r) {
+		if unicode.IsControl(r) {
 			return false
 		}
 	}
@@ -203,6 +188,30 @@ func (p *Product) Unblock(moderatorID string) error {
 	return nil
 }
 
+func (p *Product) Update(name string, newCategory *string, newPrice *uint64, newQuantity *uint64, newDescription *string) error {
+	newName := normalizeName(name)
+	if newName == "" {
+		newName = p.name
+	}
+
+	if newName == p.name && newCategory == nil && newPrice == nil && newQuantity == nil && newDescription == nil {
+		return ErrProductNameNotChanged
+	}
+
+	if newName != p.name {
+		if utf8.RuneCountInString(newName) > 200 {
+			return ErrProductNameTooLong
+		}
+		if !hasValidNameChars(newName) {
+			return ErrProductNameInvalidChars
+		}
+	}
+
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductUpdated{Name: newName, Category: newCategory, Price: newPrice, Quantity: newQuantity, Description: newDescription}))
+
+	return nil
+}
+
 func (p *Product) ID() string {
 	return p.id
 }
@@ -269,6 +278,18 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 		p.version = event.Version()
 	case ProductUpdated:
 		p.name = payload.Name
+		if payload.Category != nil {
+			p.category = *payload.Category
+		}
+		if payload.Price != nil {
+			p.price = *payload.Price
+		}
+		if payload.Quantity != nil {
+			p.quantity = *payload.Quantity
+		}
+		if payload.Description != nil {
+			p.description = *payload.Description
+		}
 		if p.status == "approved" {
 			p.status = "pending"
 			p.approveReason = ""

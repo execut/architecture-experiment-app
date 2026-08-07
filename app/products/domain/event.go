@@ -11,7 +11,11 @@ type ProductCreated struct {
 }
 
 type ProductUpdated struct {
-    Name string
+    Name        string
+    Category    *string
+    Price       *uint64
+    Quantity    *uint64
+    Description *string
 }
 
 type ProductApproved struct {

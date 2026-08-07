@@ -66,8 +66,8 @@ func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.P
 
 func (r *ProductRepository) updateProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
     tag, err := r.conn.Exec(ctx,
-        `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, quantity = $6, version = version + 1 WHERE id = $7 AND version = $8`,
-        product.Name(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Price(), product.Quantity(), product.ID(), event.Version()-1)
+        `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, quantity = $6, category = $7, description = $8, version = version + 1 WHERE id = $9 AND version = $10`,
+        product.Name(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Price(), product.Quantity(), product.Category(), product.Description(), product.ID(), event.Version()-1)
     if err != nil {
         return err
     }
