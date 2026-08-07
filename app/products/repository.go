@@ -64,8 +64,8 @@ func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.P
 
 func (r *ProductRepository) updateProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
     tag, err := r.conn.Exec(ctx,
-        `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-        product.Name(), product.ID(), event.Version()-1)
+        `UPDATE product SET name = $1, status = $2, approve_reason = $3, version = version + 1 WHERE id = $4 AND version = $5`,
+        product.Name(), product.Status(), product.ApproveReason(), product.ID(), event.Version()-1)
     if err != nil {
         return err
     }
@@ -134,6 +134,8 @@ func eventType(payload interface{}) string {
         return "product_created"
     case domain.ProductUpdated:
         return "product_updated"
+    case domain.ProductApproved:
+        return "product_approved"
     default:
         return ""
     }
@@ -150,6 +152,13 @@ func decodeEvent(eventType string, payload []byte, version int64) (eventdomain.E
         return eventdomain.NewEvent(version, p), nil
     case "product_updated":
         var p domain.ProductUpdated
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return eventdomain.Event{}, err
+        }
+
+        return eventdomain.NewEvent(version, p), nil
+    case "product_approved":
+        var p domain.ProductApproved
         if err := json.Unmarshal(payload, &p); err != nil {
             return eventdomain.Event{}, err
         }
