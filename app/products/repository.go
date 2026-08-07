@@ -255,6 +255,44 @@ func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom s
         return domain.ModerationStats{}, err
     }
 
+    rows, err := r.conn.Query(ctx,
+        `SELECT COALESCE(payload->>'ModeratorID', ''), event, COUNT(*) FROM event
+         WHERE event IN ('product_approved', 'product_rejected') AND created_at >= $1 AND created_at <= $2
+         GROUP BY payload->>'ModeratorID', event`, dateFrom, dateTo)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    byModerator := make(map[string]*domain.ModeratorStat)
+    order := make([]string, 0)
+    for rows.Next() {
+        var moderatorID, event string
+        var count uint64
+        if err := rows.Scan(&moderatorID, &event, &count); err != nil {
+            return domain.ModerationStats{}, err
+        }
+
+        stat, ok := byModerator[moderatorID]
+        if !ok {
+            stat = &domain.ModeratorStat{ModeratorID: moderatorID}
+            byModerator[moderatorID] = stat
+            order = append(order, moderatorID)
+        }
+        if event == "product_approved" {
+            stat.TotalApproved = count
+        } else {
+            stat.TotalRejected = count
+        }
+    }
+    if err := rows.Err(); err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    for _, moderatorID := range order {
+        stats.ByModerator = append(stats.ByModerator, *byModerator[moderatorID])
+    }
+
     return stats, nil
 }
 
