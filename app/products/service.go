@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "strings"
     "time"
 
     "architecture-bricks/contract"
@@ -40,13 +41,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
     status := string(contract.ProductStatusPending)
     approveReason := ""
-    if params.Name == "Кот" || params.Name == "Собака" {
+    if name == "Кот" || name == "Собака" {
         status = string(contract.ProductStatusApproved)
         approveReason = string(contract.ProductApproveReasonAuto)
     }
@@ -54,7 +56,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product := Product{
         ID:            params.ProductID,
         UserID:        params.UserID,
-        Name:          params.Name,
+        Name:          name,
         Status:        status,
         ApproveReason: approveReason,
         Version:       1,
@@ -69,19 +71,23 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     now := time.Now()
-    createdEvent := map[string]interface{}{"name": params.Name}
+    createdEvent := map[string]interface{}{"name": name}
     if err := s.eventRepository.Add(ctx, params.ProductID, string(contract.EventProductCreated), createdEvent, now); err != nil {
         return err
     }
 
     if approveReason != "" {
-        autoEvent := map[string]interface{}{"name": params.Name, "approve_reason": approveReason}
+        autoEvent := map[string]interface{}{"name": name, "approve_reason": approveReason}
         if err := s.eventRepository.Add(ctx, params.ProductID, string(contract.EventProductAutoApproved), autoEvent, now.Add(time.Nanosecond)); err != nil {
             return err
         }
     }
 
     return nil
+}
+
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -98,7 +104,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if product.Name == params.Name {
+    name := normalizeName(params.Name)
+    if product.Name == name {
         return contract.ErrProductNameNotChanged
     }
 
@@ -115,7 +122,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         rejectionReason = ""
     }
 
-    if err := s.productRepository.UpdateName(ctx, product.ID, params.Name, newStatus, approveReason, rejectionReason, product.Version); err != nil {
+    if err := s.productRepository.UpdateName(ctx, product.ID, name, newStatus, approveReason, rejectionReason, product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
         }
@@ -123,7 +130,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    updatedEvent := map[string]interface{}{"name": params.Name}
+    updatedEvent := map[string]interface{}{"name": name}
     if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductUpdated), updatedEvent, time.Now()); err != nil {
         return err
     }
