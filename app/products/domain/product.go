@@ -21,13 +21,14 @@ var (
 var _ eventdomain.Entity = (*Product)(nil)
 
 type Product struct {
-    id            string
-    name          string
-    userID        string
-    status        string
-    approveReason string
-    version       int64
-    eventList     []eventdomain.Event
+    id              string
+    name            string
+    userID          string
+    status          string
+    approveReason   string
+    rejectionReason string
+    version         int64
+    eventList       []eventdomain.Event
 }
 
 func NewProduct(id string) (*Product, error) {
@@ -76,6 +77,16 @@ func (p *Product) Approve(moderatorID string) error {
     return nil
 }
 
+func (p *Product) Reject(moderatorID string) error {
+    if _, err := uuid.Parse(moderatorID); err != nil {
+        return ErrInvalidUserID
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{RejectionReason: "Moderator", ModeratorID: moderatorID}))
+
+    return nil
+}
+
 func (p *Product) ID() string {
     return p.id
 }
@@ -94,6 +105,10 @@ func (p *Product) Status() string {
 
 func (p *Product) ApproveReason() string {
     return p.approveReason
+}
+
+func (p *Product) RejectionReason() string {
+    return p.rejectionReason
 }
 
 func (p *Product) Version() int64 {
@@ -117,6 +132,10 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
     case ProductApproved:
         p.status = "approved"
         p.approveReason = payload.ApproveReason
+        p.version = event.Version()
+    case ProductRejected:
+        p.status = "rejected"
+        p.rejectionReason = payload.RejectionReason
         p.version = event.Version()
     }
 

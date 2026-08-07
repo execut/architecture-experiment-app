@@ -1,188 +1,209 @@
 package products
 
 import (
-    "context"
-    "errors"
+	"context"
+	"errors"
 
-    "architecture-bricks/app/products/domain"
-    "architecture-bricks/contract"
+	"architecture-bricks/app/products/domain"
+	"architecture-bricks/contract"
 
-    "github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
-    productRepository domain.Repository
+	productRepository domain.Repository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    conn, err := pgxpool.New(ctx, databaseURL)
-    if err != nil {
-        return nil, err
-    }
+	conn, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, err
+	}
 
-    return &Service{
-        productRepository: NewProductRepository(conn),
-    }, nil
+	return &Service{
+		productRepository: NewProductRepository(conn),
+	}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.Create(params.Name, params.UserID)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Create(params.Name, params.UserID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.UpdateName(params.Name)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.UpdateName(params.Name)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
-    return nil
+	return nil
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
-    return nil
+	return nil
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = product.Approve(params.ModeratorID)
-    if err != nil {
-        return mapError(err)
-    }
+	err = product.Approve(params.ModeratorID)
+	if err != nil {
+		return mapError(err)
+	}
 
-    err = s.productRepository.Save(ctx, product)
-    if err != nil {
-        return mapError(err)
-    }
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
 
-    return nil
+	return nil
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
-    return nil
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapError(err)
+	}
+
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
+
+	err = product.Reject(params.ModeratorID)
+	if err != nil {
+		return mapError(err)
+	}
+
+	err = s.productRepository.Save(ctx, product)
+	if err != nil {
+		return mapError(err)
+	}
+
+	return nil
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
-    return nil
+	return nil
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
-    return nil
+	return nil
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
-    return nil
+	return nil
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-    return nil
+	return nil
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    product, err := domain.NewProduct(params.ProductID)
-    if err != nil {
-        return contract.Product{}, mapError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return contract.Product{}, mapError(err)
+	}
 
-    err = s.productRepository.Load(ctx, product)
-    if err != nil {
-        return contract.Product{}, mapError(err)
-    }
+	err = s.productRepository.Load(ctx, product)
+	if err != nil {
+		return contract.Product{}, mapError(err)
+	}
 
-    return contract.Product{
-        ID:            product.ID(),
-        Name:          product.Name(),
-        UserID:        product.UserID(),
-        Status:        contract.ProductStatus(product.Status()),
-        ApproveReason: contract.ProductApproveReason(product.ApproveReason()),
-    }, nil
+	return contract.Product{
+		ID:              product.ID(),
+		Name:            product.Name(),
+		UserID:          product.UserID(),
+		Status:          contract.ProductStatus(product.Status()),
+		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
+		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+	}, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+	return nil, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+	return nil, nil
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+	return nil, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+	return nil, nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+	return nil, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+	return contract.ModerationStats{}, nil
 }
 
 func mapError(err error) error {
-    switch {
-    case errors.Is(err, domain.ErrInvalidProductID):
-        return contract.ErrInvalidProductID
-    case errors.Is(err, domain.ErrInvalidUserID):
-        return contract.ErrInvalidUserID
-    case errors.Is(err, domain.ErrProductNameRequired):
-        return contract.ErrProductNameRequired
-    case errors.Is(err, domain.ErrProductAlreadyExists):
-        return contract.ErrProductAlreadyExists
-    case errors.Is(err, domain.ErrProductNotFound):
-        return contract.ErrProductNotFound
-    case errors.Is(err, domain.ErrProductNameNotChanged):
-        return contract.ErrProductNameNotChanged
-    case errors.Is(err, domain.ErrProductAlreadyChanged):
-        return contract.ErrProductAlreadyChanged
-    default:
-        return err
-    }
+	switch {
+	case errors.Is(err, domain.ErrInvalidProductID):
+		return contract.ErrInvalidProductID
+	case errors.Is(err, domain.ErrInvalidUserID):
+		return contract.ErrInvalidUserID
+	case errors.Is(err, domain.ErrProductNameRequired):
+		return contract.ErrProductNameRequired
+	case errors.Is(err, domain.ErrProductAlreadyExists):
+		return contract.ErrProductAlreadyExists
+	case errors.Is(err, domain.ErrProductNotFound):
+		return contract.ErrProductNotFound
+	case errors.Is(err, domain.ErrProductNameNotChanged):
+		return contract.ErrProductNameNotChanged
+	case errors.Is(err, domain.ErrProductAlreadyChanged):
+		return contract.ErrProductAlreadyChanged
+	default:
+		return err
+	}
 }

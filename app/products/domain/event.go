@@ -13,3 +13,8 @@ type ProductApproved struct {
     ApproveReason string
     ModeratorID   string
 }
+
+type ProductRejected struct {
+    RejectionReason string
+    ModeratorID     string
+}
