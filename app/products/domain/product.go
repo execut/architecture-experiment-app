@@ -99,7 +99,7 @@ func (p *Product) Approve(moderatorID string, reason string) error {
     return nil
 }
 
-func (p *Product) Reject(moderatorID string) error {
+func (p *Product) Reject(moderatorID string, reason string) error {
     if p.status == "rejected" {
         return ErrProductAlreadyRejected
     }
@@ -108,7 +108,11 @@ func (p *Product) Reject(moderatorID string) error {
         return ErrInvalidUserID
     }
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{Name: p.name, RejectionReason: "Moderator", ModeratorID: moderatorID}))
+    if reason == "" {
+        reason = "Moderator"
+    }
+
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{Name: p.name, RejectionReason: reason, ModeratorID: moderatorID}))
 
     return nil
 }

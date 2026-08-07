@@ -114,10 +114,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapError(err)
 	}
 
-	err = product.Reject(params.ModeratorID)
-	if err != nil {
-		return mapError(err)
-	}
+    err = product.Reject(params.ModeratorID, params.Reason)
+    if err != nil {
+        return mapError(err)
+    }
 
 	err = s.productRepository.Save(ctx, product)
 	if err != nil {
