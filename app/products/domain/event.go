@@ -37,6 +37,7 @@ type ProductAutoApproved struct {
 
 type ProductDeleted struct {
     UserID string
+    Reason string
 }
 
 type ProductRestored struct {
