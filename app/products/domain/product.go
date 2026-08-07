@@ -76,7 +76,7 @@ func (p *Product) Approve(moderatorID string) error {
         return ErrInvalidUserID
     }
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductApproved{ApproveReason: "Moderator", ModeratorID: moderatorID}))
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductApproved{Name: p.name, ApproveReason: "Moderator", ModeratorID: moderatorID}))
 
     return nil
 }
@@ -86,7 +86,7 @@ func (p *Product) Reject(moderatorID string) error {
         return ErrInvalidUserID
     }
 
-    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{RejectionReason: "Moderator", ModeratorID: moderatorID}))
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{Name: p.name, RejectionReason: "Moderator", ModeratorID: moderatorID}))
 
     return nil
 }

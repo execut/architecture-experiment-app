@@ -166,6 +166,27 @@ func historyRow(id string, eventType string, payload []byte) (domain.HistoryRow,
         }
 
         return domain.HistoryRow{ID: id, Event: eventType, Name: p.Name}, nil
+    case "product_updated":
+        var p domain.ProductUpdated
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return domain.HistoryRow{}, err
+        }
+
+        return domain.HistoryRow{ID: id, Event: eventType, Name: p.Name}, nil
+    case "product_approved":
+        var p domain.ProductApproved
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return domain.HistoryRow{}, err
+        }
+
+        return domain.HistoryRow{ID: id, Event: eventType, Name: p.Name, ModeratorID: p.ModeratorID, ApproveReason: p.ApproveReason}, nil
+    case "product_rejected":
+        var p domain.ProductRejected
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return domain.HistoryRow{}, err
+        }
+
+        return domain.HistoryRow{ID: id, Event: eventType, Name: p.Name, ModeratorID: p.ModeratorID, RejectionReason: p.RejectionReason}, nil
     case "product_auto_approved":
         var p domain.ProductAutoApproved
         if err := json.Unmarshal(payload, &p); err != nil {
