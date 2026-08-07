@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "encoding/json"
+    "strconv"
     "time"
 
     "github.com/google/uuid"
@@ -64,13 +65,18 @@ func (r *EventRepository) CountByType(ctx context.Context, eventType string, fro
 }
 
 // ListByProduct возвращает события товара в порядке их возникновения.
-func (r *EventRepository) ListByProduct(ctx context.Context, productID string) ([]Event, error) {
-    rows, err := r.pool.Query(ctx, `
-        SELECT id, entry_id, event, payload, created_at
-        FROM event
-        WHERE entry_id = $1
-        ORDER BY created_at
-    `, productID)
+func (r *EventRepository) ListByProduct(ctx context.Context, productID string, eventType string) ([]Event, error) {
+    query := `SELECT id, entry_id, event, payload, created_at FROM event WHERE entry_id = $1`
+    args := []interface{}{productID}
+
+    if eventType != "" {
+        query += " AND event = $" + strconv.Itoa(len(args)+1)
+        args = append(args, eventType)
+    }
+
+    query += " ORDER BY created_at"
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
