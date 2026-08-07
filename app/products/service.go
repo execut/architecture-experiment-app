@@ -475,7 +475,15 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, err
     }
 
-    return productToContract(product), nil
+    result := productToContract(product)
+    if params.IncludeTimestamps {
+        result.CreatedAt = product.CreatedAt.Format(time.RFC3339)
+        if product.UpdatedAt != nil {
+            result.UpdatedAt = product.UpdatedAt.Format(time.RFC3339)
+        }
+    }
+
+    return result, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
