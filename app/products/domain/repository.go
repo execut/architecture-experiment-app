@@ -11,6 +11,7 @@ type Repository interface {
     List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
     Search(ctx context.Context, query string) ([]*Product, error)
     ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
+    Timestamps(ctx context.Context, productID string) (string, string, error)
 }
 
 type ModerationStats struct {

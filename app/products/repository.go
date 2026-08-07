@@ -227,6 +227,18 @@ func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom s
     return stats, nil
 }
 
+func (r *ProductRepository) Timestamps(ctx context.Context, productID string) (string, string, error) {
+    var createdAt string
+    var updatedAt string
+    err := r.conn.QueryRow(ctx,
+        `SELECT created_at::text, COALESCE(updated_at, created_at)::text FROM product WHERE id = $1`, productID).Scan(&createdAt, &updatedAt)
+    if err != nil {
+        return "", "", err
+    }
+
+    return createdAt, updatedAt, nil
+}
+
 func sortColumn(sortBy string) string {
     switch sortBy {
     case "price":
