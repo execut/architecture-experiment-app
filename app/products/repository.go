@@ -31,8 +31,8 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 	if product.Persisted() {
 		expectedVersion := product.Version() - int64(len(product.EventList()))
 
-		tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, version=$4 WHERE id=$5 AND version=$6`,
-			product.Name(), string(product.Status()), string(product.ApproveReason()), product.Version(), product.ID(), expectedVersion)
+		tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, rejection_reason=$4, version=$5 WHERE id=$6 AND version=$7`,
+			product.Name(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.Version(), product.ID(), expectedVersion)
 		if err != nil {
 			return err
 		}
@@ -111,6 +111,12 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 				return err
 			}
 			product.AddAndApplyEvent(pkgdomain.NewEvent(version, approved))
+		case domain.EventProductRejected:
+			var rejected domain.ProductRejected
+			if err := json.Unmarshal(payload, &rejected); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, rejected))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -135,6 +141,8 @@ func eventName(payload interface{}) string {
 		return domain.EventProductUpdated
 	case domain.ProductApproved:
 		return domain.EventProductApproved
+	case domain.ProductRejected:
+		return domain.EventProductRejected
 	}
 
 	return ""

@@ -95,7 +95,24 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
-    return nil
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := s.repository.Load(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := product.Reject(params.ModeratorID); err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := s.repository.Save(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
+	return nil
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
@@ -125,11 +142,12 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 	}
 
 	return contract.Product{
-		ID:            product.ID(),
-		Name:          product.Name(),
-		UserID:        product.UserID(),
-		Status:        contract.ProductStatus(product.Status()),
-		ApproveReason: contract.ProductApproveReason(product.ApproveReason()),
+		ID:              product.ID(),
+		Name:            product.Name(),
+		UserID:          product.UserID(),
+		Status:          contract.ProductStatus(product.Status()),
+		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
+		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
 	}, nil
 }
 

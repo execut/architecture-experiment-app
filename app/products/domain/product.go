@@ -34,6 +34,7 @@ type Product struct {
 	userID        string
 	status        ProductStatus
 	approveReason ProductApproveReason
+	rejectionReason ProductRejectionReason
 	version       int64
 	events        []pkgdomain.Event
 	persisted     bool
@@ -105,12 +106,25 @@ func (p *Product) Approve(moderatorID string) error {
 	return nil
 }
 
+func (p *Product) Reject(moderatorID string) error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
+		ModeratorID:     moderatorID,
+		RejectionReason: RejectionReasonModerator,
+	}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
 }
 
 func (p *Product) ApproveReason() ProductApproveReason {
 	return p.approveReason
+}
+
+func (p *Product) RejectionReason() ProductRejectionReason {
+	return p.rejectionReason
 }
 
 func (p *Product) Version() int64 {
@@ -143,6 +157,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		approved := event.Payload().(ProductApproved)
 		p.status = StatusApproved
 		p.approveReason = approved.ApproveReason
+		p.version = event.Version()
+	case ProductRejected:
+		rejected := event.Payload().(ProductRejected)
+		p.status = StatusRejected
+		p.rejectionReason = rejected.RejectionReason
 		p.version = event.Version()
 	}
 }
