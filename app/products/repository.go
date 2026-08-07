@@ -18,6 +18,7 @@ type productRepositoryContract interface {
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	UpdateName(ctx context.Context, productID string, name string, version int) error
 	Approve(ctx context.Context, productID string, version int) error
+	Reject(ctx context.Context, productID string, version int) error
 }
 
 type ProductRepository struct {
@@ -47,9 +48,10 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 	var product contract.Product
 	var version int
 	var approveReason *string
+	var rejectionReason *string
 
-	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, approve_reason, version FROM product WHERE id = $1`, productID).
-		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &version)
+	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`, productID).
+		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contract.Product{}, 0, contract.ErrProductNotFound
@@ -60,6 +62,10 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 
 	if approveReason != nil {
 		product.ApproveReason = contract.ProductApproveReason(*approveReason)
+	}
+
+	if rejectionReason != nil {
+		product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
 	}
 
 	return product, version, nil
@@ -82,6 +88,20 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 func (r *ProductRepository) Approve(ctx context.Context, productID string, version int) error {
 	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
 		contract.ProductStatusApproved, contract.ProductApproveReasonModerator, productID, version)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	return nil
+}
+
+func (r *ProductRepository) Reject(ctx context.Context, productID string, version int) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
+		contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, productID, version)
 	if err != nil {
 		return err
 	}
