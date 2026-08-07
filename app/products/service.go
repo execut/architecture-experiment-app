@@ -433,6 +433,14 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return err
     }
 
+    blockEvent := map[string]interface{}{
+        "moderator_id": params.ModeratorID,
+        "reason":       params.Reason,
+    }
+    if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductBlocked), blockEvent, time.Now()); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -631,6 +639,10 @@ func productHistoryRowFromEvent(event Event) contract.ProductHistoryRow {
 
     if value, ok := event.Payload["quantity"].(float64); ok {
         row.Quantity = uint64(value)
+    }
+
+    if value, ok := event.Payload["reason"].(string); ok {
+        row.Reason = value
     }
 
     return row
