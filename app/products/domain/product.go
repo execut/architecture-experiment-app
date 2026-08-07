@@ -26,7 +26,8 @@ var (
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong      = errors.New("product name too long")
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
-	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
+    ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
+    ErrSelfModeration          = errors.New("cannot moderate own product")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
@@ -118,6 +119,10 @@ func (p *Product) Approve(moderatorID string, reason string) error {
 
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
+	}
+
+	if moderatorID == p.userID {
+		return ErrSelfModeration
 	}
 
 	if reason == "" {
