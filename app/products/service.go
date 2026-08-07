@@ -110,6 +110,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
+    updatedEvent := map[string]interface{}{"name": params.Name}
+    if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductUpdated), updatedEvent, time.Now()); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -143,6 +148,15 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
+    approveEvent := map[string]interface{}{
+        "name":           product.Name,
+        "moderator_id":   params.ModeratorID,
+        "approve_reason": string(contract.ProductApproveReasonModerator),
+    }
+    if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductApproved), approveEvent, time.Now()); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -165,6 +179,15 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
             return contract.ErrProductAlreadyChanged
         }
 
+        return err
+    }
+
+    rejectEvent := map[string]interface{}{
+        "name":             product.Name,
+        "moderator_id":     params.ModeratorID,
+        "rejection_reason": string(contract.ProductRejectionReasonModerator),
+    }
+    if err := s.eventRepository.Add(ctx, product.ID, string(contract.EventProductRejected), rejectEvent, time.Now()); err != nil {
         return err
     }
 
