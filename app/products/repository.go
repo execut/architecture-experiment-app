@@ -10,6 +10,7 @@ import (
     eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
     "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -169,6 +170,17 @@ func (r *ProductRepository) List(ctx context.Context, status string) ([]*domain.
     return r.byStatus(ctx, status)
 }
 
+func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
+    rows, err := r.conn.Query(ctx,
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE name ILIKE '%' || $1 || '%'`, query)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return scanProducts(rows)
+}
+
 func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.conn.Query(ctx,
         `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE status = $1`, status)
@@ -177,6 +189,10 @@ func (r *ProductRepository) byStatus(ctx context.Context, status string) ([]*dom
     }
     defer rows.Close()
 
+    return scanProducts(rows)
+}
+
+func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
     result := make([]*domain.Product, 0)
     for rows.Next() {
         var id, name, userID, category, status string
