@@ -28,11 +28,14 @@ var (
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
     ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
     ErrSelfModeration          = errors.New("cannot moderate own product")
+    ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
 )
 
 var _ eventdomain.Entity = (*Product)(nil)
 
 const MaxProductPrice uint64 = 10000000
+
+const MinRejectReasonLength = 10
 
 type Product struct {
 	id                string
@@ -145,6 +148,8 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 
 	if reason == "" {
 		reason = "Moderator"
+	} else if utf8.RuneCountInString(reason) < MinRejectReasonLength {
+		return ErrRejectReasonTooShort
 	}
 
 	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductRejected{Name: p.name, RejectionReason: reason, ModeratorID: moderatorID}))
