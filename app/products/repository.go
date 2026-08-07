@@ -241,8 +241,8 @@ func (r *ProductRepository) Unblock(ctx context.Context, productID string, statu
     return nil
 }
 
-// ListFiltered возвращает товары по заданным фильтрам.
-func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64) ([]Product, error) {
+// ListFiltered возвращает товары по заданным фильтрам с сортировкой.
+func (r *ProductRepository) ListFiltered(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error) {
     query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version FROM product WHERE 1 = 1`
     var conditions []string
     var args []interface{}
@@ -269,6 +269,10 @@ func (r *ProductRepository) ListFiltered(ctx context.Context, status string, cat
 
     for _, condition := range conditions {
         query += " AND " + condition
+    }
+
+    if sortBy != "" {
+        query += " ORDER BY " + sortBy + " " + sortOrder
     }
 
     rows, err := r.pool.Query(ctx, query, args...)

@@ -454,7 +454,18 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.ListFiltered(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo)
+    sortBy := ""
+    switch params.SortBy {
+    case "price", "created_at":
+        sortBy = params.SortBy
+    }
+
+    sortOrder := "asc"
+    if params.SortOrder == "desc" {
+        sortOrder = "desc"
+    }
+
+    products, err := s.productRepository.ListFiltered(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, sortBy, sortOrder)
     if err != nil {
         return nil, err
     }
