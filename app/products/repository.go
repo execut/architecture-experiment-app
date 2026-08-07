@@ -253,6 +253,13 @@ func historyRow(id string, eventType string, payload []byte) (domain.HistoryRow,
         }
 
         return domain.HistoryRow{Event: eventType, Quantity: p.Quantity}, nil
+    case "product_price_changed":
+        var p domain.ProductPriceChanged
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return domain.HistoryRow{}, err
+        }
+
+        return domain.HistoryRow{Event: eventType, Price: p.Price}, nil
     default:
         return domain.HistoryRow{ID: id, Event: eventType}, nil
     }

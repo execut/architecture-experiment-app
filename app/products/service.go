@@ -316,9 +316,10 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 			ModeratorID:     row.ModeratorID,
 			Name:            row.Name,
 			ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
-			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
-			Quantity:        row.Quantity,
-		})
+            RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+            Quantity:        row.Quantity,
+            Price:           row.Price,
+        })
 	}
 
 	return result, nil
