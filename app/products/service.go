@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 
-    "architecture-bricks/app/products/domain"
-    "architecture-bricks/contract"
+	"architecture-bricks/app/products/domain"
+	"architecture-bricks/contract"
 
-    "github.com/google/uuid"
-    "github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
@@ -154,6 +154,10 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		return contract.Product{}, mapError(err)
 	}
 
+	return toContractProduct(product), nil
+}
+
+func toContractProduct(product *domain.Product) contract.Product {
 	return contract.Product{
 		ID:              product.ID(),
 		Name:            product.Name(),
@@ -161,11 +165,21 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		Status:          contract.ProductStatus(product.Status()),
 		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
-	}, nil
+	}
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	return nil, nil
+	products, err := s.productRepository.Pending(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+
+	result := make([]contract.Product, 0, len(products))
+	for _, product := range products {
+		result = append(result, toContractProduct(product))
+	}
+
+	return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
@@ -181,28 +195,28 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    if _, err := uuid.Parse(params.ProductID); err != nil {
-        return nil, contract.ErrInvalidProductID
-    }
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return nil, contract.ErrInvalidProductID
+	}
 
-    rows, err := s.productRepository.History(ctx, params.ProductID)
-    if err != nil {
-        return nil, mapError(err)
-    }
+	rows, err := s.productRepository.History(ctx, params.ProductID)
+	if err != nil {
+		return nil, mapError(err)
+	}
 
-    result := make([]contract.ProductHistoryRow, 0, len(rows))
-    for _, row := range rows {
-        result = append(result, contract.ProductHistoryRow{
-            ID:              row.ID,
-            Event:           contract.ProductEvent(row.Event),
-            ModeratorID:     row.ModeratorID,
-            Name:            row.Name,
-            ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
-            RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
-        })
-    }
+	result := make([]contract.ProductHistoryRow, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, contract.ProductHistoryRow{
+			ID:              row.ID,
+			Event:           contract.ProductEvent(row.Event),
+			ModeratorID:     row.ModeratorID,
+			Name:            row.Name,
+			ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
+			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+		})
+	}
 
-    return result, nil
+	return result, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
@@ -223,12 +237,12 @@ func mapError(err error) error {
 		return contract.ErrProductNotFound
 	case errors.Is(err, domain.ErrProductNameNotChanged):
 		return contract.ErrProductNameNotChanged
-    case errors.Is(err, domain.ErrProductAlreadyChanged):
-        return contract.ErrProductAlreadyChanged
-    case errors.Is(err, domain.ErrProductAlreadyApproved):
-        return contract.ErrProductAlreadyApproved
-    case errors.Is(err, domain.ErrProductAlreadyRejected):
-        return contract.ErrProductAlreadyRejected
+	case errors.Is(err, domain.ErrProductAlreadyChanged):
+		return contract.ErrProductAlreadyChanged
+	case errors.Is(err, domain.ErrProductAlreadyApproved):
+		return contract.ErrProductAlreadyApproved
+	case errors.Is(err, domain.ErrProductAlreadyRejected):
+		return contract.ErrProductAlreadyRejected
 	default:
 		return err
 	}

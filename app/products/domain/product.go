@@ -171,3 +171,11 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 func (p *Product) CleanEventList() {
     p.eventList = nil
 }
+
+func (p *Product) Restore(name string, userID string, status string, approveReason string, rejectionReason string) {
+    p.name = name
+    p.userID = userID
+    p.status = status
+    p.approveReason = approveReason
+    p.rejectionReason = rejectionReason
+}

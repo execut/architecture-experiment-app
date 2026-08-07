@@ -157,6 +157,45 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]do
     return result, nil
 }
 
+func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
+    rows, err := r.conn.Query(ctx,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = 'pending'`)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    result := make([]*domain.Product, 0)
+    for rows.Next() {
+        var id, name, userID, status string
+        var approveReason, rejectionReason *string
+        if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason); err != nil {
+            return nil, err
+        }
+
+        product, err := domain.NewProduct(id)
+        if err != nil {
+            return nil, err
+        }
+
+        product.Restore(name, userID, status, strPtr(approveReason), strPtr(rejectionReason))
+        result = append(result, product)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return result, nil
+}
+
+func strPtr(s *string) string {
+    if s == nil {
+        return ""
+    }
+
+    return *s
+}
+
 func historyRow(id string, eventType string, payload []byte) (domain.HistoryRow, error) {
     switch eventType {
     case "product_created":
