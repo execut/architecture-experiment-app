@@ -110,6 +110,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         approveReason = ""
     }
 
+    if product.Status == string(contract.ProductStatusRejected) {
+        newStatus = string(contract.ProductStatusPending)
+        rejectionReason = ""
+    }
+
     if err := s.productRepository.UpdateName(ctx, product.ID, params.Name, newStatus, approveReason, rejectionReason, product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
