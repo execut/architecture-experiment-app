@@ -17,6 +17,7 @@ type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	UpdateName(ctx context.Context, productID string, name string, version int) error
+	Approve(ctx context.Context, productID string, version int) error
 }
 
 type ProductRepository struct {
@@ -45,9 +46,10 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 func (r *ProductRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {
 	var product contract.Product
 	var version int
+	var approveReason *string
 
-	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, version FROM product WHERE id = $1`, productID).
-		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &version)
+	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, approve_reason, version FROM product WHERE id = $1`, productID).
+		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contract.Product{}, 0, contract.ErrProductNotFound
@@ -56,12 +58,30 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 		return contract.Product{}, 0, err
 	}
 
+	if approveReason != nil {
+		product.ApproveReason = contract.ProductApproveReason(*approveReason)
+	}
+
 	return product, version, nil
 }
 
 func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int) error {
 	tag, err := r.pool.Exec(ctx, `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
 		name, productID, version)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	return nil
+}
+
+func (r *ProductRepository) Approve(ctx context.Context, productID string, version int) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
+		contract.ProductStatusApproved, contract.ProductApproveReasonModerator, productID, version)
 	if err != nil {
 		return err
 	}
