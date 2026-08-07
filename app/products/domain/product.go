@@ -123,6 +123,21 @@ func hasValidNameChars(name string) bool {
 	return true
 }
 
+func isPriceJump(oldPrice uint64, newPrice uint64) bool {
+	if oldPrice == 0 {
+		return false
+	}
+
+	var delta uint64
+	if newPrice > oldPrice {
+		delta = newPrice - oldPrice
+	} else {
+		delta = oldPrice - newPrice
+	}
+
+	return delta*100 > oldPrice*30
+}
+
 func (p *Product) Approve(moderatorID string, reason string) error {
 	if p.status == "approved" {
 		return ErrProductAlreadyApproved
@@ -371,6 +386,11 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
 		p.status = "pending"
 		p.version = event.Version()
 	case ProductPriceChanged:
+		if p.price != 0 && isPriceJump(p.price, payload.Price) {
+			p.status = "pending"
+			p.approveReason = ""
+			p.rejectionReason = ""
+		}
 		p.price = payload.Price
 		p.version = event.Version()
 	case ProductQuantityChanged:
