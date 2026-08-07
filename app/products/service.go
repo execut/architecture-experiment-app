@@ -226,7 +226,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 		return mapError(err)
 	}
 
-	err = product.Block(params.ModeratorID)
+	err = product.Block(params.ModeratorID, params.Reason)
 	if err != nil {
 		return mapError(err)
 	}
@@ -382,6 +382,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
 			Quantity:        row.Quantity,
 			Price:           row.Price,
+			Reason:          row.Reason,
 		})
 	}
 

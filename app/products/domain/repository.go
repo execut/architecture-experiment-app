@@ -29,4 +29,5 @@ type HistoryRow struct {
     RejectionReason string
     Quantity        uint64
     Price           uint64
+    Reason          string
 }

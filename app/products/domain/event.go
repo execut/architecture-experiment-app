@@ -53,6 +53,7 @@ type ProductQuantityChanged struct {
 
 type ProductBlocked struct {
     ModeratorID string
+    Reason      string
 }
 
 type ProductUnblocked struct {

@@ -189,12 +189,12 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 	return nil
 }
 
-func (p *Product) Block(moderatorID string) error {
+func (p *Product) Block(moderatorID string, reason string) error {
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
 
-	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductBlocked{ModeratorID: moderatorID}))
+	p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductBlocked{ModeratorID: moderatorID, Reason: reason}))
 
 	return nil
 }
