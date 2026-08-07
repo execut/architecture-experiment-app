@@ -102,7 +102,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    if err := s.productRepository.UpdateName(ctx, product.ID, params.Name, product.Version); err != nil {
+    newStatus := product.Status
+    approveReason := product.ApproveReason
+    rejectionReason := product.RejectionReason
+    if product.Status == string(contract.ProductStatusApproved) {
+        newStatus = string(contract.ProductStatusPending)
+        approveReason = ""
+    }
+
+    if err := s.productRepository.UpdateName(ctx, product.ID, params.Name, newStatus, approveReason, rejectionReason, product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
         }

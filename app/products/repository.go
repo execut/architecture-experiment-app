@@ -87,12 +87,12 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (Product,
 }
 
 // UpdateName обновляет название товара с использованием оптимистичной блокировки.
-func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int) error {
+func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, status string, approveReason string, rejectionReason string, version int) error {
     commandTag, err := r.pool.Exec(ctx, `
         UPDATE product
-        SET name = $1, version = version + 1
-        WHERE id = $2 AND version = $3
-    `, name, productID, version)
+        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
+        WHERE id = $5 AND version = $6
+    `, name, status, approveReason, rejectionReason, productID, version)
 
     if err != nil {
         return err
