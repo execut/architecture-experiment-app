@@ -4,19 +4,44 @@ import (
     "context"
 
     "architecture-bricks/contract"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+	productRepository *ProductRepository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, err
+	}
+
+	productRepository := NewProductRepository(pool)
+
+	return &Service{
+		productRepository: productRepository,
+	}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    return s.productRepository.Create(ctx, params)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
