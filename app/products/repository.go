@@ -58,12 +58,13 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
 // Get возвращает товар по его идентификатору.
 func (r *ProductRepository) Get(ctx context.Context, productID string) (Product, error) {
     var product Product
+    var approveReason *string
 
     err := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, version
+        SELECT id, name, user_id, status, approve_reason, version
         FROM product
         WHERE id = $1
-    `, productID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Version)
+    `, productID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &product.Version)
 
     if errors.Is(err, pgx.ErrNoRows) {
         return Product{}, errProductNotFound
@@ -71,6 +72,10 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (Product,
 
     if err != nil {
         return Product{}, err
+    }
+
+    if approveReason != nil {
+        product.ApproveReason = *approveReason
     }
 
     return product, nil
@@ -83,6 +88,25 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
         SET name = $1, version = version + 1
         WHERE id = $2 AND version = $3
     `, name, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if commandTag.RowsAffected() == 0 {
+        return errProductAlreadyChanged
+    }
+
+    return nil
+}
+
+// Approve обновляет статус и причину одобрения товара с использованием оптимистичной блокировки.
+func (r *ProductRepository) Approve(ctx context.Context, productID string, status string, approveReason string, version int) error {
+    commandTag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET status = $1, approve_reason = $2, version = version + 1
+        WHERE id = $3 AND version = $4
+    `, status, approveReason, productID, version)
 
     if err != nil {
         return err

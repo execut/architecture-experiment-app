@@ -2,9 +2,10 @@ package products
 
 // Product — модель товара.
 type Product struct {
-    ID      string
-    UserID  string
-    Name    string
-    Status  string
-    Version int
+    ID            string
+    UserID        string
+    Name          string
+    Status        string
+    ApproveReason string
+    Version       int
 }

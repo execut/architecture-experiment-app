@@ -94,6 +94,27 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        if errors.Is(err, errProductNotFound) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    if err := s.productRepository.Approve(ctx, product.ID, string(contract.ProductStatusApproved), string(contract.ProductApproveReasonModerator), product.Version); err != nil {
+        if errors.Is(err, errProductAlreadyChanged) {
+            return contract.ErrProductAlreadyChanged
+        }
+
+        return err
+    }
+
     return nil
 }
 
@@ -132,10 +153,11 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     return contract.Product{
-        ID:     product.ID,
-        Name:   product.Name,
-        UserID: product.UserID,
-        Status: contract.ProductStatus(product.Status),
+        ID:            product.ID,
+        Name:          product.Name,
+        UserID:        product.UserID,
+        Status:        contract.ProductStatus(product.Status),
+        ApproveReason: contract.ProductApproveReason(product.ApproveReason),
     }, nil
 }
 
