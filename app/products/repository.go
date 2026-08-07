@@ -31,7 +31,7 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
             if err := r.insertProduct(ctx, product, event); err != nil {
                 return err
             }
-        case domain.ProductUpdated, domain.ProductApproved, domain.ProductRejected, domain.ProductAutoApproved:
+        case domain.ProductUpdated, domain.ProductApproved, domain.ProductRejected, domain.ProductAutoApproved, domain.ProductDeleted, domain.ProductRestored, domain.ProductPriceChanged:
             if err := r.updateProduct(ctx, product, event); err != nil {
                 return err
             }
@@ -64,8 +64,8 @@ func (r *ProductRepository) insertProduct(ctx context.Context, product *domain.P
 
 func (r *ProductRepository) updateProduct(ctx context.Context, product *domain.Product, event eventdomain.Event) error {
     tag, err := r.conn.Exec(ctx,
-        `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
-        product.Name(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), event.Version()-1)
+        `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, price = $5, version = version + 1 WHERE id = $6 AND version = $7`,
+        product.Name(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Price(), product.ID(), event.Version()-1)
     if err != nil {
         return err
     }
@@ -267,6 +267,8 @@ func eventType(payload interface{}) string {
         return "product_deleted"
     case domain.ProductRestored:
         return "product_restored"
+    case domain.ProductPriceChanged:
+        return "product_price_changed"
     default:
         return ""
     }
@@ -318,6 +320,13 @@ func decodeEvent(eventType string, payload []byte, version int64) (eventdomain.E
         return eventdomain.NewEvent(version, p), nil
     case "product_restored":
         var p domain.ProductRestored
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return eventdomain.Event{}, err
+        }
+
+        return eventdomain.NewEvent(version, p), nil
+    case "product_price_changed":
+        var p domain.ProductPriceChanged
         if err := json.Unmarshal(payload, &p); err != nil {
             return eventdomain.Event{}, err
         }

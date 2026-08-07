@@ -136,6 +136,12 @@ func (p *Product) Restore() error {
     return nil
 }
 
+func (p *Product) UpdatePrice(price uint64) error {
+    p.AddAndApplyEvent(eventdomain.NewEvent(p.version+1, ProductPriceChanged{Price: price}))
+
+    return nil
+}
+
 func (p *Product) ID() string {
     return p.id
 }
@@ -218,6 +224,9 @@ func (p *Product) AddAndApplyEvent(event eventdomain.Event) {
         p.version = event.Version()
     case ProductRestored:
         p.status = "pending"
+        p.version = event.Version()
+    case ProductPriceChanged:
+        p.price = payload.Price
         p.version = event.Version()
     }
 
