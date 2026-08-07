@@ -281,9 +281,19 @@ func sortDirection(sortOrder string) string {
     return "ASC"
 }
 
-func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]*domain.Product, error) {
+    var condition string
+    switch searchIn {
+    case "description":
+        condition = "description ILIKE '%' || $1 || '%'"
+    case "name":
+        condition = "name ILIKE '%' || $1 || '%'"
+    default:
+        condition = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+    }
+
     rows, err := r.conn.Query(ctx,
-        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason FROM product WHERE name ILIKE '%' || $1 || '%'`, query)
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason FROM product WHERE `+condition, query)
     if err != nil {
         return nil, err
     }
