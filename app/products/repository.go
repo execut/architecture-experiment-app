@@ -59,12 +59,13 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
 func (r *ProductRepository) Get(ctx context.Context, productID string) (Product, error) {
     var product Product
     var approveReason *string
+    var rejectionReason *string
 
     err := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, approve_reason, version
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
         FROM product
         WHERE id = $1
-    `, productID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &product.Version)
+    `, productID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Version)
 
     if errors.Is(err, pgx.ErrNoRows) {
         return Product{}, errProductNotFound
@@ -76,6 +77,10 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (Product,
 
     if approveReason != nil {
         product.ApproveReason = *approveReason
+    }
+
+    if rejectionReason != nil {
+        product.RejectionReason = *rejectionReason
     }
 
     return product, nil
@@ -100,7 +105,24 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
     return nil
 }
 
-// Approve обновляет статус и причину одобрения товара с использованием оптимистичной блокировки.
+// Reject обновляет статус и причину отклонения товара с использованием оптимистичной блокировки.
+func (r *ProductRepository) Reject(ctx context.Context, productID string, status string, rejectionReason string, version int) error {
+    commandTag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET status = $1, rejection_reason = $2, version = version + 1
+        WHERE id = $3 AND version = $4
+    `, status, rejectionReason, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if commandTag.RowsAffected() == 0 {
+        return errProductAlreadyChanged
+    }
+
+    return nil
+}
 func (r *ProductRepository) Approve(ctx context.Context, productID string, status string, approveReason string, version int) error {
     commandTag, err := r.pool.Exec(ctx, `
         UPDATE product
