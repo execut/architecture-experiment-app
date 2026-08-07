@@ -57,20 +57,55 @@ func (r *ProductRepository) Create(ctx context.Context, product Product) error {
 
 // Get возвращает товар по его идентификатору.
 func (r *ProductRepository) Get(ctx context.Context, productID string) (Product, error) {
-    var product Product
-    var approveReason *string
-    var rejectionReason *string
-
-    err := r.pool.QueryRow(ctx, `
+    product, err := scanProduct(r.pool.QueryRow(ctx, `
         SELECT id, name, user_id, status, approve_reason, rejection_reason, version
         FROM product
         WHERE id = $1
-    `, productID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Version)
+    `, productID))
 
     if errors.Is(err, pgx.ErrNoRows) {
         return Product{}, errProductNotFound
     }
 
+    if err != nil {
+        return Product{}, err
+    }
+
+    return product, nil
+}
+
+// ListByStatus возвращает товары с указанным статусом.
+func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
+        FROM product
+        WHERE status = $1
+    `, status)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []Product
+
+    for rows.Next() {
+        product, err := scanProduct(rows)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
+func scanProduct(row pgx.Row) (Product, error) {
+    var product Product
+    var approveReason *string
+    var rejectionReason *string
+
+    err := row.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Version)
     if err != nil {
         return Product{}, err
     }
