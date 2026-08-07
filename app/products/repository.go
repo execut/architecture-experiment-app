@@ -315,13 +315,13 @@ func scanProduct(row pgx.Row) (Product, error) {    var product Product
     return product, nil
 }
 
-// UpdateName обновляет название товара с использованием оптимистичной блокировки.
-func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, status string, approveReason string, rejectionReason string, version int) error {
+// Update обновляет параметры товара с использованием оптимистичной блокировки.
+func (r *ProductRepository) Update(ctx context.Context, productID string, name string, status string, approveReason string, rejectionReason string, category string, price uint64, quantity uint64, description string, version int) error {
     commandTag, err := r.pool.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
-        WHERE id = $5 AND version = $6
-    `, name, status, approveReason, rejectionReason, productID, version)
+        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, category = $5, price = $6, quantity = $7, description = $8, version = version + 1
+        WHERE id = $9 AND version = $10
+    `, name, status, approveReason, rejectionReason, category, price, quantity, description, productID, version)
 
     if err != nil {
         return err

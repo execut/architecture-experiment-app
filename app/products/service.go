@@ -140,7 +140,28 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     name := normalizeName(params.Name)
-    if product.Name == name {
+
+    category := product.Category
+    if params.NewCategory != nil {
+        category = *params.NewCategory
+    }
+
+    price := product.Price
+    if params.NewPrice != nil {
+        price = *params.NewPrice
+    }
+
+    quantity := product.Quantity
+    if params.NewQuantity != nil {
+        quantity = *params.NewQuantity
+    }
+
+    description := product.Description
+    if params.NewDescription != nil {
+        description = *params.NewDescription
+    }
+
+    if product.Name == name && category == product.Category && price == product.Price && quantity == product.Quantity && description == product.Description {
         return contract.ErrProductNameNotChanged
     }
 
@@ -157,7 +178,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         rejectionReason = ""
     }
 
-    if err := s.productRepository.UpdateName(ctx, product.ID, name, newStatus, approveReason, rejectionReason, product.Version); err != nil {
+    if err := s.productRepository.Update(ctx, product.ID, name, newStatus, approveReason, rejectionReason, category, price, quantity, description, product.Version); err != nil {
         if errors.Is(err, errProductAlreadyChanged) {
             return contract.ErrProductAlreadyChanged
         }
