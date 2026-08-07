@@ -448,8 +448,11 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
 func productHistoryRowFromEvent(event Event) contract.ProductHistoryRow {
     row := contract.ProductHistoryRow{
-        ID:    event.ID,
         Event: contract.ProductEvent(event.Event),
+    }
+
+    if _, hasName := event.Payload["name"]; hasName {
+        row.ID = event.ID
     }
 
     if value, ok := event.Payload["name"].(string); ok {
@@ -466,6 +469,14 @@ func productHistoryRowFromEvent(event Event) contract.ProductHistoryRow {
 
     if value, ok := event.Payload["rejection_reason"].(string); ok {
         row.RejectionReason = contract.ProductRejectionReason(value)
+    }
+
+    if value, ok := event.Payload["price"].(float64); ok {
+        row.Price = uint64(value)
+    }
+
+    if value, ok := event.Payload["quantity"].(float64); ok {
+        row.Quantity = uint64(value)
     }
 
     return row
