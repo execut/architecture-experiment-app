@@ -5,6 +5,7 @@ import (
     "errors"
     "strings"
     "time"
+    "unicode"
 
     "architecture-bricks/contract"
 
@@ -44,6 +45,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     name := normalizeName(params.Name)
     if name == "" {
         return contract.ErrProductNameRequired
+    }
+
+    if len([]rune(name)) > 200 {
+        return contract.ErrProductNameTooLong
+    }
+
+    if !isValidName(name) {
+        return contract.ErrProductNameInvalidChars
     }
 
     if params.RequirePriceQuantity {
@@ -101,6 +110,18 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
+}
+
+func isValidName(name string) bool {
+    for _, r := range name {
+        if unicode.IsLetter(r) || unicode.IsDigit(r) || r == ' ' {
+            continue
+        }
+
+        return false
+    }
+
+    return true
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
