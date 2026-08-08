@@ -254,6 +254,41 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]contract.Product, e
     return products, rows.Err()
 }
 
+func (r *ProductRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1 ORDER BY created_at ASC`,
+        status,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+
+    for rows.Next() {
+        var product contract.Product
+        var approveReason *string
+        var rejectionReason *string
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason); err != nil {
+            return nil, err
+        }
+
+        if approveReason != nil {
+            product.ApproveReason = contract.ProductApproveReason(*approveReason)
+        }
+
+        if rejectionReason != nil {
+            product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at ASC`,
