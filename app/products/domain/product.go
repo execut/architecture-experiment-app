@@ -123,12 +123,12 @@ func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error 
     return nil
 }
 
-func (p *Product) Delete() error {
+func (p *Product) Delete(reason string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
     }
 
-    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductDeleted{}))
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductDeleted{Reason: reason}))
 
     return nil
 }

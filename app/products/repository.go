@@ -578,6 +578,15 @@ func (r *repository) mapHistoryRecord(eventID string, eventName string, payload 
         }
 
         record.Reason = data.Reason
+    case "product_deleted":
+        var data struct {
+            Reason string
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Reason = data.Reason
     }
 
     return record, nil
