@@ -97,6 +97,8 @@ func mapProductError(err error) error {
 		return contract.ErrSelfModeration
 	case errors.Is(err, domain.ErrRejectReasonTooShort):
 		return contract.ErrRejectReasonTooShort
+	case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+		return contract.ErrSecondRejectReasonTooShort
 	default:
 		return err
 	}
@@ -200,7 +202,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapProductError(err)
 	}
 
-	if err := product.Reject(params.ModeratorID, params.Reason); err != nil {
+	events, err := s.products.ListEvents(ctx, params.ProductID, domain.EventProductRejected, "", "")
+	if err != nil {
+		return mapProductError(err)
+	}
+
+	if err := product.Reject(params.ModeratorID, params.Reason, len(events)); err != nil {
 		return mapProductError(err)
 	}
 

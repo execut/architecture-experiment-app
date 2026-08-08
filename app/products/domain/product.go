@@ -8,25 +8,26 @@ import (
 )
 
 var (
-	ErrInvalidProductID        = errors.New("invalid product id")
-	ErrInvalidUserID           = errors.New("invalid user id")
-	ErrProductNameRequired     = errors.New("product name is required")
-	ErrProductAlreadyExists    = errors.New("product already exists")
-	ErrProductNotFound         = errors.New("product not found")
-	ErrProductNameNotChanged   = errors.New("product name has not changed")
-	ErrProductAlreadyChanged   = errors.New("product already changed by other request")
-	ErrProductAlreadyApproved  = errors.New("product already approved")
-	ErrProductAlreadyRejected  = errors.New("product already rejected")
-	ErrProductAlreadyDeleted   = errors.New("product already deleted")
-	ErrProductNotDeleted       = errors.New("product not deleted")
-	ErrProductNotBlocked       = errors.New("product not blocked")
-	ErrProductBlocked          = errors.New("product blocked")
-	ErrProductPriceRequired    = errors.New("product price is required")
-	ErrProductQuantityRequired = errors.New("product quantity is required")
-	ErrProductNameTooLong      = errors.New("product name too long")
-	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
-	ErrSelfModeration          = errors.New("cannot moderate own product")
-	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
+	ErrInvalidProductID           = errors.New("invalid product id")
+	ErrInvalidUserID              = errors.New("invalid user id")
+	ErrProductNameRequired        = errors.New("product name is required")
+	ErrProductAlreadyExists       = errors.New("product already exists")
+	ErrProductNotFound            = errors.New("product not found")
+	ErrProductNameNotChanged      = errors.New("product name has not changed")
+	ErrProductAlreadyChanged      = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved     = errors.New("product already approved")
+	ErrProductAlreadyRejected     = errors.New("product already rejected")
+	ErrProductAlreadyDeleted      = errors.New("product already deleted")
+	ErrProductNotDeleted          = errors.New("product not deleted")
+	ErrProductNotBlocked          = errors.New("product not blocked")
+	ErrProductBlocked             = errors.New("product blocked")
+	ErrProductPriceRequired       = errors.New("product price is required")
+	ErrProductQuantityRequired    = errors.New("product quantity is required")
+	ErrProductNameTooLong         = errors.New("product name too long")
+	ErrProductPriceExceeded       = errors.New("product price exceeds maximum")
+	ErrSelfModeration             = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort       = errors.New("reject reason must be at least 10 characters")
+	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 )
 
 const (
@@ -234,13 +235,17 @@ func (p *Product) Approve(moderatorID, reason string) error {
 }
 
 // Reject отклоняет товар модератором.
-func (p *Product) Reject(moderatorID, reason string) error {
+func (p *Product) Reject(moderatorID, reason string, previousRejections int) error {
 	if p.status == "rejected" {
 		return ErrProductAlreadyRejected
 	}
 
 	if reason == "" {
 		reason = RejectionReasonModerator
+	} else if previousRejections > 0 {
+		if len(reason) < 50 {
+			return ErrSecondRejectReasonTooShort
+		}
 	} else if len(reason) < 10 {
 		return ErrRejectReasonTooShort
 	}
