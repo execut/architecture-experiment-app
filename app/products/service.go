@@ -747,5 +747,28 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    var totalCreated, totalApproved, totalRejected uint64
+
+    err := s.pool.QueryRow(ctx,
+        `SELECT
+            COUNT(*) FILTER (WHERE created_at >= $1::date AND created_at <= $2::date),
+            COUNT(*) FILTER (WHERE status = $3 AND created_at >= $1::date AND created_at <= $2::date),
+            COUNT(*) FILTER (WHERE status = $4 AND created_at >= $1::date AND created_at <= $2::date)
+         FROM product`,
+        params.DateFrom,
+        params.DateTo,
+        contract.ProductStatusApproved,
+        contract.ProductStatusRejected,
+    ).Scan(&totalCreated, &totalApproved, &totalRejected)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    return contract.ModerationStats{
+        PeriodStart:   params.DateFrom,
+        PeriodEnd:     params.DateTo,
+        TotalCreated:  totalCreated,
+        TotalApproved: totalApproved,
+        TotalRejected: totalRejected,
+    }, nil
 }
