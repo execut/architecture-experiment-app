@@ -102,6 +102,25 @@ func TestProductAutoApprove(t *testing.T) {
     })
 }
 
+func TestProductApproveAlreadyApproved(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_approve_approved_then_already_approved_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Approve()
+        require.NoError(t, err)
+
+        err = product.Approve()
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
+        require.Equal(t, 2, product.Version)
+    })
+}
+
 func TestProductNewProductErrors(t *testing.T) {
     t.Parallel()
 

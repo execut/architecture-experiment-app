@@ -73,6 +73,10 @@ func (p *Product) UpdateName(name string) error {
 }
 
 func (p *Product) Approve() error {
+    if p.Status == ProductStatusApproved {
+        return ErrProductAlreadyApproved
+    }
+
     p.Status = ProductStatusApproved
     p.ApproveReason = ProductApproveReasonModerator
     p.Version++
