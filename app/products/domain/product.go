@@ -7,12 +7,16 @@ import (
     versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 )
 
-var ErrProductAlreadyExists = errors.New("product already exists")
+var (
+    ErrProductAlreadyExists = errors.New("product already exists")
+    ErrProductNotFound      = errors.New("product not found")
+)
 
 type Product struct {
     id      ProductID
     userID  UserID
     name    Name
+    status  ProductStatus
     version versiondomain.Version
     events  []domain.Event
 }
@@ -22,6 +26,7 @@ var _ domain.Entity = (*Product)(nil)
 func NewProduct(id ProductID) *Product {
     return &Product{
         id:      id,
+        status:  ProductStatusPending,
         version: versiondomain.NewInitialVersion(),
     }
 }
@@ -59,6 +64,10 @@ func (p *Product) Name() Name {
 
 func (p *Product) UserID() UserID {
     return p.userID
+}
+
+func (p *Product) Status() ProductStatus {
+    return p.status
 }
 
 func (p *Product) Version() versiondomain.Version {

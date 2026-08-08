@@ -7,6 +7,7 @@ import (
 
     "architecture-bricks/app/products/domain"
     eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+    versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 
     "github.com/google/uuid"
     "github.com/jackc/pgx/v5"
@@ -69,8 +70,7 @@ func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *doma
     return nil
 }
 
-func (r *repository) insertEvent(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
-    payload, err := json.Marshal(event.Payload())
+func (r *repository) insertEvent(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {    payload, err := json.Marshal(event.Payload())
     if err != nil {
         return err
     }
@@ -93,4 +93,42 @@ func eventName(event eventdomain.Event) string {
     default:
         return "unknown"
     }
+}
+
+func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*domain.Product, error) {
+    var name, userID, status string
+    var version int
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT name, user_id, status, version
+        FROM product
+        WHERE id = $1`,
+        productID.String()).Scan(&name, &userID, &status, &version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return nil, domain.ErrProductNotFound
+    }
+    if err != nil {
+        return nil, err
+    }
+
+    product := domain.NewProduct(productID)
+
+    ver, err := versiondomain.NewVersion(version)
+    if err != nil {
+        return nil, err
+    }
+
+    domainName, err := domain.NewName(name)
+    if err != nil {
+        return nil, err
+    }
+
+    domainUserID, err := domain.NewUserID(userID)
+    if err != nil {
+        return nil, err
+    }
+
+    product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductCreated{Name: domainName, UserID: domainUserID}))
+
+    return product, nil
 }
