@@ -146,7 +146,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapProductError(err)
 	}
 
-	if err := product.Reject(params.ModeratorID); err != nil {
+	if err := product.Reject(params.ModeratorID, params.Reason); err != nil {
 		return mapProductError(err)
 	}
 
@@ -155,7 +155,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 	}
 
 	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
-		domain.EventProductRejected, params.ModeratorID, product.Name(), "", domain.RejectionReasonModerator,
+		domain.EventProductRejected, params.ModeratorID, product.Name(), "", product.RejectionReason(),
 	)); err != nil {
 		return err
 	}

@@ -141,13 +141,17 @@ func (p *Product) Approve(moderatorID, reason string) error {
 }
 
 // Reject отклоняет товар модератором.
-func (p *Product) Reject(moderatorID string) error {
+func (p *Product) Reject(moderatorID, reason string) error {
 	if p.status == "rejected" {
 		return ErrProductAlreadyRejected
 	}
 
+	if reason == "" {
+		reason = RejectionReasonModerator
+	}
+
 	p.status = "rejected"
-	p.rejectionReason = "Moderator"
+	p.rejectionReason = reason
 	p.version++
 
 	return nil
