@@ -27,6 +27,7 @@ var (
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong     = errors.New("product name too long")
 	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
+	ErrSelfModeration         = errors.New("cannot moderate own product")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -228,6 +229,9 @@ func (p *Product) Approve(moderatorID string, reason string) error {
 	moderator, err := uuid.Parse(moderatorID)
 	if err != nil {
 		return ErrInvalidModeratorID
+	}
+	if moderator.String() == p.userID.String() {
+		return ErrSelfModeration
 	}
 
 	reason = strings.TrimSpace(reason)
