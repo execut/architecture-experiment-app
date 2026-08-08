@@ -186,6 +186,13 @@ func (p *Product) AutoApprove() {
 	p.approveReason = ApproveReasonAuto
 	p.version++
 }
+// ChangePrice изменяет цену товара.
+func (p *Product) ChangePrice(price uint64) error {
+	p.price = price
+	p.version++
+
+	return nil
+}
 
 // Delete удаляет товар.
 func (p *Product) Delete() error {

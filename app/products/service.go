@@ -110,7 +110,20 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
-    return nil
+	product, err := s.products.FindByID(ctx, params.ProductID)
+	if err != nil {
+		return mapProductError(err)
+	}
+
+	if err := product.ChangePrice(params.Price); err != nil {
+		return mapProductError(err)
+	}
+
+	if err := s.products.Update(ctx, product); err != nil {
+		return mapProductError(err)
+	}
+
+	return nil
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
