@@ -96,6 +96,18 @@ func TestProductReject(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrInvalidUserID)
 		require.Empty(t, product.EventList())
 	})
+
+	t.Run("when_reject_already_rejected_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Reject(uuid.NewString(), "Moderator"))
+		require.Len(t, product.EventList(), 1)
+
+		err = product.Reject(uuid.NewString(), "Moderator")
+
+		require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
+		require.Len(t, product.EventList(), 1, "повторное отклонение не должно добавлять событие")
+	})
 }
 
 func TestProductApprove(t *testing.T) {

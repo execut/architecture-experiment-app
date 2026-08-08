@@ -19,6 +19,7 @@ var (
 	ErrProductNotFound        = errors.New("product not found")
 	ErrProductAlreadyChanged  = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
+	ErrProductAlreadyRejected = errors.New("product already rejected")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -116,6 +117,9 @@ func (p *Product) AutoApprove(reason string) error {
 // Reject отклоняет товар модератором. Если id модератора некорректен,
 // возвращает ошибку и не порождает событие.
 func (p *Product) Reject(moderatorID, reason string) error {
+	if p.status == "rejected" {
+		return ErrProductAlreadyRejected
+	}
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
