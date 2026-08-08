@@ -268,6 +268,17 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 			if ct.RowsAffected() == 0 {
 				return domain.ErrProductAlreadyChanged
 			}
+		case domain.ProductUnblocked:
+			ct, err := tx.Exec(ctx,
+				`UPDATE product SET status = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+				string(product.Status()), product.ID(), event.Version()-1,
+			)
+			if err != nil {
+				return err
+			}
+			if ct.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
 		}
 
 		eventPayload, err := json.Marshal(event.Payload())
@@ -315,6 +326,8 @@ func eventName(payload interface{}) string {
 		return string(domain.EventProductQuantityChanged)
 	case domain.ProductBlocked:
 		return string(domain.EventProductBlocked)
+	case domain.ProductUnblocked:
+		return string(domain.EventProductUnblocked)
 	default:
 		return ""
 	}

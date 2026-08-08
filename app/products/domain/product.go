@@ -21,6 +21,7 @@ var (
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 	ErrProductNotDeleted      = errors.New("product not deleted")
 	ErrProductAlreadyBlocked  = errors.New("product already blocked")
+	ErrProductNotBlocked      = errors.New("product not blocked")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -265,6 +266,23 @@ func (p *Product) Block(moderatorID string) error {
 	return nil
 }
 
+func (p *Product) Unblock(moderatorID string) error {
+	if p.status != ProductStatusBlocked {
+		return ErrProductNotBlocked
+	}
+
+	moderator, err := uuid.Parse(moderatorID)
+	if err != nil {
+		return ErrInvalidModeratorID
+	}
+
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductUnblocked{
+		ModeratorID: moderator.String(),
+	}))
+
+	return nil
+}
+
 func (p *Product) addAndApplyEvent(event pkgdomain.Event) {
 	p.version = event.Version()
 	p.events = append(p.events, event)
@@ -306,6 +324,8 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.quantity = payload.Quantity
 	case ProductBlocked:
 		p.status = ProductStatusBlocked
+	case ProductUnblocked:
+		p.status = ProductStatusPending
 	}
 }
 
