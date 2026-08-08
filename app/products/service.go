@@ -305,6 +305,22 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+    var status contract.ProductStatus
+    err := s.pool.QueryRow(ctx,
+        `SELECT status FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&status)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    if status == contract.ProductStatusDeleted {
+        return contract.ErrProductAlreadyDeleted
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product
          SET status = $1, deleted_at = $2, updated_at = $2
