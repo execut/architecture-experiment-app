@@ -282,13 +282,29 @@ func (p *Product) ChangeQuantity(quantity uint64) error {
 	return nil
 }
 
-// ChangePrice изменяет цену товара.
-func (p *Product) ChangePrice(price uint64) error {
-	if price > MaxProductPrice {
+// ChangePrice изменяет цену товара. При изменении более чем на 30% товар
+// возвращается на модерацию независимо от текущего статуса.
+func (p *Product) ChangePrice(newPrice uint64) error {
+	if newPrice > MaxProductPrice {
 		return ErrProductPriceExceeded
 	}
 
-	p.price = price
+	if p.price > 0 && newPrice != p.price {
+		change := uint64(0)
+		if newPrice > p.price {
+			change = newPrice - p.price
+		} else {
+			change = p.price - newPrice
+		}
+
+		if change > (p.price*30)/100 {
+			p.status = "pending"
+			p.approveReason = ""
+			p.rejectionReason = ""
+		}
+	}
+
+	p.price = newPrice
 	p.version++
 
 	return nil
