@@ -45,17 +45,40 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product.Create(name, userID)
 
     if err := s.repository.Save(ctx, product); err != nil {
-        if errors.Is(err, domain.ErrProductAlreadyExists) {
-            return contract.ErrProductAlreadyExists
-        }
-
-        return err
+        return s.mapErr(err)
     }
 
     return nil
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := domain.NewUserID(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    name, err := domain.NewName(params.Name)
+    if err != nil {
+        return contract.ErrProductNameRequired
+    }
+
+    product, err := s.repository.Load(ctx, productID)
+    if err != nil {
+        return s.mapErr(err)
+    }
+
+    if err := product.UpdateName(name); err != nil {
+        return s.mapErr(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapErr(err)
+    }
+
     return nil
 }
 
@@ -99,11 +122,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
     product, err := s.repository.Load(ctx, productID)
     if err != nil {
-        if errors.Is(err, domain.ErrProductNotFound) {
-            return contract.Product{}, contract.ErrProductNotFound
-        }
-
-        return contract.Product{}, err
+        return contract.Product{}, s.mapErr(err)
     }
 
     return contract.Product{
@@ -112,6 +131,21 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         UserID: product.UserID().String(),
         Status: contract.ProductStatus(product.Status()),
     }, nil
+}
+
+func (s *Service) mapErr(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrProductAlreadyExists):
+        return contract.ErrProductAlreadyExists
+    case errors.Is(err, domain.ErrProductNotFound):
+        return contract.ErrProductNotFound
+    case errors.Is(err, domain.ErrProductNameNotChanged):
+        return contract.ErrProductNameNotChanged
+    case errors.Is(err, domain.ErrProductAlreadyChanged):
+        return contract.ErrProductAlreadyChanged
+    default:
+        return err
+    }
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

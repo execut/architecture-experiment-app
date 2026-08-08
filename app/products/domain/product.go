@@ -10,6 +10,8 @@ import (
 var (
     ErrProductAlreadyExists = errors.New("product already exists")
     ErrProductNotFound      = errors.New("product not found")
+    ErrProductNameNotChanged = errors.New("product name has not changed")
+    ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 type Product struct {
@@ -35,11 +37,24 @@ func (p *Product) Create(name Name, userID UserID) {
     p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductCreated{Name: name, UserID: userID}))
 }
 
+func (p *Product) UpdateName(name Name) error {
+    if p.name == name {
+        return ErrProductNameNotChanged
+    }
+
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductUpdated{Name: name}))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event domain.Event) {
     switch payload := event.Payload().(type) {
     case ProductCreated:
         p.name = payload.Name
         p.userID = payload.UserID
+        p.version = event.Version()
+    case ProductUpdated:
+        p.name = payload.Name
         p.version = event.Version()
     }
 

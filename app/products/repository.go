@@ -34,11 +34,18 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
         _ = tx.Rollback(ctx)
     }()
 
-    if err := r.insertProduct(ctx, tx, product); err != nil {
-        return err
-    }
-
     for _, event := range product.EventList() {
+        switch event.Payload().(type) {
+        case domain.ProductCreated:
+            if err := r.insertProduct(ctx, tx, product); err != nil {
+                return err
+            }
+        case domain.ProductUpdated:
+            if err := r.updateProduct(ctx, tx, product); err != nil {
+                return err
+            }
+        }
+
         if err := r.insertEvent(ctx, tx, product, event); err != nil {
             return err
         }
@@ -53,46 +60,23 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
     return nil
 }
 
-func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product) error {
-    _, err := tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, version)
-        VALUES ($1, $2, $3, 'pending', $4)`,
-        product.ID().String(), product.Name().String(), product.UserID().String(), product.Version().Value())
-    if err != nil {
-        var pgErr *pgconn.PgError
-        if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-            return domain.ErrProductAlreadyExists
-        }
+func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *domain.Product) error {
+    oldVersion := product.Version().Value() - 1
 
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET name = $1, version = version + 1
+        WHERE id = $2 AND version = $3`,
+        product.Name().String(), product.ID().String(), oldVersion)
+    if err != nil {
         return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
     }
 
     return nil
-}
-
-func (r *repository) insertEvent(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {    payload, err := json.Marshal(event.Payload())
-    if err != nil {
-        return err
-    }
-
-    _, err = tx.Exec(ctx, `
-        INSERT INTO event (id, entry_id, event, payload)
-        VALUES ($1, $2, $3, $4)`,
-        uuid.NewString(), product.ID().String(), eventName(event), payload)
-    if err != nil {
-        return err
-    }
-
-    return nil
-}
-
-func eventName(event eventdomain.Event) string {
-    switch event.Payload().(type) {
-    case domain.ProductCreated:
-        return "product_created"
-    default:
-        return "unknown"
-    }
 }
 
 func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*domain.Product, error) {
@@ -129,6 +113,52 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     }
 
     product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductCreated{Name: domainName, UserID: domainUserID}))
+    product.CleanEventList()
 
     return product, nil
+}
+
+func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product) error {
+    _, err := tx.Exec(ctx, `
+        INSERT INTO product (id, name, user_id, status, version)
+        VALUES ($1, $2, $3, 'pending', $4)`,
+        product.ID().String(), product.Name().String(), product.UserID().String(), product.Version().Value())
+    if err != nil {
+        var pgErr *pgconn.PgError
+        if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+            return domain.ErrProductAlreadyExists
+        }
+
+        return err
+    }
+
+    return nil
+}
+
+func (r *repository) insertEvent(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
+    payload, err := json.Marshal(event.Payload())
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), product.ID().String(), eventName(event), payload)
+    if err != nil {
+        return err
+    }
+
+    return nil
+}
+
+func eventName(event eventdomain.Event) string {
+    switch event.Payload().(type) {
+    case domain.ProductCreated:
+        return "product_created"
+    case domain.ProductUpdated:
+        return "product_updated"
+    default:
+        return "unknown"
+    }
 }
