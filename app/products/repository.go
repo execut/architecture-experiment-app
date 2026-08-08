@@ -385,8 +385,8 @@ func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]c
     return products, rows.Err()
 }
 
-func (r *ProductRepository) List(ctx context.Context, status contract.ProductStatus, category string) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category FROM product WHERE 1 = 1`
+func (r *ProductRepository) List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]contract.Product, error) {
+    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price FROM product WHERE 1 = 1`
     var args []interface{}
 
     if status != "" {
@@ -397,6 +397,16 @@ func (r *ProductRepository) List(ctx context.Context, status contract.ProductSta
     if category != "" {
         args = append(args, category)
         query += ` AND category = $` + strconv.Itoa(len(args))
+    }
+
+    if priceFrom > 0 {
+        args = append(args, priceFrom)
+        query += ` AND price >= $` + strconv.Itoa(len(args))
+    }
+
+    if priceTo > 0 {
+        args = append(args, priceTo)
+        query += ` AND price <= $` + strconv.Itoa(len(args))
     }
 
     query += ` ORDER BY created_at ASC`
@@ -414,7 +424,7 @@ func (r *ProductRepository) List(ctx context.Context, status contract.ProductSta
         var approveReason *string
         var rejectionReason *string
 
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price); err != nil {
             return nil, err
         }
 
