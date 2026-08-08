@@ -465,6 +465,32 @@ func (r *ProductRepository) List(
     return products, rows.Err()
 }
 
+func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error) {
+    var stats contract.ModerationStats
+
+    err := r.pool.QueryRow(ctx,
+        `SELECT
+             COUNT(*) FILTER (WHERE event = $1),
+             COUNT(*) FILTER (WHERE event = $2),
+             COUNT(*) FILTER (WHERE event = $3)
+         FROM event
+         WHERE created_at >= $4::timestamptz AND created_at <= $5::timestamptz`,
+        contract.EventProductCreated,
+        contract.EventProductApproved,
+        contract.EventProductRejected,
+        dateFrom,
+        dateTo,
+    ).Scan(&stats.TotalCreated, &stats.TotalApproved, &stats.TotalRejected)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    stats.PeriodStart = dateFrom
+    stats.PeriodEnd = dateTo
+
+    return stats, nil
+}
+
 func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at ASC`,

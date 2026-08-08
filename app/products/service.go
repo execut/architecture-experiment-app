@@ -329,5 +329,5 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    return s.productRepository.ModerationStatistics(ctx, params.DateFrom, params.DateTo)
 }
