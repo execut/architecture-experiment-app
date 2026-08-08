@@ -51,6 +51,8 @@ type ProductDeleted struct{}
 
 type ProductRestored struct{}
 
-type ProductBlocked struct{}
+type ProductBlocked struct {
+    Reason string
+}
 
 type ProductUnblocked struct{}

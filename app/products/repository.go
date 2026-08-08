@@ -569,6 +569,15 @@ func (r *repository) mapHistoryRecord(eventID string, eventName string, payload 
         }
 
         record.Price, _ = domain.NewPrice(data.Price)
+    case "product_blocked":
+        var data struct {
+            Reason string
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Reason = data.Reason
     }
 
     return record, nil

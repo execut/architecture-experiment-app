@@ -43,4 +43,5 @@ type HistoryRecord struct {
     RejectionReason RejectionReason
     Price           Price
     Quantity        Quantity
+    Reason          string
 }

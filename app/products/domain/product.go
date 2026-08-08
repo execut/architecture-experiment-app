@@ -143,12 +143,12 @@ func (p *Product) Restore() error {
     return nil
 }
 
-func (p *Product) Block() error {
+func (p *Product) Block(reason string) error {
     if p.status == ProductStatusBlocked {
         return ErrProductAlreadyBlocked
     }
 
-    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductBlocked{}))
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductBlocked{Reason: reason}))
 
     return nil
 }
