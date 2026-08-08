@@ -29,8 +29,8 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	_, err = tx.Exec(ctx,
-		`INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
-		product.ID(), product.Name(), product.UserID(), string(product.Status()), product.Version(),
+		`INSERT INTO product (id, name, user_id, status, approve_reason, version) VALUES ($1, $2, $3, $4, $5, $6)`,
+		product.ID(), product.Name(), product.UserID(), string(product.Status()), string(product.ApproveReason()), product.Version(),
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -166,7 +166,57 @@ func eventName(payload interface{}) string {
 		return string(domain.EventProductApproved)
 	case domain.ProductRejected:
 		return string(domain.EventProductRejected)
+	case domain.ProductAutoApproved:
+		return string(domain.EventProductAutoApproved)
 	default:
 		return ""
 	}
+}
+
+func (r *ProductRepository) History(ctx context.Context, productID string) ([]domain.HistoryRow, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var history []domain.HistoryRow
+	for rows.Next() {
+		var eventType string
+		var payload []byte
+		if err := rows.Scan(&eventType, &payload); err != nil {
+			return nil, err
+		}
+
+		row, err := parseHistoryRow(eventType, payload)
+		if err != nil {
+			return nil, err
+		}
+		history = append(history, row)
+	}
+
+	return history, rows.Err()
+}
+
+func parseHistoryRow(eventType string, payload []byte) (domain.HistoryRow, error) {
+	row := domain.HistoryRow{EventType: domain.ProductEvent(eventType)}
+
+	switch row.EventType {
+	case domain.EventProductCreated:
+		var p domain.ProductCreated
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return row, err
+		}
+		row.Name = p.Name
+	case domain.EventProductAutoApproved:
+		var p domain.ProductAutoApproved
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return row, err
+		}
+		row.Name = p.Name
+		row.ApproveReason = p.ApproveReason
+	}
+
+	return row, nil
 }

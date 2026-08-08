@@ -35,6 +35,7 @@ type ProductApproveReason string
 
 const (
 	ProductApproveReasonModerator ProductApproveReason = "Moderator"
+	ProductApproveReasonAuto      ProductApproveReason = "Auto"
 )
 
 type ProductRejectionReason string
@@ -105,7 +106,23 @@ func (p *Product) Create(name string) error {
 		Name:      name,
 	}))
 
+	if autoApproveName(name) {
+		p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoApproved{
+			Name:          name,
+			ApproveReason: ProductApproveReasonAuto,
+		}))
+	}
+
 	return nil
+}
+
+func autoApproveName(name string) bool {
+	switch name {
+	case "Кот", "Собака":
+		return true
+	default:
+		return false
+	}
 }
 
 func (p *Product) UpdateName(name string) error {
@@ -177,6 +194,9 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 	case ProductRejected:
 		p.status = ProductStatusRejected
 		p.rejectionReason = ProductRejectionReasonModerator
+	case ProductAutoApproved:
+		p.status = ProductStatusApproved
+		p.approveReason = payload.ApproveReason
 	}
 }
 
