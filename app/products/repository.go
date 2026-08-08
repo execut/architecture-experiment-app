@@ -395,7 +395,7 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]contract.Product, e
 }
 
 func (r *ProductRepository) List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	query := `SELECT id, name, user_id, status, category, approve_reason, rejection_reason FROM product`
+	query := `SELECT id, name, user_id, status, category, price, approve_reason, rejection_reason FROM product`
 	conditions := []string{}
 	args := []any{}
 
@@ -407,6 +407,16 @@ func (r *ProductRepository) List(ctx context.Context, params contract.ListProduc
 	if params.Category != "" {
 		args = append(args, params.Category)
 		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+
+	if params.PriceFrom > 0 {
+		args = append(args, params.PriceFrom)
+		conditions = append(conditions, fmt.Sprintf("price >= $%d", len(args)))
+	}
+
+	if params.PriceTo > 0 {
+		args = append(args, params.PriceTo)
+		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
 	}
 
 	if len(conditions) > 0 {
@@ -427,7 +437,7 @@ func (r *ProductRepository) List(ctx context.Context, params contract.ListProduc
 		var approveReason *string
 		var rejectionReason *string
 
-		if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &approveReason, &rejectionReason); err != nil {
+		if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &approveReason, &rejectionReason); err != nil {
 			return nil, err
 		}
 
