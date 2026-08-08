@@ -25,6 +25,7 @@ var (
 	ErrProductNameTooLong     = errors.New("product name too long")
 	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 	ErrSelfModeration         = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
 )
 
 const (
@@ -223,6 +224,8 @@ func (p *Product) Reject(moderatorID, reason string) error {
 
 	if reason == "" {
 		reason = RejectionReasonModerator
+	} else if len(reason) < 10 {
+		return ErrRejectReasonTooShort
 	}
 
 	p.status = "rejected"
