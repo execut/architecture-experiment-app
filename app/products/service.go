@@ -194,15 +194,20 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
     var name string
+    var status contract.ProductStatus
     err := s.pool.QueryRow(ctx,
-        `SELECT name FROM product WHERE id = $1`,
+        `SELECT name, status FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&name)
+    ).Scan(&name, &status)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
     if err != nil {
         return err
+    }
+
+    if status == contract.ProductStatusApproved {
+        return contract.ErrProductAlreadyApproved
     }
 
     tag, err := s.pool.Exec(ctx,
