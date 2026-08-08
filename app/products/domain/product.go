@@ -22,6 +22,8 @@ var (
 	ErrProductNotDeleted      = errors.New("product not deleted")
 	ErrProductAlreadyBlocked  = errors.New("product already blocked")
 	ErrProductNotBlocked      = errors.New("product not blocked")
+	ErrProductPriceRequired   = errors.New("product price is required")
+	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -109,10 +111,17 @@ func LoadProduct(productID string, name string, userID string, category string, 
 	}, nil
 }
 
-func (p *Product) Create(name string, category string, price uint64, quantity uint64, lowStock uint64) error {
+func (p *Product) Create(name string, category string, price uint64, quantity uint64, lowStock uint64, requirePriceQuantity bool) error {
 	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
+	}
+
+	if requirePriceQuantity && price == 0 {
+		return ErrProductPriceRequired
+	}
+	if requirePriceQuantity && quantity == 0 {
+		return ErrProductQuantityRequired
 	}
 
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
