@@ -8,19 +8,21 @@ import (
 )
 
 var (
-    ErrProductAlreadyExists = errors.New("product already exists")
-    ErrProductNotFound      = errors.New("product not found")
+    ErrProductAlreadyExists  = errors.New("product already exists")
+    ErrProductNotFound       = errors.New("product not found")
     ErrProductNameNotChanged = errors.New("product name has not changed")
     ErrProductAlreadyChanged = errors.New("product already changed by other request")
+    ErrProductAlreadyApproved = errors.New("product already approved")
 )
 
 type Product struct {
-    id      ProductID
-    userID  UserID
-    name    Name
-    status  ProductStatus
-    version versiondomain.Version
-    events  []domain.Event
+    id            ProductID
+    userID        UserID
+    name          Name
+    status        ProductStatus
+    approveReason ApproveReason
+    version       versiondomain.Version
+    events        []domain.Event
 }
 
 var _ domain.Entity = (*Product)(nil)
@@ -47,6 +49,16 @@ func (p *Product) UpdateName(name Name) error {
     return nil
 }
 
+func (p *Product) Approve(reason ApproveReason) error {
+    if p.status != ProductStatusPending {
+        return ErrProductAlreadyApproved
+    }
+
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductApproved{Reason: reason}))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event domain.Event) {
     switch payload := event.Payload().(type) {
     case ProductCreated:
@@ -55,6 +67,10 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.version = event.Version()
     case ProductUpdated:
         p.name = payload.Name
+        p.version = event.Version()
+    case ProductApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = payload.Reason
         p.version = event.Version()
     }
 
@@ -83,6 +99,10 @@ func (p *Product) UserID() UserID {
 
 func (p *Product) Status() ProductStatus {
     return p.status
+}
+
+func (p *Product) ApproveReason() ApproveReason {
+    return p.approveReason
 }
 
 func (p *Product) Version() versiondomain.Version {

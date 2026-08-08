@@ -8,3 +8,7 @@ type ProductCreated struct {
 type ProductUpdated struct {
     Name Name
 }
+
+type ProductApproved struct {
+    Reason ApproveReason
+}

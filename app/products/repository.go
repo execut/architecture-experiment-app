@@ -40,7 +40,7 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.insertProduct(ctx, tx, product); err != nil {
                 return err
             }
-        case domain.ProductUpdated:
+        case domain.ProductUpdated, domain.ProductApproved:
             if err := r.updateProduct(ctx, tx, product); err != nil {
                 return err
             }
@@ -65,9 +65,9 @@ func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *doma
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET name = $1, version = version + 1
-        WHERE id = $2 AND version = $3`,
-        product.Name().String(), product.ID().String(), oldVersion)
+        SET name = $1, status = $2, approve_reason = $3, version = version + 1
+        WHERE id = $4 AND version = $5`,
+        product.Name().String(), string(product.Status()), approveReasonValue(product), product.ID().String(), oldVersion)
     if err != nil {
         return err
     }
@@ -79,15 +79,25 @@ func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *doma
     return nil
 }
 
+func approveReasonValue(product *domain.Product) *string {
+    reason := string(product.ApproveReason())
+    if reason == "" {
+        return nil
+    }
+
+    return &reason
+}
+
 func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*domain.Product, error) {
     var name, userID, status string
+    var approveReason *string
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, status, version
+        SELECT name, user_id, status, approve_reason, version
         FROM product
         WHERE id = $1`,
-        productID.String()).Scan(&name, &userID, &status, &version)
+        productID.String()).Scan(&name, &userID, &status, &approveReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -113,6 +123,16 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     }
 
     product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductCreated{Name: domainName, UserID: domainUserID}))
+
+    if approveReason != nil {
+        reason, err := domain.NewApproveReason(*approveReason)
+        if err != nil {
+            return nil, err
+        }
+
+        product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductApproved{Reason: reason}))
+    }
+
     product.CleanEventList()
 
     return product, nil
@@ -158,6 +178,8 @@ func eventName(event eventdomain.Event) string {
         return "product_created"
     case domain.ProductUpdated:
         return "product_updated"
+    case domain.ProductApproved:
+        return "product_approved"
     default:
         return "unknown"
     }
