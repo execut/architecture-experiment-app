@@ -11,11 +11,13 @@ import (
 var _ pkgdomain.Entity = (*Product)(nil)
 
 var (
-	ErrInvalidProductID     = errors.New("invalid product id")
-	ErrInvalidUserID        = errors.New("invalid user id")
-	ErrProductNameRequired  = errors.New("product name is required")
-	ErrProductAlreadyExists = errors.New("product already exists")
-	ErrProductNotFound      = errors.New("product not found")
+	ErrInvalidProductID      = errors.New("invalid product id")
+	ErrInvalidUserID         = errors.New("invalid user id")
+	ErrProductNameRequired   = errors.New("product name is required")
+	ErrProductNameNotChanged = errors.New("product name has not changed")
+	ErrProductAlreadyExists  = errors.New("product already exists")
+	ErrProductNotFound       = errors.New("product not found")
+	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -68,6 +70,20 @@ func (p *Product) UserID() string {
 	return p.userID
 }
 
+// UpdateName изменяет название товара. Если название не изменилось, возвращает
+// бизнес-ошибку и не порождает событие.
+func (p *Product) UpdateName(name string) error {
+	if name == p.name {
+		return ErrProductNameNotChanged
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductUpdated{
+		Name: name,
+	}))
+
+	return nil
+}
+
 func (p *Product) Status() string {
 	return p.status
 }
@@ -95,6 +111,8 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 	switch payload := event.Payload().(type) {
 	case ProductCreated:
 		p.userID = payload.UserID
+		p.name = payload.Name
+	case ProductUpdated:
 		p.name = payload.Name
 	}
 }

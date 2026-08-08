@@ -56,10 +56,33 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 			if err := r.createProduct(ctx, entity); err != nil {
 				return err
 			}
+		case domain.ProductUpdated:
+			if err := r.updateProduct(ctx, entity); err != nil {
+				return err
+			}
 		}
 	}
 
 	entity.CleanEventList()
+
+	return nil
+}
+
+func (r *Repository) updateProduct(ctx context.Context, entity *domain.Product) error {
+	const query = `UPDATE product SET name = $1, version = version + 1
+		WHERE id = $2 AND version = $3`
+
+	cmd, err := r.pool.Exec(ctx, query,
+		entity.Name(),
+		entity.ID(),
+		entity.Version()-1,
+	)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
 
 	return nil
 }

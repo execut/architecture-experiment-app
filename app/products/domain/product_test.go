@@ -41,6 +41,31 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "pending", product.Status())
 		require.Equal(t, int64(1), product.Version())
 	})
+
+	t.Run("when_update_name_then_name_updated", func(t *testing.T) {
+		err := product.UpdateName("Tea")
+
+		require.NoError(t, err)
+		require.Equal(t, "Tea", product.Name())
+		require.Equal(t, int64(2), product.Version())
+		require.Len(t, product.EventList(), 2)
+	})
+}
+
+func TestProductUpdateName(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_name_unchanged_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName))
+		require.Len(t, product.EventList(), 1)
+
+		err = product.UpdateName(testProductName)
+
+		require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+		require.Len(t, product.EventList(), 1, "UpdateName не должен добавлять событие")
+	})
 }
 
 func TestNewProduct(t *testing.T) {

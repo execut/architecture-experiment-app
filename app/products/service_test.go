@@ -48,6 +48,20 @@ func TestProductLifecycle(t *testing.T) {
 			Status: contract.ProductStatusPending,
 		}, product)
 	})
+
+	t.Run("when_update_name_then_name_updated", func(t *testing.T) {
+		err := service.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Tea",
+		})
+
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, "Tea", product.Name)
+	})
 }
 
 func TestGetProductNotFound(t *testing.T) {
@@ -60,6 +74,47 @@ func TestGetProductNotFound(t *testing.T) {
 	_, err = service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
 
 	require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestUpdateProductErrors(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Coffee",
+	})
+	require.NoError(t, err)
+
+	t.Run("when_name_unchanged_then_error", func(t *testing.T) {
+		err := service.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Coffee",
+		})
+
+		require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+	})
+
+	t.Run("when_product_not_found_then_error", func(t *testing.T) {
+		err := service.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: uuid.NewString(),
+			UserID:    userID,
+			Name:      "NewName",
+		})
+
+		require.ErrorIs(t, err, contract.ErrProductNotFound)
+	})
 }
 
 func TestCreateProductAlreadyExists(t *testing.T) {
@@ -102,7 +157,6 @@ func TestServiceStubMethods(t *testing.T) {
 	productID := uuid.NewString()
 
 	t.Run("when_call_stub_mutating_methods_then_no_error", func(t *testing.T) {
-		require.NoError(t, service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "x"}))
 		require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: userID}))
