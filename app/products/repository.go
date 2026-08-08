@@ -270,8 +270,15 @@ func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) 
 	return items, nil
 }
 
-func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status FROM product WHERE status = $1`, string(domain.StatusPending))
+func (r *postgresRepository) Pending(ctx context.Context, page, limit uint64) ([]domain.Product, error) {
+	query := `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status FROM product WHERE status = $1`
+	args := []interface{}{string(domain.StatusPending)}
+	if limit > 0 {
+		query += ` ORDER BY created_at LIMIT $2 OFFSET $3`
+		args = append(args, limit, (page-1)*limit)
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
