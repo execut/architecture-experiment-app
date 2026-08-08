@@ -92,7 +92,7 @@ func (p *Product) MarkPersisted() {
 	p.persisted = true
 }
 
-func (p *Product) Restore(name, userID string, status ProductStatus, version int64) {
+func (p *Product) RestoreState(name, userID string, status ProductStatus, version int64) {
 	p.name = name
 	p.userID = userID
 	p.status = status
@@ -161,6 +161,12 @@ func (p *Product) Delete() error {
 	return nil
 }
 
+func (p *Product) Restore() error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRestored{}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
 }
@@ -221,6 +227,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.version = event.Version()
 	case ProductDeleted:
 		p.status = StatusDeleted
+		p.version = event.Version()
+	case ProductRestored:
+		p.status = StatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
 		p.version = event.Version()
 	}
 }

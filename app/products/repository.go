@@ -129,6 +129,12 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 				return err
 			}
 			product.AddAndApplyEvent(pkgdomain.NewEvent(version, deleted))
+		case domain.EventProductRestored:
+			var restored domain.ProductRestored
+			if err := json.Unmarshal(payload, &restored); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, restored))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -229,7 +235,7 @@ func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, err
 		if err != nil {
 			return nil, err
 		}
-		product.Restore(name, userID, domain.ProductStatus(status), 1)
+		product.RestoreState(name, userID, domain.ProductStatus(status), 1)
 		products = append(products, *product)
 	}
 	if err := rows.Err(); err != nil {
@@ -253,6 +259,8 @@ func eventName(payload interface{}) string {
 		return domain.EventProductAutoApproved
 	case domain.ProductDeleted:
 		return domain.EventProductDeleted
+	case domain.ProductRestored:
+		return domain.EventProductRestored
 	}
 
 	return ""
