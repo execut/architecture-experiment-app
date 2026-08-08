@@ -51,8 +51,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
+    quantity, err := domain.NewQuantity(params.Quantity)
+    if err != nil {
+        return err
+    }
+
     product := domain.NewProduct(productID)
-    product.Create(name, userID, category, price)
+    product.Create(name, userID, category, price, quantity)
 
     if product.ShouldAutoApprove() {
         product.AutoApprove(domain.ApproveReasonAuto)
@@ -253,6 +258,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         UserID:          product.UserID().String(),
         Category:        product.Category().String(),
         Price:           product.Price().Value(),
+        Quantity:        product.Quantity().Value(),
         Status:          contract.ProductStatus(product.Status()),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
