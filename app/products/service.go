@@ -67,6 +67,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     params.Name = s.normalizeName(params.Name)
 
+    if len(params.Name) > 200 {
+        return contract.ErrProductNameTooLong
+    }
+
     if params.RequirePriceQuantity {
         if params.Price <= 0 {
             return contract.ErrProductPriceRequired
