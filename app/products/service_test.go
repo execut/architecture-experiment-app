@@ -332,6 +332,28 @@ func TestService_UpdateProduct(t *testing.T) {
 
         require.NoError(t, err)
     })
+
+    t.Run("when_update_rejected_product_name_then_returns_to_pending", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Name: "Old", Status: contract.ProductStatusRejected}, 2, nil)
+        repo.EXPECT().UpdateName(gomock.Any(), productID, 2, "New", contract.ProductStatusPending).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "New",
+        })
+
+        require.NoError(t, err)
+    })
 }
 
 func TestService_ApproveProduct(t *testing.T) {

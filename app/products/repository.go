@@ -114,7 +114,8 @@ func (r *postgresProductRepository) GetWithVersion(ctx context.Context, productI
 func (r *postgresProductRepository) UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error {
     tag, err := r.pool.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = NULL, version = version + 1, updated_at = NOW()
+        SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL,
+            version = version + 1, updated_at = NOW()
         WHERE id = $3 AND version = $4`, name, newStatus, productID, version)
 
     if err != nil {
