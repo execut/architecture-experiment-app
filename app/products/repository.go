@@ -240,6 +240,36 @@ func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, 
 	}{Name: entity.Name(), UserID: entity.UserID()})
 }
 
+// Pending возвращает товары, ожидающие модерации.
+func (r *Repository) Pending(ctx context.Context) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product WHERE status = 'pending' ORDER BY created_at ASC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []domain.Product
+	for rows.Next() {
+		var id, name, userID, status, approveReason, rejectionReason string
+		var version int64
+		if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
+			return nil, err
+		}
+
+		p, err := domain.NewProduct(id)
+		if err != nil {
+			return nil, err
+		}
+		p.Restore(name, userID, status, approveReason, rejectionReason, version)
+		products = append(products, *p)
+	}
+
+	return products, rows.Err()
+}
+
 func (r *Repository) insertEvent(ctx context.Context, productID, eventName string, payload interface{}) error {
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {

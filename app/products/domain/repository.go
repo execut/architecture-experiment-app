@@ -18,4 +18,5 @@ type Repository interface {
 	Load(ctx context.Context, entity *Product) error
 	Save(ctx context.Context, entity *Product) error
 	History(ctx context.Context, productID string) ([]HistoryItem, error)
+	Pending(ctx context.Context) ([]Product, error)
 }

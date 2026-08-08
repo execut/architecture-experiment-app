@@ -390,6 +390,47 @@ func TestProductHistoryInvalidID(t *testing.T) {
 	require.ErrorIs(t, err, contract.ErrInvalidProductID)
 }
 
+func TestPendingProducts(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	pendingID := uuid.NewString()
+	approvedID := uuid.NewString()
+	rejectedID := uuid.NewString()
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, pendingID)
+		cleanupProduct(ctx, approvedID)
+		cleanupProduct(ctx, rejectedID)
+	})
+
+	for _, id := range []string{pendingID, approvedID, rejectedID} {
+		err := service.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: id,
+			UserID:    userID,
+			Name:      "List",
+		})
+		require.NoError(t, err)
+	}
+
+	err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID})
+	require.NoError(t, err)
+
+	err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: moderatorID})
+	require.NoError(t, err)
+
+	products, err := service.PendingProducts(ctx, contract.PendingProducts{})
+	require.NoError(t, err)
+
+	require.Contains(t, products, contract.Product{ID: pendingID, Name: "List", UserID: userID, Status: contract.ProductStatusPending})
+	require.NotContains(t, products, contract.Product{ID: approvedID, Name: "List", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+	require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "List", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {
