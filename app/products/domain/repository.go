@@ -7,4 +7,5 @@ type Repository interface {
 	GetByID(ctx context.Context, productID string) (*Product, error)
 	Update(ctx context.Context, product *Product) error
 	History(ctx context.Context, productID string) ([]HistoryRow, error)
+	ListPending(ctx context.Context) ([]*Product, error)
 }

@@ -89,6 +89,39 @@ func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*dom
 	return domain.LoadProduct(id, name, userID, domain.ProductStatus(status), domain.ProductApproveReason(approveReason), domain.ProductRejectionReason(rejectionReason), version)
 }
 
+func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = 'pending' ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []*domain.Product
+	for rows.Next() {
+		var (
+			id              string
+			name            string
+			userID          string
+			status          string
+			approveReason   string
+			rejectionReason string
+			version         int64
+		)
+		if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
+			return nil, err
+		}
+
+		product, err := domain.LoadProduct(id, name, userID, domain.ProductStatus(status), domain.ProductApproveReason(approveReason), domain.ProductRejectionReason(rejectionReason), version)
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
+}
+
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
