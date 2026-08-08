@@ -144,6 +144,10 @@ func (p *Product) Restore() error {
 }
 
 func (p *Product) Block(reason string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     if p.status == ProductStatusBlocked {
         return ErrProductAlreadyBlocked
     }
