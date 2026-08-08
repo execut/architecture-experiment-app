@@ -33,15 +33,19 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapDomainError(err)
     }
 
-    if err := product.Create(params.Name, params.UserID); err != nil {
-        return mapDomainError(err)
-    }
+	if err := product.Create(params.Name, params.UserID); err != nil {
+		return mapDomainError(err)
+	}
 
-    if err := s.repository.Save(ctx, product); err != nil {
-        return mapDomainError(err)
-    }
+	if err := product.AutoApprove(); err != nil {
+		return mapDomainError(err)
+	}
 
-    return nil
+	if err := s.repository.Save(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
+	return nil
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -168,7 +172,31 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+	if _, err := domain.NewProduct(params.ProductID); err != nil {
+		return nil, mapDomainError(err)
+	}
+
+	items, err := s.repository.LoadHistory(ctx, params.ProductID)
+	if err != nil {
+		return nil, err
+	}
+
+	rows := make([]contract.ProductHistoryRow, 0, len(items))
+	for _, item := range items {
+		rows = append(rows, contract.ProductHistoryRow{
+			Event:           contract.ProductEvent(item.Event),
+			ModeratorID:     item.ModeratorID,
+			Name:            item.Name,
+			ApproveReason:   contract.ProductApproveReason(item.ApproveReason),
+			RejectionReason: contract.ProductRejectionReason(item.RejectionReason),
+			Price:           item.Price,
+			Quantity:        item.Quantity,
+			Category:        item.Category,
+			Reason:          item.Reason,
+		})
+	}
+
+	return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

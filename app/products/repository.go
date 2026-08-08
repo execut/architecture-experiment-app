@@ -57,7 +57,7 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 			return err
 		}
 
-		_, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		_, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1, $2, $3, $4, clock_timestamp())`,
 			uuid.NewString(), product.ID(), eventName(event.Payload()), payload)
 		if err != nil {
 			return err
@@ -117,6 +117,12 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 				return err
 			}
 			product.AddAndApplyEvent(pkgdomain.NewEvent(version, rejected))
+		case domain.EventProductAutoApproved:
+			var auto domain.ProductAutoApproved
+			if err := json.Unmarshal(payload, &auto); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, auto))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -133,6 +139,71 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 	return nil
 }
 
+func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) ([]domain.ProductHistoryItem, error) {
+	rows, err := r.pool.Query(ctx, `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []domain.ProductHistoryItem
+	name := ""
+	for rows.Next() {
+		var eventType string
+		var payload []byte
+		if err := rows.Scan(&eventType, &payload); err != nil {
+			return nil, err
+		}
+
+		item := domain.ProductHistoryItem{Event: eventType}
+		switch eventType {
+		case domain.EventProductCreated:
+			var created domain.ProductCreated
+			if err := json.Unmarshal(payload, &created); err != nil {
+				return nil, err
+			}
+			name = created.Name
+			item.Name = name
+		case domain.EventProductUpdated:
+			var updated domain.ProductNameUpdated
+			if err := json.Unmarshal(payload, &updated); err != nil {
+				return nil, err
+			}
+			name = updated.Name
+			item.Name = name
+		case domain.EventProductApproved:
+			var approved domain.ProductApproved
+			if err := json.Unmarshal(payload, &approved); err != nil {
+				return nil, err
+			}
+			item.ModeratorID = approved.ModeratorID
+			item.Name = name
+			item.ApproveReason = approved.ApproveReason
+		case domain.EventProductAutoApproved:
+			var auto domain.ProductAutoApproved
+			if err := json.Unmarshal(payload, &auto); err != nil {
+				return nil, err
+			}
+			item.Name = name
+			item.ApproveReason = auto.ApproveReason
+		case domain.EventProductRejected:
+			var rejected domain.ProductRejected
+			if err := json.Unmarshal(payload, &rejected); err != nil {
+				return nil, err
+			}
+			item.ModeratorID = rejected.ModeratorID
+			item.Name = name
+			item.RejectionReason = rejected.RejectionReason
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return items, nil
+}
+
 func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.ProductCreated:
@@ -143,6 +214,8 @@ func eventName(payload interface{}) string {
 		return domain.EventProductApproved
 	case domain.ProductRejected:
 		return domain.EventProductRejected
+	case domain.ProductAutoApproved:
+		return domain.EventProductAutoApproved
 	}
 
 	return ""

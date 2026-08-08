@@ -115,6 +115,16 @@ func (p *Product) Reject(moderatorID string) error {
 	return nil
 }
 
+func (p *Product) AutoApprove() error {
+	if p.name != "Кот" && p.name != "Собака" {
+		return nil
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoApproved{ApproveReason: ApproveReasonAuto}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
 }
@@ -157,6 +167,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		approved := event.Payload().(ProductApproved)
 		p.status = StatusApproved
 		p.approveReason = approved.ApproveReason
+		p.version = event.Version()
+	case ProductAutoApproved:
+		auto := event.Payload().(ProductAutoApproved)
+		p.status = StatusApproved
+		p.approveReason = auto.ApproveReason
 		p.version = event.Version()
 	case ProductRejected:
 		rejected := event.Payload().(ProductRejected)
