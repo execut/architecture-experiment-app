@@ -1,15 +1,17 @@
 package domain
 
+import "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
+
 type Event struct {
-    version int64
+    version domain.Version
     payload interface{}
 }
 
-func NewEvent(version int64, payload interface{}) Event {
+func NewEvent(version domain.Version, payload interface{}) Event {
     return Event{version: version, payload: payload}
 }
 
-func (e Event) Version() int64 {
+func (e Event) Version() domain.Version {
     return e.version
 }
 

@@ -1,0 +1,96 @@
+package products
+
+import (
+    "context"
+    "encoding/json"
+    "errors"
+
+    "architecture-bricks/app/products/domain"
+    eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+
+    "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
+    "github.com/jackc/pgx/v5/pgconn"
+    "github.com/jackc/pgx/v5/pgxpool"
+)
+
+type repository struct {
+    pool *pgxpool.Pool
+}
+
+var _ domain.Repository = (*repository)(nil)
+
+func newRepository(pool *pgxpool.Pool) *repository {
+    return &repository{pool: pool}
+}
+
+func (r *repository) Save(ctx context.Context, product *domain.Product) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    if err := r.insertProduct(ctx, tx, product); err != nil {
+        return err
+    }
+
+    for _, event := range product.EventList() {
+        if err := r.insertEvent(ctx, tx, product, event); err != nil {
+            return err
+        }
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    product.CleanEventList()
+
+    return nil
+}
+
+func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product) error {
+    _, err := tx.Exec(ctx, `
+        INSERT INTO product (id, name, user_id, status, version)
+        VALUES ($1, $2, $3, 'pending', $4)`,
+        product.ID().String(), product.Name().String(), product.UserID().String(), product.Version().Value())
+    if err != nil {
+        var pgErr *pgconn.PgError
+        if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+            return domain.ErrProductAlreadyExists
+        }
+
+        return err
+    }
+
+    return nil
+}
+
+func (r *repository) insertEvent(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
+    payload, err := json.Marshal(event.Payload())
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), product.ID().String(), eventName(event), payload)
+    if err != nil {
+        return err
+    }
+
+    return nil
+}
+
+func eventName(event eventdomain.Event) string {
+    switch event.Payload().(type) {
+    case domain.ProductCreated:
+        return "product_created"
+    default:
+        return "unknown"
+    }
+}

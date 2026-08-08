@@ -1,0 +1,66 @@
+package domain
+
+import (
+    "errors"
+
+    "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+    versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
+)
+
+var ErrProductAlreadyExists = errors.New("product already exists")
+
+type Product struct {
+    id      ProductID
+    userID  UserID
+    name    Name
+    version versiondomain.Version
+    events  []domain.Event
+}
+
+var _ domain.Entity = (*Product)(nil)
+
+func NewProduct(id ProductID) *Product {
+    return &Product{
+        id:      id,
+        version: versiondomain.NewInitialVersion(),
+    }
+}
+
+func (p *Product) Create(name Name, userID UserID) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductCreated{Name: name, UserID: userID}))
+}
+
+func (p *Product) AddAndApplyEvent(event domain.Event) {
+    switch payload := event.Payload().(type) {
+    case ProductCreated:
+        p.name = payload.Name
+        p.userID = payload.UserID
+        p.version = event.Version()
+    }
+
+    p.events = append(p.events, event)
+}
+
+func (p *Product) EventList() []domain.Event {
+    return p.events
+}
+
+func (p *Product) CleanEventList() {
+    p.events = nil
+}
+
+func (p *Product) ID() ProductID {
+    return p.id
+}
+
+func (p *Product) Name() Name {
+    return p.name
+}
+
+func (p *Product) UserID() UserID {
+    return p.userID
+}
+
+func (p *Product) Version() versiondomain.Version {
+    return p.version
+}

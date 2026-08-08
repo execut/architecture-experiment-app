@@ -2,20 +2,56 @@ package products
 
 import (
     "context"
+    "errors"
 
+    "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
+
+    "github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    repository domain.Repository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    pool, err := pgxpool.New(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{repository: newRepository(pool)}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    userID, err := domain.NewUserID(params.UserID)
+    if err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    name, err := domain.NewName(params.Name)
+    if err != nil {
+        return contract.ErrProductNameRequired
+    }
+
+    product := domain.NewProduct(productID)
+    product.Create(name, userID)
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        if errors.Is(err, domain.ErrProductAlreadyExists) {
+            return contract.ErrProductAlreadyExists
+        }
+
+        return err
+    }
+
     return nil
 }
 
