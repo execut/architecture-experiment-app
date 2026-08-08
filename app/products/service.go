@@ -305,6 +305,21 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+    tag, err := s.pool.Exec(ctx,
+        `UPDATE product
+         SET status = $1, deleted_at = $2, updated_at = $2
+         WHERE id = $3`,
+        contract.ProductStatusDeleted,
+        time.Now(),
+        params.ProductID,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductNotFound
+    }
+
     return nil
 }
 
