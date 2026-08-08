@@ -251,3 +251,39 @@ func TestProductUpdateApprovedResetsToPending(t *testing.T) {
 		require.Equal(t, "New", product.Name().String())
 	})
 }
+
+func TestProductUpdateRejectedResetsToPending(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_update_rejected_product_name_then_pending", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		moderatorID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Old")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID)
+		err = product.Reject(moderatorID)
+		require.NoError(t, err)
+		require.Equal(t, domain.StatusRejected, product.Status())
+
+		newName, err := domain.NewName("New")
+		require.NoError(t, err)
+
+		err = product.UpdateName(newName)
+
+		require.NoError(t, err)
+		require.Equal(t, domain.StatusPending, product.Status())
+		require.Empty(t, product.RejectionReason())
+		require.Equal(t, "New", product.Name().String())
+	})
+}

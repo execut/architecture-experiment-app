@@ -147,9 +147,13 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.status = payload.Status
 	case EventProductUpdated:
 		p.name = payload.Name
-		if p.status == StatusApproved {
+		switch p.status {
+		case StatusApproved:
 			p.status = StatusPending
 			p.approveReason = ""
+		case StatusRejected:
+			p.status = StatusPending
+			p.rejectionReason = ""
 		}
 	case EventProductApproved:
 		p.status = StatusApproved
