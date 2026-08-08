@@ -14,6 +14,14 @@ type ProductUpdated struct {
     Name Name
 }
 
+type ProductCategoryChanged struct {
+    Category Category
+}
+
+type ProductDescriptionChanged struct {
+    Description Description
+}
+
 type ProductPriceChanged struct {
     Price Price
 }

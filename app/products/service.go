@@ -110,6 +110,38 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return s.mapErr(err)
     }
 
+    if params.NewCategory != nil {
+        category, err := domain.NewCategory(*params.NewCategory)
+        if err != nil {
+            return err
+        }
+        product.UpdateCategory(category)
+    }
+
+    if params.NewPrice != nil {
+        price, err := domain.NewPrice(*params.NewPrice)
+        if err != nil {
+            return err
+        }
+        product.UpdatePrice(price)
+    }
+
+    if params.NewQuantity != nil {
+        quantity, err := domain.NewQuantity(*params.NewQuantity)
+        if err != nil {
+            return err
+        }
+        product.UpdateQuantity(quantity)
+    }
+
+    if params.NewDescription != nil {
+        description, err := domain.NewDescription(*params.NewDescription)
+        if err != nil {
+            return err
+        }
+        product.UpdateDescription(description)
+    }
+
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapErr(err)
     }

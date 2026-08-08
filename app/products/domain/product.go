@@ -71,6 +71,14 @@ func (p *Product) UpdatePrice(price Price) {
     p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductPriceChanged{Price: price}))
 }
 
+func (p *Product) UpdateCategory(category Category) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductCategoryChanged{Category: category}))
+}
+
+func (p *Product) UpdateDescription(description Description) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductDescriptionChanged{Description: description}))
+}
+
 func (p *Product) UpdateQuantity(quantity Quantity) {
     p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductQuantityChanged{Quantity: quantity}))
 }
@@ -179,6 +187,12 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.version = event.Version()
     case ProductPriceChanged:
         p.price = payload.Price
+        p.version = event.Version()
+    case ProductCategoryChanged:
+        p.category = payload.Category
+        p.version = event.Version()
+    case ProductDescriptionChanged:
+        p.description = payload.Description
         p.version = event.Version()
     case ProductQuantityChanged:
         p.quantity = payload.Quantity
