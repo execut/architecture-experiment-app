@@ -218,6 +218,43 @@ func TestServiceStubMethods(t *testing.T) {
 	})
 }
 
+func TestCreateProductAutoApprove(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	for _, name := range []string{"Кот", "Собака"} {
+		productID := uuid.NewString()
+		userID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, productID)
+		})
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      name,
+		})
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusApproved, product.Status)
+		require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+
+		history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+		require.NoError(t, err)
+		require.Len(t, history, 2)
+		require.Equal(t, contract.EventProductCreated, history[0].Event)
+		require.Equal(t, name, history[0].Name)
+		require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+		require.Equal(t, name, history[1].Name)
+		require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+	}
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

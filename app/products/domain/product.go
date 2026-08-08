@@ -98,6 +98,15 @@ func (p *Product) RejectionReason() string {
 	return p.rejectionReason
 }
 
+// AutoApprove автоматически одобряет товар.
+func (p *Product) AutoApprove(reason string) error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoApproved{
+		Reason: reason,
+	}))
+
+	return nil
+}
+
 // Reject отклоняет товар модератором. Если id модератора некорректен,
 // возвращает ошибку и не порождает событие.
 func (p *Product) Reject(moderatorID, reason string) error {
@@ -162,6 +171,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 	case ProductRejected:
 		p.status = "rejected"
 		p.rejectionReason = payload.Reason
+	case ProductAutoApproved:
+		p.status = "approved"
+		p.approveReason = payload.Reason
 	}
 }
 

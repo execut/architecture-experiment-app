@@ -72,6 +72,15 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "Moderator", product.RejectionReason())
 		require.Equal(t, int64(4), product.Version())
 	})
+
+	t.Run("when_auto_approve_then_product_approved", func(t *testing.T) {
+		err := product.AutoApprove("Auto")
+
+		require.NoError(t, err)
+		require.Equal(t, "approved", product.Status())
+		require.Equal(t, "Auto", product.ApproveReason())
+		require.Equal(t, int64(5), product.Version())
+	})
 }
 
 func TestProductReject(t *testing.T) {

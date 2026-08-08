@@ -37,6 +37,12 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return s.mapper.Map(err)
 	}
 
+	if params.Name == autoApproveCatName || params.Name == autoApproveDogName {
+		if err := product.AutoApprove(string(contract.ProductApproveReasonAuto)); err != nil {
+			return s.mapper.Map(err)
+		}
+	}
+
 	err = s.repo.Save(ctx, product)
 	if err != nil {
 		return s.mapper.Map(err)
@@ -44,6 +50,11 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
 	return nil
 }
+
+const (
+	autoApproveCatName = "Кот"
+	autoApproveDogName = "Собака"
+)
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
 	product, err := domain.NewProduct(params.ProductID)
@@ -164,7 +175,23 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-	return nil, nil
+	items, err := s.repo.History(ctx, params.ProductID)
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	rows := make([]contract.ProductHistoryRow, 0, len(items))
+	for _, item := range items {
+		rows = append(rows, contract.ProductHistoryRow{
+			ID:              item.ID,
+			Event:           contract.ProductEvent(item.Event),
+			Name:            item.Name,
+			ApproveReason:   contract.ProductApproveReason(item.ApproveReason),
+			RejectionReason: contract.ProductRejectionReason(item.RejectionReason),
+		})
+	}
+
+	return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

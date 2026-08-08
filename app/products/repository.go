@@ -2,8 +2,10 @@ package products
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -51,21 +53,26 @@ func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
 // их список.
 func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 	for _, event := range entity.EventList() {
+		version := event.Version()
 		switch event.Payload().(type) {
 		case domain.ProductCreated:
-			if err := r.createProduct(ctx, entity); err != nil {
+			if err := r.createProduct(ctx, entity, version); err != nil {
 				return err
 			}
 		case domain.ProductUpdated:
-			if err := r.updateProduct(ctx, entity); err != nil {
+			if err := r.updateProduct(ctx, entity, version); err != nil {
 				return err
 			}
 		case domain.ProductApproved:
-			if err := r.approveProduct(ctx, entity); err != nil {
+			if err := r.approveProduct(ctx, entity, version); err != nil {
 				return err
 			}
 		case domain.ProductRejected:
-			if err := r.rejectProduct(ctx, entity); err != nil {
+			if err := r.rejectProduct(ctx, entity, version); err != nil {
+				return err
+			}
+		case domain.ProductAutoApproved:
+			if err := r.autoApproveProduct(ctx, entity, version); err != nil {
 				return err
 			}
 		}
@@ -76,14 +83,52 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 	return nil
 }
 
-func (r *Repository) updateProduct(ctx context.Context, entity *domain.Product) error {
+// History возвращает историю событий товара.
+func (r *Repository) History(ctx context.Context, productID string) ([]domain.HistoryItem, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
+		productID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []domain.HistoryItem
+	for rows.Next() {
+		var id, eventName string
+		var payloadBytes []byte
+		if err := rows.Scan(&id, &eventName, &payloadBytes); err != nil {
+			return nil, err
+		}
+
+		var payload struct {
+			Name            string
+			ApproveReason   string
+			RejectionReason string
+		}
+		_ = json.Unmarshal(payloadBytes, &payload)
+
+		items = append(items, domain.HistoryItem{
+			ID:              id,
+			Event:           eventName,
+			Name:            payload.Name,
+			ApproveReason:   payload.ApproveReason,
+			RejectionReason: payload.RejectionReason,
+		})
+	}
+
+	return items, rows.Err()
+}
+
+func (r *Repository) updateProduct(ctx context.Context, entity *domain.Product, version int64) error {
 	const query = `UPDATE product SET name = $1, version = version + 1
 		WHERE id = $2 AND version = $3`
 
 	cmd, err := r.pool.Exec(ctx, query,
 		entity.Name(),
 		entity.ID(),
-		entity.Version()-1,
+		version-1,
 	)
 	if err != nil {
 		return err
@@ -92,17 +137,19 @@ func (r *Repository) updateProduct(ctx context.Context, entity *domain.Product) 
 		return domain.ErrProductAlreadyChanged
 	}
 
-	return nil
+	return r.insertEvent(ctx, entity.ID(), "product_updated", struct {
+		Name string
+	}{Name: entity.Name()})
 }
 
-func (r *Repository) approveProduct(ctx context.Context, entity *domain.Product) error {
+func (r *Repository) approveProduct(ctx context.Context, entity *domain.Product, version int64) error {
 	const query = `UPDATE product SET status = 'approved', approve_reason = $1,
 		version = version + 1 WHERE id = $2 AND version = $3`
 
 	cmd, err := r.pool.Exec(ctx, query,
 		entity.ApproveReason(),
 		entity.ID(),
-		entity.Version()-1,
+		version-1,
 	)
 	if err != nil {
 		return err
@@ -111,17 +158,20 @@ func (r *Repository) approveProduct(ctx context.Context, entity *domain.Product)
 		return domain.ErrProductAlreadyChanged
 	}
 
-	return nil
+	return r.insertEvent(ctx, entity.ID(), "product_approved", struct {
+		Name          string
+		ApproveReason string
+	}{Name: entity.Name(), ApproveReason: entity.ApproveReason()})
 }
 
-func (r *Repository) rejectProduct(ctx context.Context, entity *domain.Product) error {
+func (r *Repository) rejectProduct(ctx context.Context, entity *domain.Product, version int64) error {
 	const query = `UPDATE product SET status = 'rejected', rejection_reason = $1,
 		version = version + 1 WHERE id = $2 AND version = $3`
 
 	cmd, err := r.pool.Exec(ctx, query,
 		entity.RejectionReason(),
 		entity.ID(),
-		entity.Version()-1,
+		version-1,
 	)
 	if err != nil {
 		return err
@@ -130,10 +180,35 @@ func (r *Repository) rejectProduct(ctx context.Context, entity *domain.Product) 
 		return domain.ErrProductAlreadyChanged
 	}
 
-	return nil
+	return r.insertEvent(ctx, entity.ID(), "product_rejected", struct {
+		Name            string
+		RejectionReason string
+	}{Name: entity.Name(), RejectionReason: entity.RejectionReason()})
 }
 
-func (r *Repository) createProduct(ctx context.Context, entity *domain.Product) error {
+func (r *Repository) autoApproveProduct(ctx context.Context, entity *domain.Product, version int64) error {
+	const query = `UPDATE product SET status = 'approved', approve_reason = $1,
+		version = version + 1 WHERE id = $2 AND version = $3`
+
+	cmd, err := r.pool.Exec(ctx, query,
+		entity.ApproveReason(),
+		entity.ID(),
+		version-1,
+	)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	return r.insertEvent(ctx, entity.ID(), "product_auto_approved", struct {
+		Name          string
+		ApproveReason string
+	}{Name: entity.Name(), ApproveReason: entity.ApproveReason()})
+}
+
+func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, version int64) error {
 	const query = `INSERT INTO product (id, name, user_id, status, version)
 		VALUES ($1, $2, $3, 'pending', $4)`
 
@@ -141,7 +216,7 @@ func (r *Repository) createProduct(ctx context.Context, entity *domain.Product) 
 		entity.ID(),
 		entity.Name(),
 		entity.UserID(),
-		entity.Version(),
+		version,
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -152,5 +227,25 @@ func (r *Repository) createProduct(ctx context.Context, entity *domain.Product) 
 		return err
 	}
 
-	return nil
+	return r.insertEvent(ctx, entity.ID(), "product_created", struct {
+		Name   string
+		UserID string
+	}{Name: entity.Name(), UserID: entity.UserID()})
+}
+
+func (r *Repository) insertEvent(ctx context.Context, productID, eventName string, payload interface{}) error {
+	payloadBytes, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+
+	_, err = r.pool.Exec(ctx,
+		`INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(),
+		productID,
+		eventName,
+		payloadBytes,
+	)
+
+	return err
 }

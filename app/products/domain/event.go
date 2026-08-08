@@ -22,3 +22,9 @@ type ProductRejected struct {
 	ModeratorID string
 	Reason      string
 }
+
+// ProductAutoApproved — бизнес-событие, возникающее при автоматическом
+// одобрении товара.
+type ProductAutoApproved struct {
+	Reason string
+}

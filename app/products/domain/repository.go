@@ -2,9 +2,19 @@ package domain
 
 import "context"
 
+// HistoryItem — элемент истории событий товара.
+type HistoryItem struct {
+	ID              string
+	Event           string
+	Name            string
+	ApproveReason   string
+	RejectionReason string
+}
+
 // Repository — интерфейс репозитория агрегата Product. Загружает и сохраняет
 // агрегаты, работая только с доменными структурами.
 type Repository interface {
 	Load(ctx context.Context, entity *Product) error
 	Save(ctx context.Context, entity *Product) error
+	History(ctx context.Context, productID string) ([]HistoryItem, error)
 }
