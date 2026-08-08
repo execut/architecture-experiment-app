@@ -163,9 +163,17 @@ func (r *ProductRepository) ListFiltered(ctx context.Context, status, category s
 	return scanProducts(rows)
 }
 
-func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]*domain.Product, error) {
+func (r *ProductRepository) Search(ctx context.Context, query, searchIn string) ([]*domain.Product, error) {
+	where := `name ILIKE $1`
+	switch searchIn {
+	case "description":
+		where = `description ILIKE $1`
+	case "all":
+		where = `name ILIKE $1 OR description ILIKE $1`
+	}
+
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, created_at, updated_at FROM product WHERE name ILIKE $1`,
+		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, created_at, updated_at FROM product WHERE `+where,
 		"%"+query+"%",
 	)
 	if err != nil {

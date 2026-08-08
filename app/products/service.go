@@ -384,7 +384,7 @@ func (s *Service) toContractProducts(products []*domain.Product) []contract.Prod
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-	products, err := s.products.SearchByName(ctx, params.Query)
+	products, err := s.products.Search(ctx, params.Query, params.SearchIn)
 	if err != nil {
 		return nil, mapProductError(err)
 	}
