@@ -23,7 +23,10 @@ var (
 	ErrProductPriceRequired = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong = errors.New("product name too long")
+	ErrProductPriceExceeded = errors.New("product price exceeds maximum")
 )
+
+const MaxProductPrice uint64 = 10_000_000
 
 type ProductStatus string
 
@@ -224,6 +227,10 @@ func (p *Product) Restore() error {
 }
 
 func (p *Product) UpdatePrice(price uint64) error {
+	if price > MaxProductPrice {
+		return ErrProductPriceExceeded
+	}
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductPriceUpdated{Price: price}))
 
 	return nil
