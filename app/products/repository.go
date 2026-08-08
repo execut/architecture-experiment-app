@@ -454,13 +454,19 @@ func eventName(event eventdomain.Event) string {
     }
 }
 
-func (r *repository) History(ctx context.Context, productID domain.ProductID) ([]domain.HistoryRecord, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *repository) History(ctx context.Context, productID domain.ProductID, eventType string) ([]domain.HistoryRecord, error) {
+    query := `
         SELECT id, event, payload
         FROM event
-        WHERE entry_id = $1
-        ORDER BY created_at, id`,
-        productID.String())
+        WHERE entry_id = $1`
+    args := []interface{}{productID.String()}
+    if eventType != "" {
+        query += ` AND event = $2`
+        args = append(args, eventType)
+    }
+    query += ` ORDER BY created_at, id`
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }

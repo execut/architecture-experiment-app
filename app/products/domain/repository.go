@@ -5,7 +5,7 @@ import "context"
 type Repository interface {
     Save(ctx context.Context, product *Product) error
     Load(ctx context.Context, productID ProductID) (*Product, error)
-    History(ctx context.Context, productID ProductID) ([]HistoryRecord, error)
+    History(ctx context.Context, productID ProductID, eventType string) ([]HistoryRecord, error)
     List(ctx context.Context, filter ListFilter) ([]*Product, error)
     ListPending(ctx context.Context) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)
