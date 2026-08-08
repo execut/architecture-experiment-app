@@ -29,6 +29,23 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
     return &Service{pool: pool}, nil
 }
 
+func (s *Service) recordEvent(ctx context.Context, entryID string, event contract.ProductEvent, payload map[string]any) error {
+    data, err := json.Marshal(payload)
+    if err != nil {
+        return err
+    }
+    _, err = s.pool.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        uuid.NewString(),
+        entryID,
+        event,
+        data,
+        time.Now(),
+    )
+    return err
+}
+
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
     if _, err := uuid.Parse(params.ProductID); err != nil {
         return contract.ErrInvalidProductID
@@ -158,6 +175,12 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductAlreadyChanged
     }
 
+    if err := s.recordEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]any{
+        "name": params.Name,
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -170,6 +193,18 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    var name string
+    err := s.pool.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&name)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product
          SET status = $1, approve_reason = $2, updated_at = $3
@@ -186,10 +221,30 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductNotFound
     }
 
+    if err := s.recordEvent(ctx, params.ProductID, contract.EventProductApproved, map[string]any{
+        "name":           name,
+        "moderator_id":   params.ModeratorID,
+        "approve_reason": contract.ProductApproveReasonModerator,
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    var name string
+    err := s.pool.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&name)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product
          SET status = $1, rejection_reason = $2, updated_at = $3
@@ -204,6 +259,14 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductNotFound
+    }
+
+    if err := s.recordEvent(ctx, params.ProductID, contract.EventProductRejected, map[string]any{
+        "name":             name,
+        "moderator_id":     params.ModeratorID,
+        "rejection_reason": contract.ProductRejectionReasonModerator,
+    }); err != nil {
+        return err
     }
 
     return nil
@@ -266,8 +329,12 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
     rows, err := s.pool.Query(ctx,
-        `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
+        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
         params.ProductID,
     )
     if err != nil {
@@ -277,22 +344,28 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
     var history []contract.ProductHistoryRow
     for rows.Next() {
+        var id string
         var event string
         var payload []byte
-        if err := rows.Scan(&event, &payload); err != nil {
+        if err := rows.Scan(&id, &event, &payload); err != nil {
             return nil, err
         }
 
         var p struct {
-            Name          string                     `json:"name"`
-            ApproveReason contract.ProductApproveReason `json:"approve_reason"`
+            Name             string                     `json:"name"`
+            ModeratorID      string                     `json:"moderator_id"`
+            ApproveReason    contract.ProductApproveReason `json:"approve_reason"`
+            RejectionReason  contract.ProductRejectionReason `json:"rejection_reason"`
         }
         _ = json.Unmarshal(payload, &p)
 
         history = append(history, contract.ProductHistoryRow{
-            Event:         contract.ProductEvent(event),
-            Name:          p.Name,
-            ApproveReason: p.ApproveReason,
+            ID:              id,
+            Event:           contract.ProductEvent(event),
+            ModeratorID:     p.ModeratorID,
+            Name:            p.Name,
+            ApproveReason:   p.ApproveReason,
+            RejectionReason: p.RejectionReason,
         })
     }
     if err := rows.Err(); err != nil {
