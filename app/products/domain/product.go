@@ -257,6 +257,11 @@ func IsAutoApprovedName(name string) bool {
 	return name == AutoApprovedNameCat || name == AutoApprovedNameDog
 }
 
+// ShouldAutoApprove определяет, подлежит ли товар автоматическому одобрению.
+func (p *Product) ShouldAutoApprove() bool {
+	return IsAutoApprovedName(p.name) && p.price <= 5000
+}
+
 // AutoApprove автоматически одобряет товар.
 func (p *Product) AutoApprove() {
 	p.status = "approved"

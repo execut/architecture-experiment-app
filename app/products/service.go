@@ -31,7 +31,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapProductError(err)
 	}
 
-	autoApproved := domain.IsAutoApprovedName(product.Name())
+	autoApproved := product.ShouldAutoApprove()
 	if autoApproved {
 		product.AutoApprove()
 	}
