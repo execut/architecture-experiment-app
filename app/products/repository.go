@@ -100,8 +100,8 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 		switch event.Payload().(type) {
 		case domain.ProductUpdated:
 			ct, err := tx.Exec(ctx,
-				`UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-				product.Name(), product.ID(), event.Version()-1,
+				`UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
+				product.Name(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), event.Version()-1,
 			)
 			if err != nil {
 				return err

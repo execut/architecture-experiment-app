@@ -192,6 +192,9 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.status = ProductStatusPending
 	case ProductUpdated:
 		p.name = payload.Name
+		p.status = ProductStatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
 	case ProductApproved:
 		p.status = ProductStatusApproved
 		p.approveReason = ProductApproveReasonModerator
