@@ -103,6 +103,11 @@ func (p *Product) Rename(newName string) error {
 		p.approveReason = ""
 	}
 
+	if p.status == "rejected" {
+		p.status = "pending"
+		p.rejectionReason = ""
+	}
+
 	p.version++
 
 	return nil
