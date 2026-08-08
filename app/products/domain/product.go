@@ -150,7 +150,7 @@ func (p *Product) Create(name string, category string, description string, price
 		Description:       description,
 	}))
 
-	if autoApproveName(name) {
+	if autoApproveName(name) && price <= 5000 {
 		p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoApproved{
 			Name:          name,
 			ApproveReason: ProductApproveReasonAuto,
