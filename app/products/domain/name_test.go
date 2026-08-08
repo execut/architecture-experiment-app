@@ -29,6 +29,32 @@ func TestName(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrProductNameRequired)
 	})
 
+	t.Run("when_extra_spaces_then_normalized", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewName("  Green   Tea  ")
+
+		require.NoError(t, err)
+		require.Equal(t, "Green Tea", name.String())
+	})
+
+	t.Run("when_leading_trailing_spaces_then_trimmed", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewName("  Coffee  ")
+
+		require.NoError(t, err)
+		require.Equal(t, "Coffee", name.String())
+	})
+
+	t.Run("when_only_spaces_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := domain.NewName("   ")
+
+		require.ErrorIs(t, err, domain.ErrProductNameRequired)
+	})
+
 	t.Run("when_marshal_then_json_string", func(t *testing.T) {
 		t.Parallel()
 

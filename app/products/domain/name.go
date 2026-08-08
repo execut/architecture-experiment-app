@@ -14,11 +14,12 @@ type Name struct {
 }
 
 func NewName(value string) (Name, error) {
-	if strings.TrimSpace(value) == "" {
+	normalized := strings.Join(strings.Fields(value), " ")
+	if normalized == "" {
 		return Name{}, ErrProductNameRequired
 	}
 
-	return Name{value: value}, nil
+	return Name{value: normalized}, nil
 }
 
 func (n Name) String() string {
