@@ -79,6 +79,8 @@ func eventName(payload interface{}) string {
 		return domain.EventTypeProductAutoApproved
 	case domain.EventProductDeleted:
 		return domain.EventTypeProductDeleted
+	case domain.EventProductRestored:
+		return domain.EventTypeProductRestored
 	default:
 		return ""
 	}
@@ -283,6 +285,13 @@ func (r *ProductRepository) decodeEvent(eventType string, payload []byte, versio
 		return businessevents.NewEvent(version.Next(), event), nil
 	case domain.EventTypeProductDeleted:
 		var event domain.EventProductDeleted
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return businessevents.Event{}, err
+		}
+
+		return businessevents.NewEvent(version.Next(), event), nil
+	case domain.EventTypeProductRestored:
+		var event domain.EventProductRestored
 		if err := json.Unmarshal(payload, &event); err != nil {
 			return businessevents.Event{}, err
 		}

@@ -18,6 +18,9 @@ const EventTypeProductAutoApproved = "product_auto_approved"
 // EventTypeProductDeleted — тип события удаления товара.
 const EventTypeProductDeleted = "product_deleted"
 
+// EventTypeProductRestored — тип события восстановления товара.
+const EventTypeProductRestored = "product_restored"
+
 // EventProductCreated — бизнес-событие создания товара.
 type EventProductCreated struct {
 	Name   Name
@@ -52,5 +55,10 @@ type EventProductAutoApproved struct {
 
 // EventProductDeleted — бизнес-событие удаления товара.
 type EventProductDeleted struct {
+	Name Name
+}
+
+// EventProductRestored — бизнес-событие восстановления товара.
+type EventProductRestored struct {
 	Name Name
 }
