@@ -41,6 +41,8 @@ type Product struct {
     approveReason   ApproveReason
     rejectionReason RejectionReason
     version         versiondomain.Version
+    createdAt       string
+    updatedAt       string
     events          []domain.Event
 }
 
@@ -288,4 +290,17 @@ func (p *Product) RejectionReason() RejectionReason {
 
 func (p *Product) Version() versiondomain.Version {
     return p.version
+}
+
+func (p *Product) SetTimestamps(createdAt, updatedAt string) {
+    p.createdAt = createdAt
+    p.updatedAt = updatedAt
+}
+
+func (p *Product) CreatedAt() string {
+    return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+    return p.updatedAt
 }

@@ -104,13 +104,15 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     var price, quantity, lowStockThreshold uint64
     var approveReason *string
     var rejectionReason *string
+    var createdAt string
+    var updatedAt *string
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason, version
+        SELECT name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason, created_at::text, updated_at::text, version
         FROM product
         WHERE id = $1`,
-        productID.String()).Scan(&name, &userID, &category, &price, &quantity, &lowStockThreshold, &description, &status, &approveReason, &rejectionReason, &version)
+        productID.String()).Scan(&name, &userID, &category, &price, &quantity, &lowStockThreshold, &description, &status, &approveReason, &rejectionReason, &createdAt, &updatedAt, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -118,7 +120,18 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
         return nil, err
     }
 
-    return r.buildProduct(productID.String(), name, userID, category, price, quantity, lowStockThreshold, description, status, approveReason, rejectionReason, version)
+    product, err := r.buildProduct(productID.String(), name, userID, category, price, quantity, lowStockThreshold, description, status, approveReason, rejectionReason, version)
+    if err != nil {
+        return nil, err
+    }
+
+    updatedAtValue := ""
+    if updatedAt != nil {
+        updatedAtValue = *updatedAt
+    }
+    product.SetTimestamps(createdAt, updatedAtValue)
+
+    return product, nil
 }
 
 func (r *repository) List(ctx context.Context, filter domain.ListFilter) ([]*domain.Product, error) {
@@ -326,8 +339,8 @@ func (r *repository) buildProduct(id, name, userID, category string, price, quan
 
 func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
     _, err := tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)`,
+        INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, version, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, NOW(), NOW())`,
         product.ID().String(), product.Name().String(), product.UserID().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().String(), event.Version().Value())
     if err != nil {
         var pgErr *pgconn.PgError

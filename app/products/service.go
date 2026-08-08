@@ -397,7 +397,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, s.mapErr(err)
     }
 
-    return contract.Product{
+    result := contract.Product{
         ID:              product.ID().String(),
         Name:            product.Name().String(),
         UserID:          product.UserID().String(),
@@ -409,7 +409,13 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         Status:          contract.ProductStatus(product.Status()),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
-    }, nil
+    }
+    if params.IncludeTimestamps {
+        result.CreatedAt = product.CreatedAt()
+        result.UpdatedAt = product.UpdatedAt()
+    }
+
+    return result, nil
 }
 
 func (s *Service) mapErr(err error) error {
