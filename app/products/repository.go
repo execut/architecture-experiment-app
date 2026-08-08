@@ -18,7 +18,7 @@ var _ productRepositoryContract = (*ProductRepository)(nil)
 type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
-	UpdateName(ctx context.Context, productID string, name string, version int) error
+	UpdateName(ctx context.Context, productID string, name string, version int, resetModeration bool) error
 	Approve(ctx context.Context, productID string, name string, moderatorID string, version int) error
 	Reject(ctx context.Context, productID string, name string, moderatorID string, version int) error
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
@@ -118,7 +118,7 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 	return product, version, nil
 }
 
-func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int) error {
+func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int, resetModeration bool) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -127,8 +127,17 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 		_ = tx.Rollback(ctx)
 	}()
 
-	tag, err := tx.Exec(ctx, `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-		name, productID, version)
+	query := `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`
+	if resetModeration {
+		query = `UPDATE product SET name = $1, status = $4, approve_reason = NULL, version = version + 1 WHERE id = $2 AND version = $3`
+	}
+
+	var tag pgconn.CommandTag
+	if resetModeration {
+		tag, err = tx.Exec(ctx, query, name, productID, version, contract.ProductStatusPending)
+	} else {
+		tag, err = tx.Exec(ctx, query, name, productID, version)
+	}
 	if err != nil {
 		return err
 	}

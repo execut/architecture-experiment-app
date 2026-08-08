@@ -68,7 +68,9 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return contract.ErrProductNameNotChanged
 	}
 
-	return s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version)
+	resetModeration := product.Status == contract.ProductStatusApproved
+
+	return s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version, resetModeration)
 }
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
     return nil
