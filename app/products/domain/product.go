@@ -86,6 +86,7 @@ func (p *Product) Version() int {
 }
 
 // Rename обновляет название товара с проверкой изменения и инкрементом версии.
+// Если товар был одобрен, он возвращается на повторную модерацию.
 func (p *Product) Rename(newName string) error {
 	if p.name == newName {
 		return ErrProductNameNotChanged
@@ -96,6 +97,12 @@ func (p *Product) Rename(newName string) error {
 	}
 
 	p.name = newName
+
+	if p.status == "approved" {
+		p.status = "pending"
+		p.approveReason = ""
+	}
+
 	p.version++
 
 	return nil
