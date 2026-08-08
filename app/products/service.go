@@ -199,7 +199,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
              updated_at = $2,
              status = CASE WHEN status IN ($3, $4) THEN $5 ELSE status END,
              approve_reason = CASE WHEN status = $3 THEN '' ELSE approve_reason END,
-             rejection_reason = CASE WHEN status = $4 THEN '' ELSE rejection_reason END
+             rejection_reason = CASE WHEN status = $4 THEN '' ELSE rejection_reason END,
+             category = COALESCE($8, category),
+             price = COALESCE($9, price),
+             quantity = COALESCE($10, quantity),
+             description = COALESCE($11, description)
          WHERE id = $6 AND version = $7`,
         params.Name,
         time.Now(),
@@ -208,6 +212,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         contract.ProductStatusPending,
         params.ProductID,
         version,
+        params.NewCategory,
+        params.NewPrice,
+        params.NewQuantity,
+        params.NewDescription,
     )
     if err != nil {
         return err
