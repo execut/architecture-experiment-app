@@ -8,6 +8,7 @@ const (
 	EventProductApproved     ProductEvent = "product_approved"
 	EventProductRejected     ProductEvent = "product_rejected"
 	EventProductAutoApproved ProductEvent = "product_auto_approved"
+	EventProductDeleted      ProductEvent = "product_deleted"
 )
 
 type ProductCreated struct {
@@ -34,6 +35,10 @@ type ProductRejected struct {
 type ProductAutoApproved struct {
 	Name          string
 	ApproveReason ProductApproveReason
+}
+
+type ProductDeleted struct {
+	Reason string
 }
 
 type HistoryRow struct {

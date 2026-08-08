@@ -18,6 +18,7 @@ var (
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
+	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -29,6 +30,7 @@ const (
 	ProductStatusPending  ProductStatus = "pending"
 	ProductStatusApproved ProductStatus = "approved"
 	ProductStatusRejected ProductStatus = "rejected"
+	ProductStatusDeleted  ProductStatus = "deleted"
 )
 
 type ProductApproveReason string
@@ -183,6 +185,18 @@ func (p *Product) Reject(moderatorID string) error {
 	return nil
 }
 
+func (p *Product) Delete() error {
+	if p.status == ProductStatusDeleted {
+		return ErrProductAlreadyDeleted
+	}
+
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductDeleted{
+		Reason: "",
+	}))
+
+	return nil
+}
+
 func (p *Product) addAndApplyEvent(event pkgdomain.Event) {
 	p.version = event.Version()
 	p.events = append(p.events, event)
@@ -208,6 +222,8 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 	case ProductAutoApproved:
 		p.status = ProductStatusApproved
 		p.approveReason = payload.ApproveReason
+	case ProductDeleted:
+		p.status = ProductStatusDeleted
 	}
 }
 

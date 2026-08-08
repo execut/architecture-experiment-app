@@ -105,6 +105,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+	product, err := s.repository.GetByID(ctx, params.ProductID)
+	if err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := product.Delete(); err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := s.repository.Update(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
 	return nil
 }
 
@@ -215,6 +228,8 @@ func mapDomainError(err error) error {
 		return contract.ErrProductAlreadyApproved
 	case errors.Is(err, domain.ErrProductAlreadyRejected):
 		return contract.ErrProductAlreadyRejected
+	case errors.Is(err, domain.ErrProductAlreadyDeleted):
+		return contract.ErrProductAlreadyDeleted
 	case errors.Is(err, domain.ErrInvalidModeratorID):
 		return contract.ErrInvalidUserID
 	default:
