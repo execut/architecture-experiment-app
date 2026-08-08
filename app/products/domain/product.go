@@ -61,6 +61,10 @@ func (p *Product) UpdateName(name Name) error {
     return nil
 }
 
+func (p *Product) UpdatePrice(price Price) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductPriceChanged{Price: price}))
+}
+
 func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
     if p.status != ProductStatusPending {
         return ErrProductAlreadyApproved
@@ -128,6 +132,9 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
+        p.version = event.Version()
+    case ProductPriceChanged:
+        p.price = payload.Price
         p.version = event.Version()
     case ProductApproved:
         p.status = ProductStatusApproved

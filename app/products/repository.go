@@ -40,7 +40,7 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.insertProduct(ctx, tx, product, event); err != nil {
                 return err
             }
-        case domain.ProductUpdated, domain.ProductApproved, domain.ProductAutoApproved, domain.ProductRejected, domain.ProductDeleted, domain.ProductRestored:
+        case domain.ProductUpdated, domain.ProductPriceChanged, domain.ProductApproved, domain.ProductAutoApproved, domain.ProductRejected, domain.ProductDeleted, domain.ProductRestored:
             if err := r.updateProduct(ctx, tx, product, event); err != nil {
                 return err
             }
@@ -65,9 +65,9 @@ func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *doma
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
-        WHERE id = $5 AND version = $6`,
-        product.Name().String(), string(product.Status()), approveReasonValue(product), rejectionReasonValue(product), product.ID().String(), oldVersion)
+        SET name = $1, category = $2, price = $3, quantity = $4, status = $5, approve_reason = $6, rejection_reason = $7, version = version + 1
+        WHERE id = $8 AND version = $9`,
+        product.Name().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), string(product.Status()), approveReasonValue(product), rejectionReasonValue(product), product.ID().String(), oldVersion)
     if err != nil {
         return err
     }
@@ -277,6 +277,8 @@ func eventName(event eventdomain.Event) string {
         return "product_created"
     case domain.ProductUpdated:
         return "product_updated"
+    case domain.ProductPriceChanged:
+        return "product_price_changed"
     case domain.ProductApproved:
         return "product_approved"
     case domain.ProductAutoApproved:

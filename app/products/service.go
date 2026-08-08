@@ -102,6 +102,31 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := domain.NewUserID(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    price, err := domain.NewPrice(params.Price)
+    if err != nil {
+        return err
+    }
+
+    product, err := s.repository.Load(ctx, productID)
+    if err != nil {
+        return s.mapErr(err)
+    }
+
+    product.UpdatePrice(price)
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapErr(err)
+    }
+
     return nil
 }
 

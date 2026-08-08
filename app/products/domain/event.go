@@ -12,6 +12,10 @@ type ProductUpdated struct {
     Name Name
 }
 
+type ProductPriceChanged struct {
+    Price Price
+}
+
 type ProductApproved struct {
     Name        Name
     ModeratorID ModeratorID
