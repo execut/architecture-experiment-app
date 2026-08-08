@@ -431,6 +431,42 @@ func TestPendingProducts(t *testing.T) {
 	require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "List", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
 }
 
+func TestProductNameNormalization(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "  Coffee  ",
+	})
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, "Coffee", product.Name)
+
+	err = service.UpdateProduct(ctx, contract.UpdateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "  Green   Tea  ",
+	})
+	require.NoError(t, err)
+
+	product, err = service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, "Green Tea", product.Name)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

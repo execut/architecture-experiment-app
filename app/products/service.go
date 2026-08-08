@@ -2,6 +2,7 @@ package products
 
 import (
 	"context"
+	"strings"
 
 	"architecture-bricks/app/products/domain"
 	"architecture-bricks/contract"
@@ -32,12 +33,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return s.mapper.Map(err)
 	}
 
-	err = product.Create(params.UserID, params.Name)
+	name := normalizeName(params.Name)
+
+	err = product.Create(params.UserID, name)
 	if err != nil {
 		return s.mapper.Map(err)
 	}
 
-	if params.Name == autoApproveCatName || params.Name == autoApproveDogName {
+	if name == autoApproveCatName || name == autoApproveDogName {
 		if err := product.AutoApprove(string(contract.ProductApproveReasonAuto)); err != nil {
 			return s.mapper.Map(err)
 		}
@@ -56,6 +59,12 @@ const (
 	autoApproveDogName = "Собака"
 )
 
+// normalizeName удаляет лишние пробелы в названии: обрезает по краям и
+// схлопывает внутренние множественные пробелы в один.
+func normalizeName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
+}
+
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
 	product, err := domain.NewProduct(params.ProductID)
 	if err != nil {
@@ -67,7 +76,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return s.mapper.Map(err)
 	}
 
-	err = product.UpdateName(params.Name)
+	err = product.UpdateName(normalizeName(params.Name))
 	if err != nil {
 		return s.mapper.Map(err)
 	}
