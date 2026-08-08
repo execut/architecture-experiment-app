@@ -188,8 +188,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return contract.ErrProductAlreadyRejected
 	}
 
-	if params.Reason != "" && len([]rune(params.Reason)) < 10 {
-		return contract.ErrRejectReasonTooShort
+	if params.Reason != "" {
+		history, err := s.productRepository.History(ctx, params.ProductID, contract.EventProductRejected, "", "")
+		if err != nil {
+			return err
+		}
+
+		if len(history) > 0 {
+			if len([]rune(params.Reason)) < 50 {
+				return contract.ErrSecondRejectReasonTooShort
+			}
+		} else if len([]rune(params.Reason)) < 10 {
+			return contract.ErrRejectReasonTooShort
+		}
 	}
 
 	rejectionReason := contract.ProductRejectionReasonModerator
