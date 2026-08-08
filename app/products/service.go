@@ -26,7 +26,7 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity)
+	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name, params.Category, params.Description, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity)
 	if err != nil {
 		return mapProductError(err)
 	}
@@ -284,15 +284,17 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 	}
 
 	return contract.Product{
-		ID:              product.ID(),
-		Name:            product.Name(),
-		UserID:          product.UserID(),
-		Status:          contract.ProductStatus(product.Status()),
-		Category:        product.Category(),
-		Price:           product.Price(),
-		Quantity:        product.Quantity(),
-		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
-		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+		ID:                product.ID(),
+		Name:              product.Name(),
+		UserID:            product.UserID(),
+		Status:            contract.ProductStatus(product.Status()),
+		Category:          product.Category(),
+		Description:       product.Description(),
+		Price:             product.Price(),
+		Quantity:          product.Quantity(),
+		LowStockThreshold: product.LowStockThreshold(),
+		ApproveReason:     contract.ProductApproveReason(product.ApproveReason()),
+		RejectionReason:   contract.ProductRejectionReason(product.RejectionReason()),
 	}, nil
 }
 
@@ -331,6 +333,7 @@ func (s *Service) toContractProducts(products []*domain.Product) []contract.Prod
 			UserID:            product.UserID(),
 			Status:            contract.ProductStatus(product.Status()),
 			Category:          product.Category(),
+			Description:       product.Description(),
 			Price:             product.Price(),
 			Quantity:          product.Quantity(),
 			LowStockThreshold: product.LowStockThreshold(),

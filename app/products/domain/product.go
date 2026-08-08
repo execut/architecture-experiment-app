@@ -36,6 +36,7 @@ type Product struct {
 	userID          string
 	name            string
 	category        string
+	description     string
 	price           uint64
 	quantity        uint64
 	lowStock        uint64
@@ -50,7 +51,7 @@ func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
-func NewProduct(id, userID, name, category string, price, quantity, lowStock uint64, requirePriceQuantity bool) (*Product, error) {
+func NewProduct(id, userID, name, category, description string, price, quantity, lowStock uint64, requirePriceQuantity bool) (*Product, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -79,15 +80,16 @@ func NewProduct(id, userID, name, category string, price, quantity, lowStock uin
 	}
 
 	return &Product{
-		id:       id,
-		userID:   userID,
-		name:     name,
-		category: category,
-		price:    price,
-		quantity: quantity,
-		lowStock: lowStock,
-		status:   "pending",
-		version:  1,
+		id:          id,
+		userID:      userID,
+		name:        name,
+		category:    category,
+		description: description,
+		price:       price,
+		quantity:    quantity,
+		lowStock:    lowStock,
+		status:      "pending",
+		version:     1,
 	}, nil
 }
 
@@ -105,6 +107,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Category() string {
 	return p.category
+}
+
+func (p *Product) Description() string {
+	return p.description
 }
 
 func (p *Product) Price() uint64 {
@@ -272,12 +278,13 @@ func (p *Product) Restore() error {
 }
 
 // RestoreProduct восстанавливает товар из сохранённого состояния.
-func RestoreProduct(id, userID, name, category string, price, quantity, lowStock uint64, status, approveReason, rejectionReason string, version int) (*Product, error) {
+func RestoreProduct(id, userID, name, category, description string, price, quantity, lowStock uint64, status, approveReason, rejectionReason string, version int) (*Product, error) {
 	return &Product{
 		id:              id,
 		userID:          userID,
 		name:            name,
 		category:        category,
+		description:     description,
 		price:           price,
 		quantity:        quantity,
 		lowStock:        lowStock,

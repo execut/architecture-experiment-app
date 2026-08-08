@@ -38,8 +38,8 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
 	_, err := r.pool.Exec(ctx,
-		`INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(),
+		`INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(),
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -55,7 +55,7 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Product, error) {
 	product, err := scanProduct(r.pool.QueryRow(ctx,
-		`SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`,
+		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`,
 		id,
 	))
 	if err != nil {
@@ -71,7 +71,7 @@ func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Pr
 
 func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE status = $1`,
+		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE status = $1`,
 		status,
 	)
 	if err != nil {
@@ -84,7 +84,7 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 
 func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product`,
+		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product`,
 	)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 }
 
 func (r *ProductRepository) ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*domain.Product, error) {
-	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE 1 = 1`
+	query := `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE 1 = 1`
 	args := make([]any, 0)
 
 	if status != "" {
@@ -141,7 +141,7 @@ func (r *ProductRepository) ListFiltered(ctx context.Context, status, category s
 
 func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE name ILIKE $1`,
+		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE name ILIKE $1`,
 		"%"+query+"%",
 	)
 	if err != nil {
@@ -176,6 +176,7 @@ func scanProduct(scanner rowScanner) (*domain.Product, error) {
 		name            string
 		userID          string
 		category        string
+		description     string
 		price           uint64
 		quantity        uint64
 		lowStock        uint64
@@ -185,7 +186,7 @@ func scanProduct(scanner rowScanner) (*domain.Product, error) {
 		version         int
 	)
 
-	err := scanner.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStock, &status, &approveReason, &rejectionReason, &version)
+	err := scanner.Scan(&id, &name, &userID, &category, &description, &price, &quantity, &lowStock, &status, &approveReason, &rejectionReason, &version)
 	if err != nil {
 		return nil, err
 	}
@@ -200,13 +201,13 @@ func scanProduct(scanner rowScanner) (*domain.Product, error) {
 		rejectedReason = *rejectionReason
 	}
 
-	return domain.RestoreProduct(id, userID, name, category, price, quantity, lowStock, status, approvedReason, rejectedReason, version)
+	return domain.RestoreProduct(id, userID, name, category, description, price, quantity, lowStock, status, approvedReason, rejectedReason, version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE product SET name = $1, category = $2, price = $3, quantity = $4, status = $5, approve_reason = $6, rejection_reason = $7, version = version + 1 WHERE id = $8 AND version = $9`,
-		product.Name(), product.Category(), product.Price(), product.Quantity(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
+		`UPDATE product SET name = $1, category = $2, description = $3, price = $4, quantity = $5, status = $6, approve_reason = $7, rejection_reason = $8, version = version + 1 WHERE id = $9 AND version = $10`,
+		product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
 	)
 	if err != nil {
 		return err
