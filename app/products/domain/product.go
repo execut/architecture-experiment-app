@@ -12,6 +12,7 @@ var (
 	ErrInvalidUserID         = errors.New("invalid user id")
 	ErrProductNameRequired   = errors.New("product name is required")
 	ErrProductAlreadyExists  = errors.New("product already exists")
+	ErrProductNotFound       = errors.New("product not found")
 )
 
 // Product — агрегат товара.
@@ -63,4 +64,15 @@ func (p *Product) Status() string {
 
 func (p *Product) Version() int {
 	return p.version
+}
+
+// RestoreProduct восстанавливает товар из сохранённого состояния.
+func RestoreProduct(id, userID, name, status string, version int) (*Product, error) {
+	return &Product{
+		id:      id,
+		userID:  userID,
+		name:    name,
+		status:  status,
+		version: version,
+	}, nil
 }

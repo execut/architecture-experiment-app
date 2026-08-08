@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -39,4 +40,27 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 	}
 
 	return nil
+}
+
+func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Product, error) {
+	var (
+		name    string
+		userID  string
+		status  string
+		version int
+	)
+
+	err := r.pool.QueryRow(ctx,
+		`SELECT name, user_id, status, version FROM product WHERE id = $1`,
+		id,
+	).Scan(&name, &userID, &status, &version)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrProductNotFound
+		}
+
+		return nil, err
+	}
+
+	return domain.RestoreProduct(id, userID, name, status, version)
 }
