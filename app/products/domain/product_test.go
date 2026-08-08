@@ -82,6 +82,14 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "Auto", product.ApproveReason())
 		require.Equal(t, int64(5), product.Version())
 	})
+
+	t.Run("when_delete_then_product_deleted", func(t *testing.T) {
+		err := product.Delete()
+
+		require.NoError(t, err)
+		require.Equal(t, "deleted", product.Status())
+		require.Equal(t, int64(6), product.Version())
+	})
 }
 
 func TestProductReject(t *testing.T) {

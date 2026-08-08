@@ -28,3 +28,6 @@ type ProductRejected struct {
 type ProductAutoApproved struct {
 	Reason string
 }
+
+// ProductDeleted — бизнес-событие, возникающее при удалении товара.
+type ProductDeleted struct{}

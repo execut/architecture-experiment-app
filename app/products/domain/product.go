@@ -114,6 +114,13 @@ func (p *Product) AutoApprove(reason string) error {
 	return nil
 }
 
+// Delete удаляет товар.
+func (p *Product) Delete() error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductDeleted{}))
+
+	return nil
+}
+
 // Reject отклоняет товар модератором. Если id модератора некорректен,
 // возвращает ошибку и не порождает событие.
 func (p *Product) Reject(moderatorID, reason string) error {
@@ -194,6 +201,8 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 	case ProductAutoApproved:
 		p.status = "approved"
 		p.approveReason = payload.Reason
+	case ProductDeleted:
+		p.status = "deleted"
 	}
 }
 

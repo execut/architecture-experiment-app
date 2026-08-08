@@ -75,6 +75,10 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 			if err := r.autoApproveProduct(ctx, entity, version); err != nil {
 				return err
 			}
+		case domain.ProductDeleted:
+			if err := r.deleteProduct(ctx, entity, version); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -213,6 +217,24 @@ func (r *Repository) autoApproveProduct(ctx context.Context, entity *domain.Prod
 		Name          string
 		ApproveReason string
 	}{Name: entity.Name(), ApproveReason: entity.ApproveReason()})
+}
+
+func (r *Repository) deleteProduct(ctx context.Context, entity *domain.Product, version int64) error {
+	const query = `UPDATE product SET status = 'deleted', deleted_at = NOW(),
+		version = version + 1 WHERE id = $1 AND version = $2`
+
+	cmd, err := r.pool.Exec(ctx, query,
+		entity.ID(),
+		version-1,
+	)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	return r.insertEvent(ctx, entity.ID(), "product_deleted", struct{}{})
 }
 
 func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, version int64) error {

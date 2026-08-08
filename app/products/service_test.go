@@ -257,7 +257,7 @@ func TestServiceStubMethods(t *testing.T) {
 	t.Run("when_call_stub_mutating_methods_then_no_error", func(t *testing.T) {
 		require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID}))
-		require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
+		require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: userID}))
 		require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID}))
@@ -465,6 +465,37 @@ func TestProductNameNormalization(t *testing.T) {
 	product, err = service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
 	require.NoError(t, err)
 	require.Equal(t, "Green Tea", product.Name)
+}
+
+func TestDeleteProduct(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "ToDelete",
+	})
+	require.NoError(t, err)
+
+	err = service.DeleteProduct(ctx, contract.DeleteProduct{
+		ProductID: productID,
+		UserID:    userID,
+	})
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusDeleted, product.Status)
 }
 
 func cleanupProduct(ctx context.Context, productID string) {
