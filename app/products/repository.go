@@ -24,6 +24,7 @@ type productRepositoryContract interface {
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 	Pending(ctx context.Context) ([]contract.Product, error)
 	Rejected(ctx context.Context) ([]contract.Product, error)
+	List(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
 	Delete(ctx context.Context, productID string, version int) error
 	Restore(ctx context.Context, productID string, version int) error
 }
@@ -302,6 +303,37 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]contract.Product, e
 
 		if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &rejectionReason); err != nil {
 			return nil, err
+		}
+
+		if rejectionReason != nil {
+			product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+		}
+
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
+}
+
+func (r *ProductRepository) List(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1 ORDER BY created_at`, status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []contract.Product
+	for rows.Next() {
+		var product contract.Product
+		var approveReason *string
+		var rejectionReason *string
+
+		if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason); err != nil {
+			return nil, err
+		}
+
+		if approveReason != nil {
+			product.ApproveReason = contract.ProductApproveReason(*approveReason)
 		}
 
 		if rejectionReason != nil {
