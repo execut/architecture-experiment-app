@@ -89,6 +89,14 @@ func (p *Product) MarkPersisted() {
 	p.persisted = true
 }
 
+func (p *Product) Restore(name, userID string, status ProductStatus, version int64) {
+	p.name = name
+	p.userID = userID
+	p.status = status
+	p.version = version
+	p.persisted = true
+}
+
 func (p *Product) UpdateName(newName string) error {
 	if newName == p.name {
 		return ErrProductNameNotChanged

@@ -205,6 +205,34 @@ func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) 
 	return items, nil
 }
 
+func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status FROM product WHERE status = $1`, string(domain.StatusPending))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []domain.Product
+	for rows.Next() {
+		var id, name, userID, status string
+		if err := rows.Scan(&id, &name, &userID, &status); err != nil {
+			return nil, err
+		}
+
+		product, err := domain.NewProduct(id)
+		if err != nil {
+			return nil, err
+		}
+		product.Restore(name, userID, domain.ProductStatus(status), 1)
+		products = append(products, *product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
 func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.ProductCreated:

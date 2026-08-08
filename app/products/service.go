@@ -145,6 +145,24 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		return contract.Product{}, mapDomainError(err)
 	}
 
+	return toContractProduct(product), nil
+}
+
+func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
+	products, err := s.repository.Pending(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]contract.Product, 0, len(products))
+	for i := range products {
+		result = append(result, toContractProduct(&products[i]))
+	}
+
+	return result, nil
+}
+
+func toContractProduct(product *domain.Product) contract.Product {
 	return contract.Product{
 		ID:              product.ID(),
 		Name:            product.Name(),
@@ -152,11 +170,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		Status:          contract.ProductStatus(product.Status()),
 		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
-	}, nil
-}
-
-func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+	}
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
