@@ -353,6 +353,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    if params.Reason != "" && len(params.Reason) < 10 {
+        return contract.ErrRejectReasonTooShort
+    }
+
     var name string
     var status contract.ProductStatus
     err := s.pool.QueryRow(ctx,
