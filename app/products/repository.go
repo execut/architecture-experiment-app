@@ -118,13 +118,16 @@ func (r *ProductRepository) ListFiltered(ctx context.Context, status, category s
 		query += fmt.Sprintf(` AND price <= $%d`, len(args))
 	}
 
-	if sortBy == "price" {
-		order := "ASC"
-		if sortOrder == "desc" {
-			order = "DESC"
-		}
+	order := "ASC"
+	if sortOrder == "desc" {
+		order = "DESC"
+	}
 
+	switch sortBy {
+	case "price":
 		query += fmt.Sprintf(` ORDER BY price %s`, order)
+	case "created_at":
+		query += fmt.Sprintf(` ORDER BY created_at %s`, order)
 	}
 
 	rows, err := r.pool.Query(ctx, query, args...)
