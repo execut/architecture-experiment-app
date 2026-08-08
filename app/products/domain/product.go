@@ -28,6 +28,7 @@ type Product struct {
     userID          UserID
     name            Name
     category        Category
+    price           Price
     status          ProductStatus
     approveReason   ApproveReason
     rejectionReason RejectionReason
@@ -45,8 +46,8 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(name Name, userID UserID, category Category) {
-    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductCreated{Name: name, UserID: userID, Category: category}))
+func (p *Product) Create(name Name, userID UserID, category Category, price Price) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductCreated{Name: name, UserID: userID, Category: category, Price: price}))
 }
 
 func (p *Product) UpdateName(name Name) error {
@@ -118,6 +119,7 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.name = payload.Name
         p.userID = payload.UserID
         p.category = payload.Category
+        p.price = payload.Price
         p.version = event.Version()
     case ProductUpdated:
         p.name = payload.Name
@@ -173,6 +175,10 @@ func (p *Product) UserID() UserID {
 
 func (p *Product) Category() Category {
     return p.category
+}
+
+func (p *Product) Price() Price {
+    return p.price
 }
 
 func (p *Product) Status() ProductStatus {
