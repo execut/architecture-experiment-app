@@ -149,6 +149,43 @@ func TestServiceCreateProductConcurrent(t *testing.T) {
     assert.Equal(t, goroutines-1, alreadyExistsCount)
 }
 
+func TestServiceGetProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_get_product_by_uuid_then_parameters_returned", func(t *testing.T) {
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   testProductName,
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("when_get_missing_product_then_not_found", func(t *testing.T) {
+        _, err := service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -165,10 +202,6 @@ func TestServiceStubMethods(t *testing.T) {
         require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{}))
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{}))
-
-        product, err := service.GetProduct(ctx, contract.GetProduct{})
-        require.NoError(t, err)
-        require.Equal(t, contract.Product{}, product)
 
         pending, err := service.PendingProducts(ctx, contract.PendingProducts{})
         require.NoError(t, err)
