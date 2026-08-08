@@ -28,6 +28,7 @@ var (
 	ErrRejectReasonTooShort = errors.New("reject reason must be at least 10 characters")
 	ErrProductNotDeleted = errors.New("product not deleted")
 	ErrProductBlocked = errors.New("product blocked")
+	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 )
 
 const MaxProductPrice uint64 = 10_000_000
@@ -52,6 +53,7 @@ type Product struct {
 	lowStockThreshold uint64
 	description     string
 	idempotencyKey  string
+	rejectionCount  int
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -216,7 +218,11 @@ func (p *Product) Reject(moderatorID, reason string) error {
 
 	rejectionReason := RejectionReasonModerator
 	if reason != "" {
-		if len(reason) < 10 {
+		if p.rejectionCount >= 1 {
+			if len(reason) < 50 {
+				return ErrSecondRejectReasonTooShort
+			}
+		} else if len(reason) < 10 {
 			return ErrRejectReasonTooShort
 		}
 		rejectionReason = ProductRejectionReason(reason)
@@ -369,6 +375,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		rejected := event.Payload().(ProductRejected)
 		p.status = StatusRejected
 		p.rejectionReason = rejected.RejectionReason
+		p.rejectionCount++
 		p.version = event.Version()
 	case ProductDeleted:
 		p.status = StatusDeleted

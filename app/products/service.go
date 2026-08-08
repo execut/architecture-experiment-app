@@ -455,6 +455,8 @@ func mapDomainError(err error) error {
         return contract.ErrSelfModeration
     case errors.Is(err, domain.ErrRejectReasonTooShort):
         return contract.ErrRejectReasonTooShort
+    case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+        return contract.ErrSecondRejectReasonTooShort
     case errors.Is(err, domain.ErrProductNotDeleted):
         return contract.ErrProductNotDeleted
     case errors.Is(err, domain.ErrProductBlocked):
