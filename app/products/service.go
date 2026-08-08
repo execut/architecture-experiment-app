@@ -460,6 +460,37 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    var status contract.ProductStatus
+    err := s.pool.QueryRow(ctx,
+        `SELECT status FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&status)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    if status != contract.ProductStatusBlocked {
+        return contract.ErrProductNotBlocked
+    }
+
+    tag, err := s.pool.Exec(ctx,
+        `UPDATE product
+         SET status = $1, blocked_at = NULL, updated_at = $2
+         WHERE id = $3`,
+        contract.ProductStatusPending,
+        time.Now(),
+        params.ProductID,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductNotFound
+    }
+
     return nil
 }
 
