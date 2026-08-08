@@ -227,6 +227,14 @@ func (p *Product) Restore() error {
 	return nil
 }
 
+func (p *Product) UpdatePrice(price uint64) error {
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductPriceChanged{
+		Price: price,
+	}))
+
+	return nil
+}
+
 func (p *Product) addAndApplyEvent(event pkgdomain.Event) {
 	p.version = event.Version()
 	p.events = append(p.events, event)
@@ -261,6 +269,8 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.status = ProductStatusPending
 		p.approveReason = ""
 		p.rejectionReason = ""
+	case ProductPriceChanged:
+		p.price = payload.Price
 	}
 }
 

@@ -63,6 +63,19 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+	product, err := s.repository.GetByID(ctx, params.ProductID)
+	if err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := product.UpdatePrice(params.Price); err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := s.repository.Update(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
 	return nil
 }
 
