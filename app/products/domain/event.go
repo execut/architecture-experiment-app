@@ -13,6 +13,11 @@ type ProductApproved struct {
     Reason ApproveReason
 }
 
+type ProductAutoApproved struct {
+    Name   Name
+    Reason ApproveReason
+}
+
 type ProductRejected struct {
     Reason RejectionReason
 }

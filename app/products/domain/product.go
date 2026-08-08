@@ -16,6 +16,11 @@ var (
     ErrProductAlreadyRejected = errors.New("product already rejected")
 )
 
+const (
+    autoApprovableCat = "Кот"
+    autoApprovableDog = "Собака"
+)
+
 type Product struct {
     id              ProductID
     userID          UserID
@@ -61,6 +66,19 @@ func (p *Product) Approve(reason ApproveReason) error {
     return nil
 }
 
+func (p *Product) ShouldAutoApprove() bool {
+    switch p.name.String() {
+    case autoApprovableCat, autoApprovableDog:
+        return true
+    default:
+        return false
+    }
+}
+
+func (p *Product) AutoApprove(reason ApproveReason) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductAutoApproved{Name: p.name, Reason: reason}))
+}
+
 func (p *Product) Reject(reason RejectionReason) error {
     if p.status == ProductStatusRejected {
         return ErrProductAlreadyRejected
@@ -81,6 +99,11 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.name = payload.Name
         p.version = event.Version()
     case ProductApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = payload.Reason
+        p.version = event.Version()
+    case ProductAutoApproved:
+        p.name = payload.Name
         p.status = ProductStatusApproved
         p.approveReason = payload.Reason
         p.version = event.Version()

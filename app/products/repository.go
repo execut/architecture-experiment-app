@@ -37,11 +37,11 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
     for _, event := range product.EventList() {
         switch event.Payload().(type) {
         case domain.ProductCreated:
-            if err := r.insertProduct(ctx, tx, product); err != nil {
+            if err := r.insertProduct(ctx, tx, product, event); err != nil {
                 return err
             }
-        case domain.ProductUpdated, domain.ProductApproved, domain.ProductRejected:
-            if err := r.updateProduct(ctx, tx, product); err != nil {
+        case domain.ProductUpdated, domain.ProductApproved, domain.ProductAutoApproved, domain.ProductRejected:
+            if err := r.updateProduct(ctx, tx, product, event); err != nil {
                 return err
             }
         }
@@ -60,8 +60,8 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
     return nil
 }
 
-func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *domain.Product) error {
-    oldVersion := product.Version().Value() - 1
+func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
+    oldVersion := event.Version().Value() - 1
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
@@ -157,11 +157,11 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     return product, nil
 }
 
-func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product) error {
+func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
     _, err := tx.Exec(ctx, `
         INSERT INTO product (id, name, user_id, status, version)
         VALUES ($1, $2, $3, 'pending', $4)`,
-        product.ID().String(), product.Name().String(), product.UserID().String(), product.Version().Value())
+        product.ID().String(), product.Name().String(), product.UserID().String(), event.Version().Value())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -199,9 +199,72 @@ func eventName(event eventdomain.Event) string {
         return "product_updated"
     case domain.ProductApproved:
         return "product_approved"
+    case domain.ProductAutoApproved:
+        return "product_auto_approved"
     case domain.ProductRejected:
         return "product_rejected"
     default:
         return "unknown"
     }
+}
+
+func (r *repository) History(ctx context.Context, productID domain.ProductID) ([]domain.HistoryRecord, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at, id`,
+        productID.String())
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var records []domain.HistoryRecord
+    for rows.Next() {
+        var eventName string
+        var payload []byte
+        if err := rows.Scan(&eventName, &payload); err != nil {
+            return nil, err
+        }
+
+        record, err := r.mapHistoryRecord(eventName, payload)
+        if err != nil {
+            return nil, err
+        }
+
+        records = append(records, record)
+    }
+
+    return records, rows.Err()
+}
+
+func (r *repository) mapHistoryRecord(eventName string, payload []byte) (domain.HistoryRecord, error) {
+    record := domain.HistoryRecord{Event: eventName}
+
+    switch eventName {
+    case "product_created":
+        var data struct {
+            Name   string
+            UserID string
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Name, _ = domain.NewName(data.Name)
+    case "product_auto_approved":
+        var data struct {
+            Name   string
+            Reason string
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Name, _ = domain.NewName(data.Name)
+        record.ApproveReason, _ = domain.NewApproveReason(data.Reason)
+    }
+
+    return record, nil
 }

@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+    "encoding/json"
+    "errors"
+)
 
 var ErrProductNameRequired = errors.New("product name is required")
 
@@ -18,4 +21,8 @@ func NewName(value string) (Name, error) {
 
 func (n Name) String() string {
     return n.value
+}
+
+func (n Name) MarshalJSON() ([]byte, error) {
+    return json.Marshal(n.value)
 }

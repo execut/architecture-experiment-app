@@ -44,6 +44,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product := domain.NewProduct(productID)
     product.Create(name, userID)
 
+    if product.ShouldAutoApprove() {
+        product.AutoApprove(domain.ApproveReasonAuto)
+    }
+
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapErr(err)
     }
@@ -215,7 +219,27 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
+    records, err := s.repository.History(ctx, productID)
+    if err != nil {
+        return nil, err
+    }
+
+    rows := make([]contract.ProductHistoryRow, 0, len(records))
+    for _, record := range records {
+        rows = append(rows, contract.ProductHistoryRow{
+            Event:           contract.ProductEvent(record.Event),
+            Name:            record.Name.String(),
+            ApproveReason:   contract.ProductApproveReason(record.ApproveReason),
+            RejectionReason: contract.ProductRejectionReason(record.RejectionReason),
+        })
+    }
+
+    return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
