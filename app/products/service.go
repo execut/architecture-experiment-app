@@ -64,6 +64,12 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product := domain.NewProduct(productID)
     product.Create(name, userID, category, price, quantity, lowStockThreshold)
 
+    if params.RequirePriceQuantity {
+        if err := product.ValidatePriceQuantity(); err != nil {
+            return s.mapErr(err)
+        }
+    }
+
     if product.ShouldAutoApprove() {
         product.AutoApprove(domain.ApproveReasonAuto)
     }
@@ -387,6 +393,10 @@ func (s *Service) mapErr(err error) error {
         return contract.ErrProductBlocked
     case errors.Is(err, domain.ErrProductNotBlocked):
         return contract.ErrProductNotBlocked
+    case errors.Is(err, domain.ErrProductPriceRequired):
+        return contract.ErrProductPriceRequired
+    case errors.Is(err, domain.ErrProductQuantityRequired):
+        return contract.ErrProductQuantityRequired
     default:
         return err
     }

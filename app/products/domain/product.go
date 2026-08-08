@@ -18,6 +18,8 @@ var (
     ErrProductNotDeleted      = errors.New("product not deleted")
     ErrProductAlreadyBlocked  = errors.New("product already blocked")
     ErrProductNotBlocked      = errors.New("product not blocked")
+    ErrProductPriceRequired   = errors.New("product price is required")
+    ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 const (
@@ -141,6 +143,18 @@ func (p *Product) Unblock() error {
     }
 
     p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductUnblocked{}))
+
+    return nil
+}
+
+func (p *Product) ValidatePriceQuantity() error {
+    if p.price.Value() == 0 {
+        return ErrProductPriceRequired
+    }
+
+    if p.quantity.Value() == 0 {
+        return ErrProductQuantityRequired
+    }
 
     return nil
 }
