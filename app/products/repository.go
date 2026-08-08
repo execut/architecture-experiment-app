@@ -137,8 +137,36 @@ func (r *ProductRepository) Statistics(ctx context.Context, dateFrom string, dat
 	return stats, nil
 }
 
-func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, string(domain.ProductStatusPending))
+func (r *ProductRepository) ListPending(ctx context.Context, page uint64, limit uint64) ([]*domain.Product, error) {
+	query := `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), created_at::text, COALESCE(updated_at::text, ''), version FROM product WHERE status = 'pending' ORDER BY created_at`
+	var args []interface{}
+
+	if limit > 0 {
+		args = append(args, limit)
+		query += fmt.Sprintf(" LIMIT $%d", len(args))
+
+		if page > 1 {
+			args = append(args, (page-1)*limit)
+			query += fmt.Sprintf(" OFFSET $%d", len(args))
+		}
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []*domain.Product
+	for rows.Next() {
+		product, err := scanProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
 }
 
 func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
