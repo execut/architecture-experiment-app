@@ -33,14 +33,6 @@ func TestService_StubMethods(t *testing.T) {
         require.NoError(t, err)
     })
 
-    t.Run("when_approve_product_then_no_error", func(t *testing.T) {
-        t.Parallel()
-
-        err := s.ApproveProduct(ctx, contract.ApproveProduct{})
-
-        require.NoError(t, err)
-    })
-
     t.Run("when_reject_product_then_no_error", func(t *testing.T) {
         t.Parallel()
 
