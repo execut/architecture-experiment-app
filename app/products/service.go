@@ -1,11 +1,13 @@
 package products
 
 import (
-    "context"
-    "errors"
+	"context"
+	"errors"
 
-    "architecture-bricks/app/products/domain"
-    "architecture-bricks/contract"
+	"github.com/google/uuid"
+
+	"architecture-bricks/app/products/domain"
+	"architecture-bricks/contract"
 )
 
 var _ contract.Application = (*Service)(nil)
@@ -39,14 +41,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	}
 
 	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
-		domain.EventProductCreated, "", product.Name(), "",
+		domain.EventProductCreated, "", product.Name(), "", "",
 	)); err != nil {
 		return err
 	}
 
 	if autoApproved {
 		if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
-			domain.EventProductAutoApproved, "", product.Name(), domain.ApproveReasonAuto,
+			domain.EventProductAutoApproved, "", product.Name(), domain.ApproveReasonAuto, "",
 		)); err != nil {
 			return err
 		}
@@ -90,6 +92,12 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return mapProductError(err)
 	}
 
+	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+		domain.EventProductUpdated, "", product.Name(), "", "",
+	)); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -115,6 +123,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return mapProductError(err)
 	}
 
+	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+		domain.EventProductApproved, params.ModeratorID, product.Name(), domain.ApproveReasonModerator, "",
+	)); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -130,6 +144,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
 	if err := s.products.Update(ctx, product); err != nil {
 		return mapProductError(err)
+	}
+
+	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+		domain.EventProductRejected, params.ModeratorID, product.Name(), "", domain.RejectionReasonModerator,
+	)); err != nil {
+		return err
 	}
 
 	return nil
@@ -184,6 +204,10 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return nil, contract.ErrInvalidProductID
+	}
+
 	events, err := s.products.ListEvents(ctx, params.ProductID)
 	if err != nil {
 		return nil, mapProductError(err)
@@ -192,11 +216,12 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 	rows := make([]contract.ProductHistoryRow, 0, len(events))
 	for _, event := range events {
 		rows = append(rows, contract.ProductHistoryRow{
-			ID:            event.ID(),
-			Event:         contract.ProductEvent(event.EventType()),
-			ModeratorID:   event.ModeratorID(),
-			Name:          event.Name(),
-			ApproveReason: contract.ProductApproveReason(event.ApproveReason()),
+			ID:              event.ID(),
+			Event:           contract.ProductEvent(event.EventType()),
+			ModeratorID:     event.ModeratorID(),
+			Name:            event.Name(),
+			ApproveReason:   contract.ProductApproveReason(event.ApproveReason()),
+			RejectionReason: contract.ProductRejectionReason(event.RejectionReason()),
 		})
 	}
 

@@ -13,9 +13,10 @@ import (
 )
 
 type eventPayload struct {
-	ModeratorID   string `json:"moderator_id"`
-	Name          string `json:"name"`
-	ApproveReason string `json:"approve_reason"`
+	ModeratorID     string `json:"moderator_id"`
+	Name            string `json:"name"`
+	ApproveReason   string `json:"approve_reason"`
+	RejectionReason string `json:"rejection_reason"`
 }
 
 // ProductRepository — реализация репозитория товаров.
@@ -102,9 +103,10 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) SaveEvent(ctx context.Context, productID string, event *domain.Event) error {
 	payload, err := json.Marshal(eventPayload{
-		ModeratorID:   event.ModeratorID(),
-		Name:          event.Name(),
-		ApproveReason: event.ApproveReason(),
+		ModeratorID:     event.ModeratorID(),
+		Name:            event.Name(),
+		ApproveReason:   event.ApproveReason(),
+		RejectionReason: event.RejectionReason(),
 	})
 	if err != nil {
 		return err
@@ -144,7 +146,7 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 			return nil, err
 		}
 
-		events = append(events, domain.RestoreEvent(id, eventType, p.ModeratorID, p.Name, p.ApproveReason))
+		events = append(events, domain.RestoreEvent(id, eventType, p.ModeratorID, p.Name, p.ApproveReason, p.RejectionReason))
 	}
 
 	return events, rows.Err()

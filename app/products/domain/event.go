@@ -4,38 +4,46 @@ import "github.com/google/uuid"
 
 const (
 	EventProductCreated      = "product_created"
+	EventProductUpdated      = "product_updated"
+	EventProductApproved     = "product_approved"
+	EventProductRejected     = "product_rejected"
 	EventProductAutoApproved = "product_auto_approved"
 
 	ApproveReasonAuto      = "Auto"
 	ApproveReasonModerator = "Moderator"
+
+	RejectionReasonModerator = "Moderator"
 )
 
 // Event — бизнес-событие товара.
 type Event struct {
-	id            string
-	eventType     string
-	moderatorID   string
-	name          string
-	approveReason string
+	id              string
+	eventType       string
+	moderatorID     string
+	name            string
+	approveReason   string
+	rejectionReason string
 }
 
-func NewEvent(eventType, moderatorID, name, approveReason string) *Event {
+func NewEvent(eventType, moderatorID, name, approveReason, rejectionReason string) *Event {
 	return &Event{
-		id:            uuid.NewString(),
-		eventType:     eventType,
-		moderatorID:   moderatorID,
-		name:          name,
-		approveReason: approveReason,
+		id:              uuid.NewString(),
+		eventType:       eventType,
+		moderatorID:     moderatorID,
+		name:            name,
+		approveReason:   approveReason,
+		rejectionReason: rejectionReason,
 	}
 }
 
-func RestoreEvent(id, eventType, moderatorID, name, approveReason string) *Event {
+func RestoreEvent(id, eventType, moderatorID, name, approveReason, rejectionReason string) *Event {
 	return &Event{
-		id:            id,
-		eventType:     eventType,
-		moderatorID:   moderatorID,
-		name:          name,
-		approveReason: approveReason,
+		id:              id,
+		eventType:       eventType,
+		moderatorID:     moderatorID,
+		name:            name,
+		approveReason:   approveReason,
+		rejectionReason: rejectionReason,
 	}
 }
 
@@ -57,4 +65,8 @@ func (e *Event) Name() string {
 
 func (e *Event) ApproveReason() string {
 	return e.approveReason
+}
+
+func (e *Event) RejectionReason() string {
+	return e.rejectionReason
 }
