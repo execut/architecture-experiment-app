@@ -385,7 +385,15 @@ func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]c
     return products, rows.Err()
 }
 
-func (r *ProductRepository) List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]contract.Product, error) {
+func (r *ProductRepository) List(
+    ctx context.Context,
+    status contract.ProductStatus,
+    category string,
+    priceFrom uint64,
+    priceTo uint64,
+    sortBy string,
+    sortOrder string,
+) ([]contract.Product, error) {
     query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price FROM product WHERE 1 = 1`
     var args []interface{}
 
@@ -409,7 +417,16 @@ func (r *ProductRepository) List(ctx context.Context, status contract.ProductSta
         query += ` AND price <= $` + strconv.Itoa(len(args))
     }
 
-    query += ` ORDER BY created_at ASC`
+    switch sortBy {
+    case "price":
+        direction := "ASC"
+        if sortOrder == "desc" {
+            direction = "DESC"
+        }
+        query += ` ORDER BY price ` + direction
+    default:
+        query += ` ORDER BY created_at ASC`
+    }
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
