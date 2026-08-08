@@ -19,6 +19,7 @@ type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	UpdateName(ctx context.Context, productID string, name string, version int, resetModeration bool) error
+	UpdatePrice(ctx context.Context, productID string, price uint64, version int) error
 	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
 	Reject(ctx context.Context, productID string, name string, moderatorID string, rejectionReason contract.ProductRejectionReason, version int) error
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
@@ -38,6 +39,7 @@ type eventPayload struct {
 	ModeratorID     string `json:"moderator_id,omitempty"`
 	ApproveReason   string `json:"approve_reason,omitempty"`
 	RejectionReason string `json:"rejection_reason,omitempty"`
+	Price           uint64 `json:"price,omitempty"`
 }
 
 func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
@@ -164,6 +166,38 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 	return tx.Commit(ctx)
 }
 
+func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	tag, err := tx.Exec(ctx, `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+		price, productID, version)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	payload, err := json.Marshal(eventPayload{Price: price})
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(), productID, contract.EventProductPriceChanged, payload); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
+}
+
 func (r *ProductRepository) Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -261,6 +295,7 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
 		row.ModeratorID = p.ModeratorID
 		row.ApproveReason = contract.ProductApproveReason(p.ApproveReason)
 		row.RejectionReason = contract.ProductRejectionReason(p.RejectionReason)
+		row.Price = p.Price
 
 		history = append(history, row)
 	}
