@@ -48,7 +48,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     price, err := domain.NewPrice(params.Price)
     if err != nil {
-        return err
+        return s.mapErr(err)
     }
 
     quantity, err := domain.NewQuantity(params.Quantity)
@@ -121,7 +121,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     if params.NewPrice != nil {
         price, err := domain.NewPrice(*params.NewPrice)
         if err != nil {
-            return err
+            return s.mapErr(err)
         }
         product.UpdatePrice(price)
     }
@@ -161,7 +161,7 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 
     price, err := domain.NewPrice(params.Price)
     if err != nil {
-        return err
+        return s.mapErr(err)
     }
 
     product, err := s.repository.Load(ctx, productID)
@@ -439,6 +439,8 @@ func (s *Service) mapErr(err error) error {
         return contract.ErrProductPriceRequired
     case errors.Is(err, domain.ErrProductQuantityRequired):
         return contract.ErrProductQuantityRequired
+    case errors.Is(err, domain.ErrProductPriceExceeded):
+        return contract.ErrProductPriceExceeded
     default:
         return err
     }
