@@ -120,7 +120,24 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
-    return nil
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := s.repository.Load(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := product.Delete(); err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := s.repository.Save(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
+	return nil
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {

@@ -150,6 +150,12 @@ func (p *Product) AutoApprove() error {
 	return nil
 }
 
+func (p *Product) Delete() error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductDeleted{}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
 }
@@ -207,6 +213,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		rejected := event.Payload().(ProductRejected)
 		p.status = StatusRejected
 		p.rejectionReason = rejected.RejectionReason
+		p.version = event.Version()
+	case ProductDeleted:
+		p.status = StatusDeleted
 		p.version = event.Version()
 	}
 }

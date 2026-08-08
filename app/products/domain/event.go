@@ -6,6 +6,7 @@ const (
 	EventProductApproved = "product_approved"
 	EventProductRejected = "product_rejected"
 	EventProductAutoApproved = "product_auto_approved"
+	EventProductDeleted = "product_deleted"
 )
 
 type ProductCreated struct {
@@ -43,3 +44,5 @@ type ProductRejected struct {
 	ModeratorID     string
 	RejectionReason ProductRejectionReason
 }
+
+type ProductDeleted struct{}

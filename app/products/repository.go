@@ -123,6 +123,12 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 				return err
 			}
 			product.AddAndApplyEvent(pkgdomain.NewEvent(version, auto))
+		case domain.EventProductDeleted:
+			var deleted domain.ProductDeleted
+			if err := json.Unmarshal(payload, &deleted); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, deleted))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -245,6 +251,8 @@ func eventName(payload interface{}) string {
 		return domain.EventProductRejected
 	case domain.ProductAutoApproved:
 		return domain.EventProductAutoApproved
+	case domain.ProductDeleted:
+		return domain.EventProductDeleted
 	}
 
 	return ""
