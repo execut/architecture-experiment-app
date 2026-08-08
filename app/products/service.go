@@ -38,7 +38,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     name, err := domain.NewName(params.Name)
     if err != nil {
-        return contract.ErrProductNameRequired
+        return s.mapErr(err)
     }
 
     category, err := domain.NewCategory(params.Category)
@@ -93,7 +93,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     name, err := domain.NewName(params.Name)
     if err != nil {
-        return contract.ErrProductNameRequired
+        return s.mapErr(err)
     }
 
     product, err := s.repository.Load(ctx, productID)
@@ -379,6 +379,10 @@ func (s *Service) mapErr(err error) error {
         return contract.ErrProductNotFound
     case errors.Is(err, domain.ErrProductNameNotChanged):
         return contract.ErrProductNameNotChanged
+    case errors.Is(err, domain.ErrProductNameRequired):
+        return contract.ErrProductNameRequired
+    case errors.Is(err, domain.ErrProductNameTooLong):
+        return contract.ErrProductNameTooLong
     case errors.Is(err, domain.ErrProductAlreadyChanged):
         return contract.ErrProductAlreadyChanged
     case errors.Is(err, domain.ErrProductAlreadyApproved):
