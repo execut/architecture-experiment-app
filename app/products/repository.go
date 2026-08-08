@@ -64,16 +64,31 @@ func isUniqueViolation(err error) bool {
     return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-func (r *ProductRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {
+func (r *ProductRepository) Get(ctx context.Context, productID string, includeTimestamps bool) (contract.Product, int, error) {
     var product contract.Product
     var version int
     var approveReason *string
     var rejectionReason *string
 
-    err := r.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version FROM product WHERE id = $1`,
-        productID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description, &version)
+    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description`
+    if includeTimestamps {
+        query += `, created_at::text, COALESCE(updated_at, created_at)::text`
+    }
+    query += `, version FROM product WHERE id = $1`
+
+    var err error
+    if includeTimestamps {
+        err = r.pool.QueryRow(ctx, query, productID).Scan(
+            &product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason,
+            &product.Category, &product.Price, &product.Quantity, &product.Description, &product.CreatedAt, &product.UpdatedAt, &version,
+        )
+    } else {
+        err = r.pool.QueryRow(ctx, query, productID).Scan(
+            &product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason,
+            &product.Category, &product.Price, &product.Quantity, &product.Description, &version,
+        )
+    }
+
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.Product{}, 0, contract.ErrProductNotFound

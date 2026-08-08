@@ -75,7 +75,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     if params.Name == "Кот" || params.Name == "Собака" {
-        _, version, err := s.productRepository.Get(ctx, params.ProductID)
+        _, version, err := s.productRepository.Get(ctx, params.ProductID, false)
         if err != nil {
             return err
         }
@@ -102,7 +102,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     params.Name = normalizeName(params.Name)
 
-    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -155,7 +155,7 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
-    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    _, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -174,7 +174,7 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         return contract.ErrInvalidProductID
     }
 
-    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    _, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -198,7 +198,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         reason = contract.ProductApproveReason(params.Reason)
     }
 
-    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -242,7 +242,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         reason = contract.ProductRejectionReason(params.Reason)
     }
 
-    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -273,7 +273,7 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrInvalidProductID
     }
 
-    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -296,7 +296,7 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
         return contract.ErrInvalidProductID
     }
 
-    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -315,7 +315,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return contract.ErrInvalidProductID
     }
 
-    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -335,7 +335,7 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
         return contract.ErrInvalidProductID
     }
 
-    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
@@ -351,7 +351,7 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    product, _, err := s.productRepository.Get(ctx, params.ProductID)
+    product, _, err := s.productRepository.Get(ctx, params.ProductID, params.IncludeTimestamps)
 
     return product, err
 }
