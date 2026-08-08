@@ -625,7 +625,36 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    rows, err := s.pool.Query(ctx,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+         FROM product WHERE name ILIKE $1`,
+        "%"+params.Query+"%",
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+    for rows.Next() {
+        var p contract.Product
+        if err := rows.Scan(
+            &p.ID,
+            &p.Name,
+            &p.UserID,
+            &p.Status,
+            &p.ApproveReason,
+            &p.RejectionReason,
+        ); err != nil {
+            return nil, err
+        }
+        products = append(products, p)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
