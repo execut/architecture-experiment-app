@@ -58,6 +58,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		}
 	}
 
+	if params.Price > maxProductPrice {
+		return contract.ErrProductPriceExceeded
+	}
+
 	autoApprove := params.Name == "Кот" || params.Name == "Собака"
 
 	return s.productRepository.Create(ctx, params, autoApprove)
@@ -90,6 +94,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return contract.ErrProductNameNotChanged
 	}
 
+	if params.NewPrice != nil && *params.NewPrice > maxProductPrice {
+		return contract.ErrProductPriceExceeded
+	}
+
 	resetModeration := (product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected) && nameChanged
 
 	return s.productRepository.Update(ctx, params, version, resetModeration)
@@ -101,6 +109,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 
 	if _, err := uuid.Parse(params.UserID); err != nil {
 		return contract.ErrInvalidUserID
+	}
+
+	if params.Price > maxProductPrice {
+		return contract.ErrProductPriceExceeded
 	}
 
 	_, version, err := s.productRepository.Get(ctx, params.ProductID)
@@ -297,3 +309,5 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
 func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
+
+const maxProductPrice uint64 = 10_000_000
