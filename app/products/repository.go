@@ -497,6 +497,16 @@ func (r *ProductRepository) List(ctx context.Context, params contract.ListProduc
 		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
 	}
 
+	if params.CreatedFrom != "" {
+		args = append(args, params.CreatedFrom)
+		conditions = append(conditions, fmt.Sprintf("created_at >= $%d", len(args)))
+	}
+
+	if params.CreatedTo != "" {
+		args = append(args, params.CreatedTo)
+		conditions = append(conditions, fmt.Sprintf("created_at <= $%d", len(args)))
+	}
+
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
