@@ -183,6 +183,18 @@ func (r *ProductRepository) Statistics(ctx context.Context, dateFrom string, dat
 	return stats, rows.Err()
 }
 
+func (r *ProductRepository) CountRejections(ctx context.Context, productID string) (int, error) {
+	var count int
+	err := r.pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM event WHERE entry_id = $1 AND event = 'product_rejected'`, productID,
+	).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+
 func (r *ProductRepository) ListPending(ctx context.Context, page uint64, limit uint64) ([]*domain.Product, error) {
 	query := `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), created_at::text, COALESCE(updated_at::text, ''), version FROM product WHERE status = 'pending' ORDER BY created_at`
 	var args []interface{}

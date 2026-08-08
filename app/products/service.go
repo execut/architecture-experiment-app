@@ -121,7 +121,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapDomainError(err)
 	}
 
-	if err := product.Reject(params.ModeratorID, params.Reason); err != nil {
+	if err := product.Reject(params.ModeratorID, params.Reason, s.isRepeatRejection(ctx, params.ProductID)); err != nil {
 		return mapDomainError(err)
 	}
 
@@ -227,6 +227,15 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 	}
 
 	return result, nil
+}
+
+func (s *Service) isRepeatRejection(ctx context.Context, productID string) bool {
+	count, err := s.repository.CountRejections(ctx, productID)
+	if err != nil {
+		return false
+	}
+
+	return count >= 1
 }
 
 func toContractProduct(product *domain.Product) contract.Product {
@@ -384,6 +393,8 @@ func mapDomainError(err error) error {
 		return contract.ErrSelfModeration
 	case errors.Is(err, domain.ErrRejectReasonTooShort):
 		return contract.ErrRejectReasonTooShort
+	case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+		return contract.ErrSecondRejectReasonTooShort
 	case errors.Is(err, domain.ErrInvalidModeratorID):
 		return contract.ErrInvalidUserID
 	default:
