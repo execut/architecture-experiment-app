@@ -1,0 +1,111 @@
+package domain
+
+import (
+	"errors"
+	"strings"
+
+	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+	"github.com/google/uuid"
+)
+
+var (
+	ErrInvalidProductID     = errors.New("invalid product id")
+	ErrInvalidUserID        = errors.New("invalid user id")
+	ErrProductNameRequired  = errors.New("product name is required")
+	ErrProductAlreadyExists = errors.New("product already exists")
+)
+
+var _ pkgdomain.Entity = (*Product)(nil)
+
+type ProductStatus string
+
+const (
+	ProductStatusPending ProductStatus = "pending"
+)
+
+type Product struct {
+	id      uuid.UUID
+	name    string
+	userID  uuid.UUID
+	status  ProductStatus
+	version int64
+	events  []pkgdomain.Event
+}
+
+func NewProduct(productID string, userID string) (*Product, error) {
+	id, err := uuid.Parse(productID)
+	if err != nil {
+		return nil, ErrInvalidProductID
+	}
+
+	uid, err := uuid.Parse(userID)
+	if err != nil {
+		return nil, ErrInvalidUserID
+	}
+
+	return &Product{
+		id:     id,
+		userID: uid,
+		status: ProductStatusPending,
+	}, nil
+}
+
+func (p *Product) Create(name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ErrProductNameRequired
+	}
+
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
+		ProductID: p.id.String(),
+		Name:      name,
+	}))
+
+	return nil
+}
+
+func (p *Product) addAndApplyEvent(event pkgdomain.Event) {
+	p.version = event.Version()
+	p.events = append(p.events, event)
+	p.applyEvent(event)
+}
+
+func (p *Product) applyEvent(event pkgdomain.Event) {
+	switch payload := event.Payload().(type) {
+	case ProductCreated:
+		p.name = payload.Name
+		p.status = ProductStatusPending
+	}
+}
+
+func (p *Product) ID() string {
+	return p.id.String()
+}
+
+func (p *Product) UserID() string {
+	return p.userID.String()
+}
+
+func (p *Product) Name() string {
+	return p.name
+}
+
+func (p *Product) Status() ProductStatus {
+	return p.status
+}
+
+func (p *Product) Version() int64 {
+	return p.version
+}
+
+func (p *Product) EventList() []pkgdomain.Event {
+	return p.events
+}
+
+func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
+	p.addAndApplyEvent(event)
+}
+
+func (p *Product) CleanEventList() {
+	p.events = nil
+}
