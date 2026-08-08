@@ -44,17 +44,18 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Product, error) {
 	var (
-		name          string
-		userID        string
-		status        string
-		approveReason *string
-		version       int
+		name            string
+		userID          string
+		status          string
+		approveReason   *string
+		rejectionReason *string
+		version         int
 	)
 
 	err := r.pool.QueryRow(ctx,
-		`SELECT name, user_id, status, approve_reason, version FROM product WHERE id = $1`,
+		`SELECT name, user_id, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`,
 		id,
-	).Scan(&name, &userID, &status, &approveReason, &version)
+	).Scan(&name, &userID, &status, &approveReason, &rejectionReason, &version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrProductNotFound
@@ -63,18 +64,23 @@ func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Pr
 		return nil, err
 	}
 
-	reason := ""
+	approvedReason := ""
 	if approveReason != nil {
-		reason = *approveReason
+		approvedReason = *approveReason
 	}
 
-	return domain.RestoreProduct(id, userID, name, status, reason, version)
+	rejectedReason := ""
+	if rejectionReason != nil {
+		rejectedReason = *rejectionReason
+	}
+
+	return domain.RestoreProduct(id, userID, name, status, approvedReason, rejectedReason, version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE product SET name = $1, status = $2, approve_reason = $3, version = version + 1 WHERE id = $4 AND version = $5`,
-		product.Name(), product.Status(), product.ApproveReason(), product.ID(), product.Version()-1,
+		`UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
+		product.Name(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
 	)
 	if err != nil {
 		return err
