@@ -4,6 +4,8 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
+    "strings"
 
     "architecture-bricks/app/products/domain"
     eventdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
@@ -119,16 +121,16 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     return r.buildProduct(productID.String(), name, userID, category, price, quantity, lowStockThreshold, status, approveReason, rejectionReason, version)
 }
 
-func (r *repository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, status)
+func (r *repository) List(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
+    return r.listByStatus(ctx, status, category)
 }
 
 func (r *repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, domain.ProductStatusPending)
+    return r.listByStatus(ctx, domain.ProductStatusPending, "")
 }
 
 func (r *repository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, domain.ProductStatusRejected)
+    return r.listByStatus(ctx, domain.ProductStatusRejected, "")
 }
 
 func (r *repository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
@@ -165,14 +167,25 @@ func (r *repository) Search(ctx context.Context, query string) ([]*domain.Produc
     return products, rows.Err()
 }
 
-func (r *repository) listByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+func (r *repository) listByStatus(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
     query := `
         SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version
         FROM product`
     args := []interface{}{}
+    conditions := []string{}
+    argIndex := 1
     if status != "" {
-        query += ` WHERE status = $1`
+        conditions = append(conditions, fmt.Sprintf("status = $%d", argIndex))
         args = append(args, string(status))
+        argIndex++
+    }
+    if category != "" {
+        conditions = append(conditions, fmt.Sprintf("category = $%d", argIndex))
+        args = append(args, category)
+        argIndex++
+    }
+    if len(conditions) > 0 {
+        query += ` WHERE ` + strings.Join(conditions, ` AND `)
     }
 
     rows, err := r.pool.Query(ctx, query, args...)
