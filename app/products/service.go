@@ -282,12 +282,17 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
+    rejectionReason := contract.ProductRejectionReasonModerator
+    if params.Reason != "" {
+        rejectionReason = contract.ProductRejectionReason(params.Reason)
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product
          SET status = $1, rejection_reason = $2, updated_at = $3
          WHERE id = $4`,
         contract.ProductStatusRejected,
-        contract.ProductRejectionReasonModerator,
+        rejectionReason,
         time.Now(),
         params.ProductID,
     )
@@ -301,7 +306,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     if err := s.recordEvent(ctx, params.ProductID, contract.EventProductRejected, map[string]any{
         "name":             name,
         "moderator_id":     params.ModeratorID,
-        "rejection_reason": contract.ProductRejectionReasonModerator,
+        "rejection_reason": rejectionReason,
     }); err != nil {
         return err
     }
