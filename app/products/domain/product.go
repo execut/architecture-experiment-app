@@ -20,6 +20,7 @@ var (
     ErrProductNotBlocked      = errors.New("product not blocked")
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
+    ErrSelfModeration         = errors.New("cannot moderate own product")
 )
 
 const (
@@ -84,6 +85,10 @@ func (p *Product) UpdateQuantity(quantity Quantity) {
 }
 
 func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
+    if p.userID.String() == moderatorID.String() {
+        return ErrSelfModeration
+    }
+
     if p.status != ProductStatusPending {
         return ErrProductAlreadyApproved
     }

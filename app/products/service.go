@@ -441,6 +441,8 @@ func (s *Service) mapErr(err error) error {
         return contract.ErrProductQuantityRequired
     case errors.Is(err, domain.ErrProductPriceExceeded):
         return contract.ErrProductPriceExceeded
+    case errors.Is(err, domain.ErrSelfModeration):
+        return contract.ErrSelfModeration
     default:
         return err
     }
