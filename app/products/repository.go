@@ -30,6 +30,7 @@ type productRepositoryContract interface {
 	Delete(ctx context.Context, productID string, version int) error
 	Restore(ctx context.Context, productID string, version int) error
 	Block(ctx context.Context, productID string, version int) error
+	Unblock(ctx context.Context, productID string, version int) error
 }
 
 type ProductRepository struct {
@@ -475,6 +476,38 @@ func (r *ProductRepository) Block(ctx context.Context, productID string, version
 
 	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
 		uuid.NewString(), productID, contract.EventProductBlocked, payload); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
+}
+
+func (r *ProductRepository) Unblock(ctx context.Context, productID string, version int) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	tag, err := tx.Exec(ctx, `UPDATE product SET status = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+		contract.ProductStatusPending, productID, version)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	payload, err := json.Marshal(eventPayload{})
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(), productID, contract.EventProductUnblocked, payload); err != nil {
 		return err
 	}
 
