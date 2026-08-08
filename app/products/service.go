@@ -33,7 +33,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapDomainError(err)
     }
 
-	if err := product.Create(params.Name, params.UserID); err != nil {
+	if err := product.Create(params.Name, params.UserID, params.Category); err != nil {
 		return mapDomainError(err)
 	}
 
@@ -204,6 +204,7 @@ func toContractProduct(product *domain.Product) contract.Product {
 		Status:          contract.ProductStatus(product.Status()),
 		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+		Category:        product.Category(),
 	}
 }
 

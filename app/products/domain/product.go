@@ -33,15 +33,16 @@ const (
 )
 
 type Product struct {
-	id            string
-	name          string
-	userID        string
-	status        ProductStatus
-	approveReason ProductApproveReason
+	id              string
+	name            string
+	userID          string
+	category        string
+	status          ProductStatus
+	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
-	version       int64
-	events        []pkgdomain.Event
-	persisted     bool
+	version         int64
+	events          []pkgdomain.Event
+	persisted       bool
 }
 
 var _ pkgdomain.Entity = (*Product)(nil)
@@ -58,7 +59,7 @@ func NewProduct(id string) (*Product, error) {
 	}, nil
 }
 
-func (p *Product) Create(name, userID string) error {
+func (p *Product) Create(name, userID, category string) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
@@ -67,7 +68,7 @@ func (p *Product) Create(name, userID string) error {
 		return ErrProductNameRequired
 	}
 
-	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID}))
+	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category}))
 
 	return nil
 }
@@ -84,6 +85,10 @@ func (p *Product) UserID() string {
 	return p.userID
 }
 
+func (p *Product) Category() string {
+	return p.category
+}
+
 func (p *Product) Persisted() bool {
 	return p.persisted
 }
@@ -92,9 +97,10 @@ func (p *Product) MarkPersisted() {
 	p.persisted = true
 }
 
-func (p *Product) RestoreState(name, userID string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) {
+func (p *Product) RestoreState(name, userID, category string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) {
 	p.name = name
 	p.userID = userID
+	p.category = category
 	p.status = status
 	p.approveReason = approveReason
 	p.rejectionReason = rejectionReason
@@ -211,6 +217,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		created := event.Payload().(ProductCreated)
 		p.name = created.Name
 		p.userID = created.UserID
+		p.category = created.Category
 		p.status = StatusPending
 		p.version = event.Version()
 	case ProductNameUpdated:
