@@ -54,8 +54,9 @@ func TestProductLifecycle(t *testing.T) {
 		moderatorID, err := domain.NewUserID(uuid.NewString())
 		require.NoError(t, err)
 
-		product.Approve(moderatorID)
+		err = product.Approve(moderatorID)
 
+		require.NoError(t, err)
 		require.Equal(t, domain.StatusApproved, product.Status())
 		require.Equal(t, domain.ApproveReasonModerator, product.ApproveReason())
 		require.Equal(t, 3, product.Version().Value())
@@ -153,5 +154,34 @@ func TestProductAutoApprove(t *testing.T) {
 		require.NoError(t, err)
 
 		require.False(t, domain.IsAutoApprovable(name))
+	})
+}
+
+func TestProductApproveAlreadyApproved(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_approve_approved_product_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		moderatorID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID)
+		err = product.Approve(moderatorID)
+		require.NoError(t, err)
+
+		err = product.Approve(moderatorID)
+
+		require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
 	})
 }

@@ -10,6 +10,7 @@ import (
 var _ businessevents.Entity = (*Product)(nil)
 
 var ErrProductNameNotChanged = errors.New("product name has not changed")
+var ErrProductAlreadyApproved = errors.New("product already approved")
 
 // Product — агрегат товара.
 type Product struct {
@@ -54,12 +55,18 @@ func (p *Product) UpdateName(name Name) error {
 }
 
 // Approve одобряет товар модератором и порождает событие одобрения.
-func (p *Product) Approve(moderatorID UserID) {
+func (p *Product) Approve(moderatorID UserID) error {
+	if p.status == StatusApproved {
+		return ErrProductAlreadyApproved
+	}
+
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductApproved{
 		ModeratorID: moderatorID,
 		Name:        p.name,
 		Reason:      ApproveReasonModerator,
 	}))
+
+	return nil
 }
 
 // Reject отклоняет товар модератором и порождает событие отклонения.
