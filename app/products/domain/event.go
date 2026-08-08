@@ -5,6 +5,7 @@ type ProductEvent string
 const (
 	EventProductCreated ProductEvent = "product_created"
 	EventProductUpdated ProductEvent = "product_updated"
+	EventProductApproved ProductEvent = "product_approved"
 )
 
 type ProductCreated struct {
@@ -14,4 +15,8 @@ type ProductCreated struct {
 
 type ProductUpdated struct {
 	Name string
+}
+
+type ProductApproved struct {
+	ModeratorID string
 }

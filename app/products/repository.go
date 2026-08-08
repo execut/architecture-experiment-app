@@ -67,16 +67,17 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 
 func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*domain.Product, error) {
 	var (
-		id      string
-		name    string
-		userID  string
-		status  string
-		version int64
+		id            string
+		name          string
+		userID        string
+		status        string
+		approveReason string
+		version       int64
 	)
 
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, name, user_id, status, version FROM product WHERE id = $1`, productID,
-	).Scan(&id, &name, &userID, &status, &version)
+		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), version FROM product WHERE id = $1`, productID,
+	).Scan(&id, &name, &userID, &status, &approveReason, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrProductNotFound
 	}
@@ -84,7 +85,7 @@ func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*dom
 		return nil, err
 	}
 
-	return domain.LoadProduct(id, name, userID, domain.ProductStatus(status), version)
+	return domain.LoadProduct(id, name, userID, domain.ProductStatus(status), domain.ProductApproveReason(approveReason), version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
@@ -95,11 +96,22 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	for _, event := range product.EventList() {
-		switch payload := event.Payload().(type) {
+		switch event.Payload().(type) {
 		case domain.ProductUpdated:
 			ct, err := tx.Exec(ctx,
 				`UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-				payload.Name, product.ID(), event.Version()-1,
+				product.Name(), product.ID(), event.Version()-1,
+			)
+			if err != nil {
+				return err
+			}
+			if ct.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+		case domain.ProductApproved:
+			ct, err := tx.Exec(ctx,
+				`UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
+				string(product.Status()), string(product.ApproveReason()), product.ID(), event.Version()-1,
 			)
 			if err != nil {
 				return err
@@ -138,6 +150,8 @@ func eventName(payload interface{}) string {
 		return string(domain.EventProductCreated)
 	case domain.ProductUpdated:
 		return string(domain.EventProductUpdated)
+	case domain.ProductApproved:
+		return string(domain.EventProductApproved)
 	default:
 		return ""
 	}
