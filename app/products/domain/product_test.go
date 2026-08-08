@@ -121,6 +121,25 @@ func TestProductApproveAlreadyApproved(t *testing.T) {
     })
 }
 
+func TestProductRejectAlreadyRejected(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_reject_rejected_then_already_rejected_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Reject()
+        require.NoError(t, err)
+
+        err = product.Reject()
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
+        require.Equal(t, 2, product.Version)
+    })
+}
+
 func TestProductNewProductErrors(t *testing.T) {
     t.Parallel()
 

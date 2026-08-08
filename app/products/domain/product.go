@@ -85,6 +85,10 @@ func (p *Product) Approve() error {
 }
 
 func (p *Product) Reject() error {
+    if p.Status == ProductStatusRejected {
+        return ErrProductAlreadyRejected
+    }
+
     p.Status = ProductStatusRejected
     p.RejectionReason = ProductRejectionReasonModerator
     p.Version++
