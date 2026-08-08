@@ -11,6 +11,7 @@ const (
 	EventProductQuantityChanged = "product_quantity_changed"
 	EventProductPriceChanged    = "product_price_changed"
 	EventProductBlocked         = "product_blocked"
+	EventProductDeleted         = "product_deleted"
 
 	ApproveReasonAuto      = "Auto"
 	ApproveReasonModerator = "Moderator"

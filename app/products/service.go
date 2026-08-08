@@ -229,6 +229,12 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 		return mapProductError(err)
 	}
 
+	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+		domain.EventProductDeleted, "", product.Name(), "", "",
+	).WithReason(params.Reason)); err != nil {
+		return err
+	}
+
 	return nil
 }
 
