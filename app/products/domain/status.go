@@ -8,6 +8,7 @@ type Status string
 const (
 	StatusPending  Status = "pending"
 	StatusApproved Status = "approved"
+	StatusRejected Status = "rejected"
 )
 
 func (s Status) String() string {

@@ -13,13 +13,14 @@ var ErrProductNameNotChanged = errors.New("product name has not changed")
 
 // Product — агрегат товара.
 type Product struct {
-	id            ProductID
-	userID        UserID
-	name          Name
-	status        Status
-	approveReason ApproveReason
-	version       version.Version
-	events        []businessevents.Event
+	id              ProductID
+	userID          UserID
+	name            Name
+	status          Status
+	approveReason   ApproveReason
+	rejectionReason RejectionReason
+	version         version.Version
+	events          []businessevents.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -60,6 +61,14 @@ func (p *Product) Approve(moderatorID UserID) {
 	}))
 }
 
+// Reject отклоняет товар модератором и порождает событие отклонения.
+func (p *Product) Reject(moderatorID UserID) {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductRejected{
+		ModeratorID: moderatorID,
+		Reason:      RejectionReasonModerator,
+	}))
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -78,6 +87,10 @@ func (p *Product) Status() Status {
 
 func (p *Product) ApproveReason() ApproveReason {
 	return p.approveReason
+}
+
+func (p *Product) RejectionReason() RejectionReason {
+	return p.rejectionReason
 }
 
 func (p *Product) Version() version.Version {
@@ -103,6 +116,9 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 	case EventProductApproved:
 		p.status = StatusApproved
 		p.approveReason = payload.Reason
+	case EventProductRejected:
+		p.status = StatusRejected
+		p.rejectionReason = payload.Reason
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)
