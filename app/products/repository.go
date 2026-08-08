@@ -30,13 +30,27 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	var idempotencyKey interface{}
+	if product.IdempotencyKey() != "" {
+		idempotencyKey = product.IdempotencyKey()
+	}
+
 	_, err = tx.Exec(ctx,
-		`INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
-		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), product.Version(),
+		`INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version, updated_at, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12)`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), product.Version(), idempotencyKey,
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if product.IdempotencyKey() != "" {
+				var exists bool
+				if checkErr := r.pool.QueryRow(ctx,
+					`SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)`, product.IdempotencyKey(),
+				).Scan(&exists); checkErr == nil && exists {
+					return nil
+				}
+			}
+
 			return domain.ErrProductAlreadyExists
 		}
 

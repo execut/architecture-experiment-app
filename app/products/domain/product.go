@@ -72,6 +72,7 @@ type Product struct {
 	rejectionReason ProductRejectionReason
 	createdAt       string
 	updatedAt       string
+	idempotencyKey  string
 	version         int64
 	events          []pkgdomain.Event
 }
@@ -452,6 +453,14 @@ func (p *Product) Quantity() uint64 {
 
 func (p *Product) LowStockThreshold() uint64 {
 	return p.lowStock
+}
+
+func (p *Product) SetIdempotencyKey(key string) {
+	p.idempotencyKey = key
+}
+
+func (p *Product) IdempotencyKey() string {
+	return p.idempotencyKey
 }
 
 func (p *Product) CreatedAt() string {

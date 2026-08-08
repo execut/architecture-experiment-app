@@ -34,6 +34,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapDomainError(err)
 	}
 
+	product.SetIdempotencyKey(params.IdempotencyKey)
+
 	if err := product.Create(params.Name, params.Category, params.Description, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity); err != nil {
 		return mapDomainError(err)
 	}
