@@ -43,6 +43,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         ProductID: params.ProductID,
         UserID:    params.UserID,
         Name:      params.Name,
+        Category:  params.Category,
     }); err != nil {
         return err
     }
