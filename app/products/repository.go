@@ -360,6 +360,31 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]contract.Product, e
     return products, rows.Err()
 }
 
+func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, name, user_id, status FROM product WHERE name ILIKE $1 ORDER BY created_at ASC`,
+        "%"+query+"%",
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+
+    for rows.Next() {
+        var product contract.Product
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 func (r *ProductRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1 ORDER BY created_at ASC`,
