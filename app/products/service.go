@@ -150,7 +150,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrInvalidUserID
     }
 
-    if err := product.Reject(moderatorID, domain.RejectionReasonModerator); err != nil {
+    reason := domain.RejectionReasonModerator
+    if params.Reason != "" {
+        reason = domain.RejectionReason(params.Reason)
+    }
+
+    if err := product.Reject(moderatorID, reason); err != nil {
         return s.mapErr(err)
     }
 

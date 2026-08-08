@@ -12,10 +12,9 @@ const (
 )
 
 func NewRejectionReason(value string) (RejectionReason, error) {
-    switch RejectionReason(value) {
-    case RejectionReasonModerator, RejectionReasonAuto:
-        return RejectionReason(value), nil
-    default:
+    if value == "" {
         return "", ErrInvalidRejectionReason
     }
+
+    return RejectionReason(value), nil
 }
