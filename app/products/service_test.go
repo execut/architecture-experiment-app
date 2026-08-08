@@ -360,6 +360,49 @@ func TestServiceRejectProduct(t *testing.T) {
     })
 }
 
+func TestServiceAutoApproveProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    for _, name := range []string{"Кот", "Собака"} {
+        t.Run("when_create_"+name+"_then_auto_approved", func(t *testing.T) {
+            productID := uuid.NewString()
+            t.Cleanup(func() {
+                cleanupProduct(t, ctx, productID)
+            })
+
+            err := service.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      name,
+            })
+            require.NoError(t, err)
+
+            product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+            require.NoError(t, err)
+            require.Equal(t, contract.Product{
+                ID:            productID,
+                Name:          name,
+                UserID:        userID,
+                Status:        contract.ProductStatusApproved,
+                ApproveReason: contract.ProductApproveReasonAuto,
+            }, product)
+
+            history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+            require.NoError(t, err)
+            require.Len(t, history, 2)
+            require.Equal(t, contract.EventProductCreated, history[0].Event)
+            require.Equal(t, name, history[0].Name)
+            require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+            require.Equal(t, name, history[1].Name)
+            require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+        })
+    }
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -390,10 +433,6 @@ func TestServiceStubMethods(t *testing.T) {
         search, err := service.SearchProducts(ctx, contract.SearchProducts{})
         require.NoError(t, err)
         require.Nil(t, search)
-
-        history, err := service.ProductHistory(ctx, contract.ProductHistory{})
-        require.NoError(t, err)
-        require.Nil(t, history)
 
         stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
         require.NoError(t, err)

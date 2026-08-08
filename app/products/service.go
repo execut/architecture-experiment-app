@@ -40,9 +40,26 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
-    _, err := s.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status) VALUES ($1, $2, $3, 'pending')`,
-        params.ProductID, params.Name, params.UserID,
+    status := contract.ProductStatusPending
+    approveReason := contract.ProductApproveReason("")
+    events := []contract.ProductEvent{contract.EventProductCreated}
+    if isAutoApprovedName(params.Name) {
+        status = contract.ProductStatusApproved
+        approveReason = contract.ProductApproveReasonAuto
+        events = append(events, contract.EventProductAutoApproved)
+    }
+
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    _, err = tx.Exec(ctx,
+        `INSERT INTO product (id, name, user_id, status, approve_reason) VALUES ($1, $2, $3, $4, $5)`,
+        params.ProductID, params.Name, params.UserID, status, approveReason,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -52,7 +69,25 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
-    return nil
+    for _, event := range events {
+        payload := map[string]any{"name": params.Name}
+        if approveReason != "" {
+            payload["approve_reason"] = approveReason
+        }
+
+        if _, err = tx.Exec(ctx,
+            `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+            uuid.NewString(), params.ProductID, event, payload,
+        ); err != nil {
+            return err
+        }
+    }
+
+    return tx.Commit(ctx)
+}
+
+func isAutoApprovedName(name string) bool {
+    return name == "Кот" || name == "Собака"
 }
 
 func isUniqueViolation(err error) bool {
@@ -182,7 +217,29 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    rows, err := s.pool.Query(ctx,
+        `SELECT id, event, COALESCE(payload->>'name', ''), COALESCE(payload->>'approve_reason', '') FROM event WHERE entry_id = $1 ORDER BY created_at`,
+        params.ProductID,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    history := make([]contract.ProductHistoryRow, 0)
+    for rows.Next() {
+        var row contract.ProductHistoryRow
+        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason); err != nil {
+            return nil, err
+        }
+
+        history = append(history, row)
+    }
+    if rows.Err() != nil {
+        return nil, rows.Err()
+    }
+
+    return history, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
