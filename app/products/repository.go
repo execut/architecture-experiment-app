@@ -22,7 +22,7 @@ type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	Update(ctx context.Context, params contract.UpdateProduct, version int, resetModeration bool) error
-	UpdatePrice(ctx context.Context, productID string, price uint64, version int) error
+	UpdatePrice(ctx context.Context, productID string, price uint64, version int, resetModeration bool) error
 	UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error
 	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
 	Reject(ctx context.Context, productID string, name string, moderatorID string, rejectionReason contract.ProductRejectionReason, version int) error
@@ -250,7 +250,7 @@ func (r *ProductRepository) Update(ctx context.Context, params contract.UpdatePr
 	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
+func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int, resetModeration bool) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -259,8 +259,14 @@ func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, p
 		_ = tx.Rollback(ctx)
 	}()
 
-	tag, err := tx.Exec(ctx, `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-		price, productID, version)
+	query := `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`
+	args := []any{price, productID, version}
+	if resetModeration {
+		query = `UPDATE product SET price = $1, status = $4, approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $2 AND version = $3`
+		args = append(args, contract.ProductStatusPending)
+	}
+
+	tag, err := tx.Exec(ctx, query, args...)
 	if err != nil {
 		return err
 	}
