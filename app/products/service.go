@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
     "strings"
     "time"
 
@@ -588,12 +589,23 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), category
               FROM product`
+    conditions := []string{}
     args := []any{}
+    argIdx := 0
     if params.Status != "" {
-        query += ` WHERE status = $1`
+        argIdx++
+        conditions = append(conditions, "status = $"+fmt.Sprint(argIdx))
         args = append(args, params.Status)
+    }
+    if params.Category != "" {
+        argIdx++
+        conditions = append(conditions, "category = $"+fmt.Sprint(argIdx))
+        args = append(args, params.Category)
+    }
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
     }
 
     rows, err := s.pool.Query(ctx, query, args...)
@@ -612,6 +624,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
             &p.Status,
             &p.ApproveReason,
             &p.RejectionReason,
+            &p.Category,
         ); err != nil {
             return nil, err
         }
