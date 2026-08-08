@@ -51,6 +51,7 @@ type Product struct {
 	id              uuid.UUID
 	name            string
 	userID          uuid.UUID
+	category        string
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -76,7 +77,7 @@ func NewProduct(productID string, userID string) (*Product, error) {
 	}, nil
 }
 
-func LoadProduct(productID string, name string, userID string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
+func LoadProduct(productID string, name string, userID string, category string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
 	id, err := uuid.Parse(productID)
 	if err != nil {
 		return nil, ErrInvalidProductID
@@ -91,6 +92,7 @@ func LoadProduct(productID string, name string, userID string, status ProductSta
 		id:              id,
 		name:            name,
 		userID:          uid,
+		category:        category,
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
@@ -98,7 +100,7 @@ func LoadProduct(productID string, name string, userID string, status ProductSta
 	}, nil
 }
 
-func (p *Product) Create(name string) error {
+func (p *Product) Create(name string, category string) error {
 	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
@@ -107,6 +109,7 @@ func (p *Product) Create(name string) error {
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
 		ProductID: p.id.String(),
 		Name:      name,
+		Category:  category,
 	}))
 
 	if autoApproveName(name) {
@@ -228,6 +231,7 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 	switch payload := event.Payload().(type) {
 	case ProductCreated:
 		p.name = payload.Name
+		p.category = payload.Category
 		p.status = ProductStatusPending
 	case ProductUpdated:
 		p.name = payload.Name
@@ -262,6 +266,10 @@ func (p *Product) UserID() string {
 
 func (p *Product) Name() string {
 	return p.name
+}
+
+func (p *Product) Category() string {
+	return p.category
 }
 
 func (p *Product) Status() ProductStatus {

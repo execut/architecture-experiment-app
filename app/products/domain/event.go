@@ -15,6 +15,7 @@ const (
 type ProductCreated struct {
 	ProductID string
 	Name      string
+	Category  string
 }
 
 type ProductUpdated struct {
