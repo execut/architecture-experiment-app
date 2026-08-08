@@ -327,6 +327,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
     return s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductBlocked, map[string]interface{}{
         "moderator_id": params.ModeratorID,
         "name":         product.Name,
+        "reason":       params.Reason,
     })
 }
 

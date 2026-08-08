@@ -210,7 +210,7 @@ func (r *ProductRepository) AddEvent(
 }
 
 func (r *ProductRepository) History(ctx context.Context, productID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
-    query := `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity', payload->>'price'
+    query := `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity', payload->>'price', payload->>'reason'
          FROM event WHERE entry_id = $1`
 
     args := []interface{}{productID}
@@ -238,8 +238,9 @@ func (r *ProductRepository) History(ctx context.Context, productID string, event
         var rejectionReason *string
         var quantity *string
         var price *string
+        var reason *string
 
-        if err := rows.Scan(&row.ID, &row.Event, &name, &moderatorID, &approveReason, &rejectionReason, &quantity, &price); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &name, &moderatorID, &approveReason, &rejectionReason, &quantity, &price, &reason); err != nil {
             return nil, err
         }
 
@@ -273,6 +274,10 @@ func (r *ProductRepository) History(ctx context.Context, productID string, event
                 return nil, err
             }
             row.Price = parsed
+        }
+
+        if reason != nil {
+            row.Reason = *reason
         }
 
         if row.Event == contract.EventProductQuantityChanged || row.Event == contract.EventProductPriceChanged {
