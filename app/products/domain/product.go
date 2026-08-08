@@ -53,6 +53,7 @@ type Product struct {
 	userID          uuid.UUID
 	category        string
 	price           uint64
+	quantity        uint64
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -78,7 +79,7 @@ func NewProduct(productID string, userID string) (*Product, error) {
 	}, nil
 }
 
-func LoadProduct(productID string, name string, userID string, category string, price uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
+func LoadProduct(productID string, name string, userID string, category string, price uint64, quantity uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
 	id, err := uuid.Parse(productID)
 	if err != nil {
 		return nil, ErrInvalidProductID
@@ -95,6 +96,7 @@ func LoadProduct(productID string, name string, userID string, category string, 
 		userID:          uid,
 		category:        category,
 		price:           price,
+		quantity:        quantity,
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
@@ -102,7 +104,7 @@ func LoadProduct(productID string, name string, userID string, category string, 
 	}, nil
 }
 
-func (p *Product) Create(name string, category string, price uint64) error {
+func (p *Product) Create(name string, category string, price uint64, quantity uint64) error {
 	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
@@ -113,6 +115,7 @@ func (p *Product) Create(name string, category string, price uint64) error {
 		Name:      name,
 		Category:  category,
 		Price:     price,
+		Quantity:  quantity,
 	}))
 
 	if autoApproveName(name) {
@@ -236,6 +239,7 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.name = payload.Name
 		p.category = payload.Category
 		p.price = payload.Price
+		p.quantity = payload.Quantity
 		p.status = ProductStatusPending
 	case ProductUpdated:
 		p.name = payload.Name
@@ -278,6 +282,10 @@ func (p *Product) Category() string {
 
 func (p *Product) Price() uint64 {
 	return p.price
+}
+
+func (p *Product) Quantity() uint64 {
+	return p.quantity
 }
 
 func (p *Product) Status() ProductStatus {
