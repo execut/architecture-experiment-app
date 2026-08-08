@@ -193,6 +193,27 @@ func TestProductDeleteAlreadyDeleted(t *testing.T) {
     })
 }
 
+func TestProductRestore(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_restore_deleted_then_not_deleted", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Delete()
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusDeleted, product.Status)
+
+        err = product.Restore()
+
+        require.NoError(t, err)
+        require.NotEqual(t, domain.ProductStatusDeleted, product.Status)
+        require.Equal(t, domain.ProductStatusPending, product.Status)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

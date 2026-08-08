@@ -130,3 +130,10 @@ func (p *Product) Delete() error {
 
     return nil
 }
+
+func (p *Product) Restore() error {
+    p.Status = ProductStatusPending
+    p.Version++
+
+    return nil
+}
