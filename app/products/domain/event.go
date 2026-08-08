@@ -3,9 +3,10 @@ package domain
 type ProductEvent string
 
 const (
-	EventProductCreated ProductEvent = "product_created"
-	EventProductUpdated ProductEvent = "product_updated"
+	EventProductCreated  ProductEvent = "product_created"
+	EventProductUpdated  ProductEvent = "product_updated"
 	EventProductApproved ProductEvent = "product_approved"
+	EventProductRejected ProductEvent = "product_rejected"
 )
 
 type ProductCreated struct {
@@ -18,5 +19,9 @@ type ProductUpdated struct {
 }
 
 type ProductApproved struct {
+	ModeratorID string
+}
+
+type ProductRejected struct {
 	ModeratorID string
 }

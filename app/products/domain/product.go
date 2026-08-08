@@ -17,6 +17,7 @@ var (
 	ErrProductNameNotChanged = errors.New("product name has not changed")
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
+	ErrProductAlreadyRejected = errors.New("product already rejected")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -27,6 +28,7 @@ type ProductStatus string
 const (
 	ProductStatusPending  ProductStatus = "pending"
 	ProductStatusApproved ProductStatus = "approved"
+	ProductStatusRejected ProductStatus = "rejected"
 )
 
 type ProductApproveReason string
@@ -35,14 +37,21 @@ const (
 	ProductApproveReasonModerator ProductApproveReason = "Moderator"
 )
 
+type ProductRejectionReason string
+
+const (
+	ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+)
+
 type Product struct {
-	id            uuid.UUID
-	name          string
-	userID        uuid.UUID
-	status        ProductStatus
-	approveReason ProductApproveReason
-	version       int64
-	events        []pkgdomain.Event
+	id              uuid.UUID
+	name            string
+	userID          uuid.UUID
+	status          ProductStatus
+	approveReason   ProductApproveReason
+	rejectionReason ProductRejectionReason
+	version         int64
+	events          []pkgdomain.Event
 }
 
 func NewProduct(productID string, userID string) (*Product, error) {
@@ -63,7 +72,7 @@ func NewProduct(productID string, userID string) (*Product, error) {
 	}, nil
 }
 
-func LoadProduct(productID string, name string, userID string, status ProductStatus, approveReason ProductApproveReason, version int64) (*Product, error) {
+func LoadProduct(productID string, name string, userID string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
 	id, err := uuid.Parse(productID)
 	if err != nil {
 		return nil, ErrInvalidProductID
@@ -75,12 +84,13 @@ func LoadProduct(productID string, name string, userID string, status ProductSta
 	}
 
 	return &Product{
-		id:            id,
-		name:          name,
-		userID:        uid,
-		status:        status,
-		approveReason: approveReason,
-		version:       version,
+		id:              id,
+		name:            name,
+		userID:          uid,
+		status:          status,
+		approveReason:   approveReason,
+		rejectionReason: rejectionReason,
+		version:         version,
 	}, nil
 }
 
@@ -131,6 +141,23 @@ func (p *Product) Approve(moderatorID string) error {
 	return nil
 }
 
+func (p *Product) Reject(moderatorID string) error {
+	if p.status == ProductStatusRejected {
+		return ErrProductAlreadyRejected
+	}
+
+	moderator, err := uuid.Parse(moderatorID)
+	if err != nil {
+		return ErrInvalidModeratorID
+	}
+
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
+		ModeratorID: moderator.String(),
+	}))
+
+	return nil
+}
+
 func (p *Product) addAndApplyEvent(event pkgdomain.Event) {
 	p.version = event.Version()
 	p.events = append(p.events, event)
@@ -147,6 +174,9 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 	case ProductApproved:
 		p.status = ProductStatusApproved
 		p.approveReason = ProductApproveReasonModerator
+	case ProductRejected:
+		p.status = ProductStatusRejected
+		p.rejectionReason = ProductRejectionReasonModerator
 	}
 }
 
@@ -168,6 +198,10 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) ApproveReason() ProductApproveReason {
 	return p.approveReason
+}
+
+func (p *Product) RejectionReason() ProductRejectionReason {
+	return p.rejectionReason
 }
 
 func (p *Product) Version() int64 {
