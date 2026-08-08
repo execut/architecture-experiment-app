@@ -103,6 +103,13 @@ func IsAutoApprovable(name Name) bool {
 	}
 }
 
+// Delete удаляет товар и порождает событие удаления.
+func (p *Product) Delete() {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductDeleted{
+		Name: p.name,
+	}))
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -164,6 +171,8 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 	case EventProductAutoApproved:
 		p.status = StatusApproved
 		p.approveReason = payload.Reason
+	case EventProductDeleted:
+		p.status = StatusDeleted
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)

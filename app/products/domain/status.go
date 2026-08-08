@@ -9,6 +9,7 @@ const (
 	StatusPending  Status = "pending"
 	StatusApproved Status = "approved"
 	StatusRejected Status = "rejected"
+	StatusDeleted  Status = "deleted"
 )
 
 func (s Status) String() string {

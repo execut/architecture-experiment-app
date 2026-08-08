@@ -307,7 +307,7 @@ func TestProductServiceUpdateRejectedResetsToPending(t *testing.T) {
 		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
 	})
 
-	t.Run("when_update_rejected_product_then_pending", func(t *testing.T) {
+		t.Run("when_update_rejected_product_then_pending", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,
 			UserID:    userID,
@@ -370,6 +370,41 @@ func TestProductServicePendingProducts(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, products, contract.Product{ID: pendingID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
 		require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Approved", UserID: userID, Status: contract.ProductStatusApproved})
+	})
+}
+
+func TestProductServiceDeleteProduct(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_delete_product_then_deleted", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ToDelete"})
+		require.NoError(t, err)
+
+		err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusDeleted, product.Status)
 	})
 }
 

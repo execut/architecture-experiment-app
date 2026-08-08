@@ -149,6 +149,22 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+	id, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	product, err := s.repository.Load(ctx, id)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	product.Delete()
+
+	if err := s.repository.Save(ctx, product); err != nil {
+		return s.mapper.Map(err)
+	}
+
 	return nil
 }
 
@@ -260,6 +276,9 @@ func mapHistoryRow(event businessevents.Event) contract.ProductHistoryRow {
 		row.Event = contract.EventProductAutoApproved
 		row.Name = payload.Name.String()
 		row.ApproveReason = contract.ProductApproveReason(payload.Reason)
+	case domain.EventProductDeleted:
+		row.Event = contract.EventProductDeleted
+		row.Name = payload.Name.String()
 	}
 
 	return row
