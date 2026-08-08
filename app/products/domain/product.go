@@ -18,6 +18,7 @@ var (
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
+	ErrProductNotDeleted      = errors.New("product not deleted")
 )
 
 const (
@@ -167,6 +168,18 @@ func (p *Product) Delete() error {
 	}
 
 	p.status = "deleted"
+	p.version++
+
+	return nil
+}
+
+// Restore восстанавливает удалённый товар.
+func (p *Product) Restore() error {
+	if p.status != "deleted" {
+		return ErrProductNotDeleted
+	}
+
+	p.status = "pending"
 	p.version++
 
 	return nil
