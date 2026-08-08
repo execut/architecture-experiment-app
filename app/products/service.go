@@ -356,6 +356,8 @@ func mapDomainError(err error) error {
 		return contract.ErrProductBlocked
 	case errors.Is(err, domain.ErrProductNotBlocked):
 		return contract.ErrProductNotBlocked
+	case errors.Is(err, domain.ErrProductBlocked):
+		return contract.ErrProductBlocked
 	case errors.Is(err, domain.ErrProductPriceRequired):
 		return contract.ErrProductPriceRequired
 	case errors.Is(err, domain.ErrProductQuantityRequired):

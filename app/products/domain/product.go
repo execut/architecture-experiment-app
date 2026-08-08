@@ -23,6 +23,7 @@ var (
 	ErrProductNotDeleted      = errors.New("product not deleted")
 	ErrProductAlreadyBlocked  = errors.New("product already blocked")
 	ErrProductNotBlocked      = errors.New("product not blocked")
+	ErrProductBlocked         = errors.New("product blocked")
 	ErrProductPriceRequired   = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong     = errors.New("product name too long")
@@ -281,6 +282,9 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 }
 
 func (p *Product) Delete(reason string) error {
+	if p.status == ProductStatusBlocked {
+		return ErrProductBlocked
+	}
 	if p.status == ProductStatusDeleted {
 		return ErrProductAlreadyDeleted
 	}
