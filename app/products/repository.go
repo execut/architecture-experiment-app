@@ -271,3 +271,21 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 
 	return events, rows.Err()
 }
+
+func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (domain.ModerationStats, error) {
+	var stats domain.ModerationStats
+
+	err := r.pool.QueryRow(ctx,
+		`SELECT
+			COUNT(*) FILTER (WHERE created_at BETWEEN $1 AND $2),
+			COUNT(*) FILTER (WHERE status = 'approved' AND created_at BETWEEN $1 AND $2),
+			COUNT(*) FILTER (WHERE status = 'rejected' AND created_at BETWEEN $1 AND $2)
+		 FROM product WHERE created_at BETWEEN $1 AND $2`,
+		dateFrom, dateTo,
+	).Scan(&stats.TotalCreated, &stats.TotalApproved, &stats.TotalRejected)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+
+	return stats, nil
+}

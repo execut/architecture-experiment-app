@@ -12,4 +12,5 @@ type ProductRepository interface {
 	SearchByName(ctx context.Context, query string) ([]*Product, error)
 	SaveEvent(ctx context.Context, productID string, event *Event) error
 	ListEvents(ctx context.Context, productID string) ([]*Event, error)
+	ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
 }
