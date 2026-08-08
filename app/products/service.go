@@ -67,6 +67,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     params.Name = s.normalizeName(params.Name)
 
+    if params.RequirePriceQuantity {
+        if params.Price <= 0 {
+            return contract.ErrProductPriceRequired
+        }
+        if params.Quantity <= 0 {
+            return contract.ErrProductQuantityRequired
+        }
+    }
+
     var exists bool
     err := s.pool.QueryRow(ctx,
         "SELECT EXISTS(SELECT 1 FROM product WHERE id = $1)",
