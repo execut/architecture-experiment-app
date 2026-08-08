@@ -239,15 +239,20 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
     var name string
+    var status contract.ProductStatus
     err := s.pool.QueryRow(ctx,
-        `SELECT name FROM product WHERE id = $1`,
+        `SELECT name, status FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&name)
+    ).Scan(&name, &status)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
     if err != nil {
         return err
+    }
+
+    if status == contract.ProductStatusRejected {
+        return contract.ErrProductAlreadyRejected
     }
 
     tag, err := s.pool.Exec(ctx,
