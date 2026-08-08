@@ -31,3 +31,6 @@ type ProductAutoApproved struct {
 
 // ProductDeleted — бизнес-событие, возникающее при удалении товара.
 type ProductDeleted struct{}
+
+// ProductRestored — бизнес-событие, возникающее при восстановлении товара.
+type ProductRestored struct{}

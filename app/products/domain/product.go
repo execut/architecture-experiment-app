@@ -126,6 +126,14 @@ func (p *Product) Delete() error {
 	return nil
 }
 
+// RestoreDeleted восстанавливает удалённый товар: возвращает его в ожидание
+// модерации.
+func (p *Product) RestoreDeleted() error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRestored{}))
+
+	return nil
+}
+
 // Reject отклоняет товар модератором. Если id модератора некорректен,
 // возвращает ошибку и не порождает событие.
 func (p *Product) Reject(moderatorID, reason string) error {
@@ -208,6 +216,10 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.approveReason = payload.Reason
 	case ProductDeleted:
 		p.status = "deleted"
+	case ProductRestored:
+		p.status = "pending"
+		p.approveReason = ""
+		p.rejectionReason = ""
 	}
 }
 

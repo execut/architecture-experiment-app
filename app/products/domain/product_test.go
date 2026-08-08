@@ -90,6 +90,14 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "deleted", product.Status())
 		require.Equal(t, int64(6), product.Version())
 	})
+
+	t.Run("when_restore_then_product_restored", func(t *testing.T) {
+		err := product.RestoreDeleted()
+
+		require.NoError(t, err)
+		require.Equal(t, "pending", product.Status())
+		require.Equal(t, int64(7), product.Version())
+	})
 }
 
 func TestProductReject(t *testing.T) {
