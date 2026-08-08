@@ -31,8 +31,8 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 	if product.Persisted() {
 		expectedVersion := product.Version() - int64(len(product.EventList()))
 
-		tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, category=$2, price=$3, quantity=$4, status=$5, approve_reason=$6, rejection_reason=$7, version=$8 WHERE id=$9 AND version=$10`,
-			product.Name(), product.Category(), product.Price(), product.Quantity(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.Version(), product.ID(), expectedVersion)
+		tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, category=$2, price=$3, quantity=$4, low_stock_threshold=$5, status=$6, approve_reason=$7, rejection_reason=$8, version=$9 WHERE id=$10 AND version=$11`,
+			product.Name(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.Version(), product.ID(), expectedVersion)
 		if err != nil {
 			return err
 		}
@@ -40,8 +40,8 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 			return domain.ErrProductAlreadyChanged
 		}
 	} else {
-		_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), string(product.Status()), product.Version())
+		_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), product.Version())
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -219,6 +219,20 @@ func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) 
 			item.ModeratorID = rejected.ModeratorID
 			item.Name = name
 			item.RejectionReason = rejected.RejectionReason
+		case domain.EventProductPriceChanged:
+			var updated domain.ProductPriceUpdated
+			if err := json.Unmarshal(payload, &updated); err != nil {
+				return nil, err
+			}
+			item.ID = ""
+			item.Price = updated.Price
+		case domain.EventProductQuantityChanged:
+			var updated domain.ProductQuantityUpdated
+			if err := json.Unmarshal(payload, &updated); err != nil {
+				return nil, err
+			}
+			item.ID = ""
+			item.Quantity = updated.Quantity
 		}
 		items = append(items, item)
 	}
@@ -230,7 +244,7 @@ func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) 
 }
 
 func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, price, quantity, status FROM product WHERE status = $1`, string(domain.StatusPending))
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status FROM product WHERE status = $1`, string(domain.StatusPending))
 	if err != nil {
 		return nil, err
 	}
@@ -239,8 +253,8 @@ func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, err
 	var products []domain.Product
 	for rows.Next() {
 		var id, name, userID, category, status string
-		var price, quantity uint64
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &status); err != nil {
+		var price, quantity, lowStockThreshold uint64
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &status); err != nil {
 			return nil, err
 		}
 
@@ -248,7 +262,7 @@ func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, err
 		if err != nil {
 			return nil, err
 		}
-		product.RestoreState(name, userID, category, price, quantity, domain.ProductStatus(status), "", "", 1)
+		product.RestoreState(name, userID, category, price, quantity, lowStockThreshold, domain.ProductStatus(status), "", "", 1)
 		products = append(products, *product)
 	}
 	if err := rows.Err(); err != nil {
@@ -259,7 +273,7 @@ func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, err
 }
 
 func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, price, quantity, status, rejection_reason FROM product WHERE status = $1`, string(domain.StatusRejected))
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, rejection_reason FROM product WHERE status = $1`, string(domain.StatusRejected))
 	if err != nil {
 		return nil, err
 	}
@@ -268,8 +282,8 @@ func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, er
 	var products []domain.Product
 	for rows.Next() {
 		var id, name, userID, category, status, rejectionReason string
-		var price, quantity uint64
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &status, &rejectionReason); err != nil {
+		var price, quantity, lowStockThreshold uint64
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &status, &rejectionReason); err != nil {
 			return nil, err
 		}
 
@@ -277,7 +291,7 @@ func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, er
 		if err != nil {
 			return nil, err
 		}
-		product.RestoreState(name, userID, category, price, quantity, domain.ProductStatus(status), "", domain.ProductRejectionReason(rejectionReason), 1)
+		product.RestoreState(name, userID, category, price, quantity, lowStockThreshold, domain.ProductStatus(status), "", domain.ProductRejectionReason(rejectionReason), 1)
 		products = append(products, *product)
 	}
 	if err := rows.Err(); err != nil {
@@ -288,7 +302,7 @@ func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, er
 }
 
 func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus) ([]domain.Product, error) {
-	query := `SELECT id, name, user_id, category, price, quantity, status, approve_reason, rejection_reason FROM product`
+	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
 	args := []interface{}{}
 	if status != "" {
 		query += ` WHERE status = $1`
@@ -305,9 +319,9 @@ func (r *postgresRepository) List(ctx context.Context, status domain.ProductStat
 	var products []domain.Product
 	for rows.Next() {
 		var id, name, userID, category, statusStr string
-		var price, quantity uint64
+		var price, quantity, lowStockThreshold uint64
 		var approveReason, rejectionReason *string
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &statusStr, &approveReason, &rejectionReason); err != nil {
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &statusStr, &approveReason, &rejectionReason); err != nil {
 			return nil, err
 		}
 
@@ -315,7 +329,7 @@ func (r *postgresRepository) List(ctx context.Context, status domain.ProductStat
 		if err != nil {
 			return nil, err
 		}
-		product.RestoreState(name, userID, category, price, quantity, domain.ProductStatus(statusStr), domain.ProductApproveReason(deref(approveReason)), domain.ProductRejectionReason(deref(rejectionReason)), 1)
+		product.RestoreState(name, userID, category, price, quantity, lowStockThreshold, domain.ProductStatus(statusStr), domain.ProductApproveReason(deref(approveReason)), domain.ProductRejectionReason(deref(rejectionReason)), 1)
 		products = append(products, *product)
 	}
 	if err := rows.Err(); err != nil {

@@ -13,11 +13,12 @@ const (
 )
 
 type ProductCreated struct {
-	Name     string
-	UserID   string
-	Category string
-	Price    uint64
-	Quantity uint64
+	Name              string
+	UserID            string
+	Category          string
+	Price             uint64
+	Quantity          uint64
+	LowStockThreshold uint64
 }
 
 type ProductNameUpdated struct {
