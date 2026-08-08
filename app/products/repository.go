@@ -488,12 +488,12 @@ func (r *postgresRepository) Statistics(ctx context.Context, dateFrom, dateTo st
 	if err != nil {
 		return stats, err
 	}
-	defer rows.Close()
 
 	for rows.Next() {
 		var eventType string
 		var count uint64
 		if err := rows.Scan(&eventType, &count); err != nil {
+			rows.Close()
 			return stats, err
 		}
 
@@ -506,8 +506,62 @@ func (r *postgresRepository) Statistics(ctx context.Context, dateFrom, dateTo st
 			stats.TotalRejected += count
 		}
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return stats, err
+	}
+
+	// разбивка по модераторам
+	modRows, err := r.pool.Query(ctx, `SELECT payload->>'ModeratorID', event, created_at, (SELECT MIN(created_at) FROM event WHERE entry_id = e.entry_id)
+		FROM event e
+		WHERE e.event IN ($1, $2) AND e.created_at >= $3::timestamptz AND e.created_at <= $4::timestamptz`,
+		domain.EventProductApproved, domain.EventProductRejected, dateFrom, dateTo)
+	if err != nil {
+		return stats, err
+	}
+	defer modRows.Close()
+
+	byModerator := map[string]*domain.ModeratorStat{}
+	for modRows.Next() {
+		var modID, eventType string
+		var eventTime, createdTime time.Time
+		if err := modRows.Scan(&modID, &eventType, &eventTime, &createdTime); err != nil {
+			return stats, err
+		}
+
+		if modID == "" {
+			continue
+		}
+
+		entry, ok := byModerator[modID]
+		if !ok {
+			entry = &domain.ModeratorStat{ModeratorID: modID}
+			byModerator[modID] = entry
+		}
+
+		diffSeconds := eventTime.Sub(createdTime).Seconds()
+		entry.AvgTimeSeconds += diffSeconds
+		if eventType == domain.EventProductApproved {
+			entry.TotalApproved++
+		} else {
+			entry.TotalRejected++
+		}
+	}
+	if err := modRows.Err(); err != nil {
+		return stats, err
+	}
+
+	// усреднение времени
+	for _, entry := range byModerator {
+		count := int(entry.TotalApproved) + int(entry.TotalRejected)
+		if count > 0 {
+			entry.AvgTimeSeconds /= float64(count)
+		}
+	}
+
+	stats.ByModerator = make([]domain.ModeratorStat, 0, len(byModerator))
+	for _, entry := range byModerator {
+		stats.ByModerator = append(stats.ByModerator, *entry)
 	}
 
 	return stats, nil
