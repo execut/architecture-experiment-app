@@ -181,8 +181,8 @@ func (r *repository) insertEvent(ctx context.Context, tx pgx.Tx, product *domain
     }
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO event (id, entry_id, event, payload)
-        VALUES ($1, $2, $3, $4)`,
+        INSERT INTO event (id, entry_id, event, payload, created_at)
+        VALUES ($1, $2, $3, $4, clock_timestamp())`,
         uuid.NewString(), product.ID().String(), eventName(event), payload)
     if err != nil {
         return err
