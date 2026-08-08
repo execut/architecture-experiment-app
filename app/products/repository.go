@@ -418,7 +418,42 @@ func (r *repository) ModerationStats(ctx context.Context, dateFrom, dateTo strin
         TotalCreated:  totalCreated,
         TotalApproved: totalApproved,
         TotalRejected: totalRejected,
+        ByModerator:   r.moderatorBreakdown(ctx, dateFrom, dateTo),
     }, nil
+}
+
+func (r *repository) moderatorBreakdown(ctx context.Context, dateFrom, dateTo string) []domain.ModeratorStat {
+    rows, err := r.pool.Query(ctx, `
+        SELECT payload->>'ModeratorID' AS moderator_id,
+               COUNT(*) FILTER (WHERE event = 'product_approved') AS approved,
+               COUNT(*) FILTER (WHERE event = 'product_rejected') AS rejected
+        FROM event
+        WHERE created_at >= $1::timestamptz AND created_at <= $2::timestamptz
+          AND event IN ('product_approved', 'product_rejected')
+        GROUP BY payload->>'ModeratorID'`,
+        dateFrom, dateTo)
+    if err != nil {
+        return nil
+    }
+    defer rows.Close()
+
+    var stats []domain.ModeratorStat
+    for rows.Next() {
+        var moderatorID string
+        var approved, rejected uint64
+        if err := rows.Scan(&moderatorID, &approved, &rejected); err != nil {
+            continue
+        }
+
+        stats = append(stats, domain.ModeratorStat{
+            ModeratorID:    moderatorID,
+            TotalApproved:  approved,
+            TotalRejected:  rejected,
+            AvgTimeSeconds: 0,
+        })
+    }
+
+    return stats
 }
 
 func eventName(event eventdomain.Event) string {

@@ -616,11 +616,22 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
         return contract.ModerationStats{}, err
     }
 
-    return contract.ModerationStats{
+    result := contract.ModerationStats{
         PeriodStart:   stats.PeriodStart,
         PeriodEnd:     stats.PeriodEnd,
         TotalCreated:  stats.TotalCreated,
         TotalApproved: stats.TotalApproved,
         TotalRejected: stats.TotalRejected,
-    }, nil
+        ByModerator:   make([]contract.ModeratorStat, 0, len(stats.ByModerator)),
+    }
+    for _, m := range stats.ByModerator {
+        result.ByModerator = append(result.ByModerator, contract.ModeratorStat{
+            ModeratorID:    m.ModeratorID,
+            TotalApproved:  m.TotalApproved,
+            TotalRejected:  m.TotalRejected,
+            AvgTimeSeconds: m.AvgTimeSeconds,
+        })
+    }
+
+    return result, nil
 }
