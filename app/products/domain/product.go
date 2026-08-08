@@ -26,6 +26,7 @@ var (
 	ErrProductPriceExceeded = errors.New("product price exceeds maximum")
 	ErrSelfModeration = errors.New("cannot moderate own product")
 	ErrRejectReasonTooShort = errors.New("reject reason must be at least 10 characters")
+	ErrProductNotDeleted = errors.New("product not deleted")
 )
 
 const MaxProductPrice uint64 = 10_000_000
@@ -266,6 +267,10 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 }
 
 func (p *Product) Block(reason string) error {
+	if p.status == StatusDeleted {
+		return ErrProductNotDeleted
+	}
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductBlocked{Reason: reason}))
 
 	return nil
