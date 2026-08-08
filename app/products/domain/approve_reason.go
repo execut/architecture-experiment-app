@@ -12,10 +12,9 @@ const (
 )
 
 func NewApproveReason(value string) (ApproveReason, error) {
-    switch ApproveReason(value) {
-    case ApproveReasonModerator, ApproveReasonAuto:
-        return ApproveReason(value), nil
-    default:
+    if value == "" {
         return "", ErrInvalidApproveReason
     }
+
+    return ApproveReason(value), nil
 }

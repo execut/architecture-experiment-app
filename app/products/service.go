@@ -114,7 +114,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrInvalidUserID
     }
 
-    if err := product.Approve(moderatorID, domain.ApproveReasonModerator); err != nil {
+    reason := domain.ApproveReasonModerator
+    if params.Reason != "" {
+        reason = domain.ApproveReason(params.Reason)
+    }
+
+    if err := product.Approve(moderatorID, reason); err != nil {
         return s.mapErr(err)
     }
 
