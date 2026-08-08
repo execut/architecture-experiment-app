@@ -112,6 +112,39 @@ func TestProductLifecycle(t *testing.T) {
 		require.Empty(t, product.ApproveReason)
 	})
 
+	t.Run("when_update_rejected_product_then_status_pending", func(t *testing.T) {
+		rejectedID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, rejectedID)
+		})
+		moderatorID := uuid.NewString()
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: rejectedID,
+			UserID:    userID,
+			Name:      "Old rejected",
+		})
+		require.NoError(t, err)
+
+		err = service.RejectProduct(ctx, contract.RejectProduct{
+			ProductID:   rejectedID,
+			ModeratorID: moderatorID,
+		})
+		require.NoError(t, err)
+
+		err = service.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: rejectedID,
+			UserID:    userID,
+			Name:      "New rejected",
+		})
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: rejectedID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusPending, product.Status)
+		require.Empty(t, product.RejectionReason)
+	})
+
 	t.Run("when_reject_then_product_rejected", func(t *testing.T) {
 		moderatorID := uuid.NewString()
 
