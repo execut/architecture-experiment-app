@@ -206,7 +206,20 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
-    return nil
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return contract.ErrInvalidProductID
+	}
+
+	if _, err := uuid.Parse(params.ModeratorID); err != nil {
+		return contract.ErrInvalidUserID
+	}
+
+	_, version, err := s.productRepository.Get(ctx, params.ProductID)
+	if err != nil {
+		return err
+	}
+
+	return s.productRepository.Block(ctx, params.ProductID, version)
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
