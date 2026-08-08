@@ -121,6 +121,29 @@ func TestProductApproveAlreadyApproved(t *testing.T) {
     })
 }
 
+func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_update_approved_then_status_pending_and_reasons_cleared", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Old approved")
+        require.NoError(t, err)
+
+        err = product.Approve()
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status)
+
+        err = product.UpdateName("New approved")
+
+        require.NoError(t, err)
+        require.Equal(t, "New approved", product.Name)
+        require.Equal(t, domain.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+        require.Empty(t, product.RejectionReason)
+    })
+}
+
 func TestProductRejectAlreadyRejected(t *testing.T) {
     t.Parallel()
 

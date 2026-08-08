@@ -288,6 +288,44 @@ func TestServiceProductRejectAlreadyRejected(t *testing.T) {
     require.Equal(t, historyBefore, historyAfter)
 }
 
+func TestServiceProductUpdateApprovedReturnsToPending(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Old approved",
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "New approved",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusPending, product.Status)
+    require.Empty(t, product.ApproveReason)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {

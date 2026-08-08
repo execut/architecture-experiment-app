@@ -67,6 +67,9 @@ func (p *Product) UpdateName(name string) error {
     }
 
     p.Name = name
+    p.Status = ProductStatusPending
+    p.ApproveReason = ""
+    p.RejectionReason = ""
     p.Version++
 
     return nil
