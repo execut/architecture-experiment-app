@@ -1,6 +1,7 @@
 package domain
 
 type ProductHistoryItem struct {
+	ID              string
 	Event           string
 	ModeratorID     string
 	Name            string

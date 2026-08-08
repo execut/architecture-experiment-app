@@ -140,7 +140,7 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 }
 
 func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) ([]domain.ProductHistoryItem, error) {
-	rows, err := r.pool.Query(ctx, `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`, productID)
+	rows, err := r.pool.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`, productID)
 	if err != nil {
 		return nil, err
 	}
@@ -149,13 +149,14 @@ func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) 
 	var items []domain.ProductHistoryItem
 	name := ""
 	for rows.Next() {
+		var eventID string
 		var eventType string
 		var payload []byte
-		if err := rows.Scan(&eventType, &payload); err != nil {
+		if err := rows.Scan(&eventID, &eventType, &payload); err != nil {
 			return nil, err
 		}
 
-		item := domain.ProductHistoryItem{Event: eventType}
+		item := domain.ProductHistoryItem{ID: eventID, Event: eventType}
 		switch eventType {
 		case domain.EventProductCreated:
 			var created domain.ProductCreated
