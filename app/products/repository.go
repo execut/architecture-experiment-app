@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"architecture-bricks/contract"
 
@@ -26,7 +28,7 @@ type productRepositoryContract interface {
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 	Pending(ctx context.Context) ([]contract.Product, error)
 	Rejected(ctx context.Context) ([]contract.Product, error)
-	List(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
+	List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
 	Search(ctx context.Context, query string) ([]contract.Product, error)
 	Delete(ctx context.Context, productID string, version int) error
 	Restore(ctx context.Context, productID string, version int) error
@@ -392,8 +394,28 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]contract.Product, e
 	return products, rows.Err()
 }
 
-func (r *ProductRepository) List(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1 ORDER BY created_at`, status)
+func (r *ProductRepository) List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
+	query := `SELECT id, name, user_id, status, category, approve_reason, rejection_reason FROM product`
+	conditions := []string{}
+	args := []any{}
+
+	if params.Status != "" {
+		args = append(args, params.Status)
+		conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
+	}
+
+	if params.Category != "" {
+		args = append(args, params.Category)
+		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	query += " ORDER BY created_at"
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -405,7 +427,7 @@ func (r *ProductRepository) List(ctx context.Context, status contract.ProductSta
 		var approveReason *string
 		var rejectionReason *string
 
-		if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason); err != nil {
+		if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &approveReason, &rejectionReason); err != nil {
 			return nil, err
 		}
 
