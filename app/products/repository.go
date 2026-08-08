@@ -51,7 +51,51 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 }
 
 func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Product, error) {
+	product, err := scanProduct(r.pool.QueryRow(ctx,
+		`SELECT id, name, user_id, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`,
+		id,
+	))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrProductNotFound
+		}
+
+		return nil, err
+	}
+
+	return product, nil
+}
+
+func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, status, approve_reason, rejection_reason, version FROM product WHERE status = $1`,
+		status,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := make([]*domain.Product, 0)
+	for rows.Next() {
+		product, err := scanProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
+}
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanProduct(scanner rowScanner) (*domain.Product, error) {
 	var (
+		id              string
 		name            string
 		userID          string
 		status          string
@@ -60,15 +104,8 @@ func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Pr
 		version         int
 	)
 
-	err := r.pool.QueryRow(ctx,
-		`SELECT name, user_id, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`,
-		id,
-	).Scan(&name, &userID, &status, &approveReason, &rejectionReason, &version)
+	err := scanner.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, domain.ErrProductNotFound
-		}
-
 		return nil, err
 	}
 

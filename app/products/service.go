@@ -192,7 +192,28 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+	return s.listProductsByStatus(ctx, "pending")
+}
+
+func (s *Service) listProductsByStatus(ctx context.Context, status string) ([]contract.Product, error) {
+	products, err := s.products.ListByStatus(ctx, status)
+	if err != nil {
+		return nil, mapProductError(err)
+	}
+
+	result := make([]contract.Product, 0, len(products))
+	for _, product := range products {
+		result = append(result, contract.Product{
+			ID:              product.ID(),
+			Name:            product.Name(),
+			UserID:          product.UserID(),
+			Status:          contract.ProductStatus(product.Status()),
+			ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
+			RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+		})
+	}
+
+	return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
