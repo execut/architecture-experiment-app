@@ -118,6 +118,10 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     return r.buildProduct(productID.String(), name, userID, status, approveReason, rejectionReason, version)
 }
 
+func (r *repository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+    return r.listByStatus(ctx, status)
+}
+
 func (r *repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
     return r.listByStatus(ctx, domain.ProductStatusPending)
 }
@@ -127,11 +131,16 @@ func (r *repository) ListRejected(ctx context.Context) ([]*domain.Product, error
 }
 
 func (r *repository) listByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+    query := `
         SELECT id, name, user_id, status, approve_reason, rejection_reason, version
-        FROM product
-        WHERE status = $1`,
-        string(status))
+        FROM product`
+    args := []interface{}{}
+    if status != "" {
+        query += ` WHERE status = $1`
+        args = append(args, string(status))
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
