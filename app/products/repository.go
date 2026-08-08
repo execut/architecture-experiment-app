@@ -40,7 +40,7 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.insertProduct(ctx, tx, product, event); err != nil {
                 return err
             }
-        case domain.ProductUpdated, domain.ProductApproved, domain.ProductAutoApproved, domain.ProductRejected, domain.ProductDeleted:
+        case domain.ProductUpdated, domain.ProductApproved, domain.ProductAutoApproved, domain.ProductRejected, domain.ProductDeleted, domain.ProductRestored:
             if err := r.updateProduct(ctx, tx, product, event); err != nil {
                 return err
             }
@@ -250,6 +250,8 @@ func eventName(event eventdomain.Event) string {
         return "product_rejected"
     case domain.ProductDeleted:
         return "product_deleted"
+    case domain.ProductRestored:
+        return "product_restored"
     default:
         return "unknown"
     }

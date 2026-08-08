@@ -15,6 +15,7 @@ var (
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
+    ErrProductNotDeleted      = errors.New("product not deleted")
 )
 
 const (
@@ -100,6 +101,16 @@ func (p *Product) Delete() error {
     return nil
 }
 
+func (p *Product) Restore() error {
+    if p.status != ProductStatusDeleted {
+        return ErrProductNotDeleted
+    }
+
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductRestored{}))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event domain.Event) {
     switch payload := event.Payload().(type) {
     case ProductCreated:
@@ -127,6 +138,11 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.version = event.Version()
     case ProductDeleted:
         p.status = ProductStatusDeleted
+        p.version = event.Version()
+    case ProductRestored:
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
         p.version = event.Version()
     }
 
