@@ -5,7 +5,10 @@ import "encoding/json"
 // ApproveReason — VO причины одобрения товара.
 type ApproveReason string
 
-const ApproveReasonModerator ApproveReason = "Moderator"
+const (
+	ApproveReasonModerator ApproveReason = "Moderator"
+	ApproveReasonAuto      ApproveReason = "Auto"
+)
 
 func (r ApproveReason) String() string {
 	return string(r)

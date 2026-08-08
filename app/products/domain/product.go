@@ -69,6 +69,24 @@ func (p *Product) Reject(moderatorID UserID) {
 	}))
 }
 
+// ApproveAuto автоматически одобряет товар и порождает событие авто-одобрения.
+func (p *Product) ApproveAuto() {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductAutoApproved{
+		Name:   p.name,
+		Reason: ApproveReasonAuto,
+	}))
+}
+
+// IsAutoApprovable возвращает true, если товар с данным названием одобряется автоматически.
+func IsAutoApprovable(name Name) bool {
+	switch name.String() {
+	case "Кот", "Собака":
+		return true
+	default:
+		return false
+	}
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -119,6 +137,9 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 	case EventProductRejected:
 		p.status = StatusRejected
 		p.rejectionReason = payload.Reason
+	case EventProductAutoApproved:
+		p.status = StatusApproved
+		p.approveReason = payload.Reason
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)

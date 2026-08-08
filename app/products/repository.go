@@ -32,8 +32,8 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	id := product.ID().String()
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, version) VALUES ($1,$2,$3,$4)`,
-		id, product.Name().String(), product.UserID().String(), product.Version().Value())
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, version) VALUES ($1,$2,$3,$4,$5,$6)`,
+		id, product.Name().String(), product.UserID().String(), product.Status().String(), product.ApproveReason().String(), product.Version().Value())
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -49,7 +49,7 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 			return err
 		}
 
-		_, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1,$2,$3,$4)`,
+		_, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1,$2,$3,$4, clock_timestamp())`,
 			uuid.NewString(), id, eventName(event.Payload()), payload)
 		if err != nil {
 			return err
@@ -75,6 +75,8 @@ func eventName(payload interface{}) string {
 		return domain.EventTypeProductApproved
 	case domain.EventProductRejected:
 		return domain.EventTypeProductRejected
+	case domain.EventProductAutoApproved:
+		return domain.EventTypeProductAutoApproved
 	default:
 		return ""
 	}
@@ -104,7 +106,7 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 			return err
 		}
 
-		_, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1,$2,$3,$4)`,
+		_, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1,$2,$3,$4, clock_timestamp())`,
 			uuid.NewString(), product.ID().String(), eventName(event.Payload()), payload)
 		if err != nil {
 			return err
@@ -161,6 +163,40 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 	return product, nil
 }
 
+// Events возвращает все бизнес-события товара в порядке возникновения.
+func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]businessevents.Event, error) {
+	rows, err := r.pool.Query(ctx, `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC, id ASC`, id.String())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var events []businessevents.Event
+	current := version.NewInitialVersion()
+
+	for rows.Next() {
+		var eventType string
+		var payload []byte
+		if err := rows.Scan(&eventType, &payload); err != nil {
+			return nil, err
+		}
+
+		event, err := r.decodeEvent(eventType, payload, current)
+		if err != nil {
+			return nil, err
+		}
+
+		events = append(events, event)
+		current = current.Next()
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return events, nil
+}
+
 func (r *ProductRepository) decodeEvent(eventType string, payload []byte, version version.Version) (businessevents.Event, error) {
 	switch eventType {
 	case domain.EventTypeProductCreated:
@@ -186,6 +222,13 @@ func (r *ProductRepository) decodeEvent(eventType string, payload []byte, versio
 		return businessevents.NewEvent(version.Next(), event), nil
 	case domain.EventTypeProductRejected:
 		var event domain.EventProductRejected
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return businessevents.Event{}, err
+		}
+
+		return businessevents.NewEvent(version.Next(), event), nil
+	case domain.EventTypeProductAutoApproved:
+		var event domain.EventProductAutoApproved
 		if err := json.Unmarshal(payload, &event); err != nil {
 			return businessevents.Event{}, err
 		}

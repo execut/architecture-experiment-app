@@ -5,6 +5,7 @@ import (
 
 	"architecture-bricks/app/products/domain"
 	"architecture-bricks/contract"
+	businessevents "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -46,6 +47,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
 	product := domain.NewProduct(productID)
 	product.Create(name, userID)
+
+	if domain.IsAutoApprovable(name) {
+		product.ApproveAuto()
+	}
 
 	if err := s.repository.Create(ctx, product); err != nil {
 		return s.mapper.Map(err)
@@ -193,7 +198,49 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-	return nil, nil
+	id, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	events, err := s.repository.Events(ctx, id)
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	rows := make([]contract.ProductHistoryRow, 0, len(events))
+	for _, event := range events {
+		rows = append(rows, mapHistoryRow(event))
+	}
+
+	return rows, nil
+}
+
+func mapHistoryRow(event businessevents.Event) contract.ProductHistoryRow {
+	row := contract.ProductHistoryRow{}
+
+	switch payload := event.Payload().(type) {
+	case domain.EventProductCreated:
+		row.Event = contract.EventProductCreated
+		row.Name = payload.Name.String()
+	case domain.EventProductUpdated:
+		row.Event = contract.EventProductUpdated
+		row.Name = payload.Name.String()
+	case domain.EventProductApproved:
+		row.Event = contract.EventProductApproved
+		row.ModeratorID = payload.ModeratorID.String()
+		row.ApproveReason = contract.ProductApproveReason(payload.Reason)
+	case domain.EventProductRejected:
+		row.Event = contract.EventProductRejected
+		row.ModeratorID = payload.ModeratorID.String()
+		row.RejectionReason = contract.ProductRejectionReason(payload.Reason)
+	case domain.EventProductAutoApproved:
+		row.Event = contract.EventProductAutoApproved
+		row.Name = payload.Name.String()
+		row.ApproveReason = contract.ProductApproveReason(payload.Reason)
+	}
+
+	return row
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

@@ -3,6 +3,8 @@ package domain
 import (
 	"context"
 	"errors"
+
+	businessevents "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
 )
 
 var ErrProductAlreadyExists = errors.New("product already exists")
@@ -13,4 +15,5 @@ type Repository interface {
 	Create(ctx context.Context, product *Product) error
 	Load(ctx context.Context, id ProductID) (*Product, error)
 	Save(ctx context.Context, product *Product) error
+	Events(ctx context.Context, id ProductID) ([]businessevents.Event, error)
 }

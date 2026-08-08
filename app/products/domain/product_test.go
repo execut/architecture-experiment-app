@@ -104,3 +104,54 @@ func TestProductUpdateNameNotChanged(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
 	})
 }
+
+func TestProductAutoApprove(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_auto_approve_then_approved", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Кот")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID)
+		product.ApproveAuto()
+
+		require.Equal(t, domain.StatusApproved, product.Status())
+		require.Equal(t, domain.ApproveReasonAuto, product.ApproveReason())
+	})
+
+	t.Run("when_cat_name_then_auto_approvable", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewName("Кот")
+		require.NoError(t, err)
+
+		require.True(t, domain.IsAutoApprovable(name))
+	})
+
+	t.Run("when_dog_name_then_auto_approvable", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewName("Собака")
+		require.NoError(t, err)
+
+		require.True(t, domain.IsAutoApprovable(name))
+	})
+
+	t.Run("when_other_name_then_not_auto_approvable", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		require.False(t, domain.IsAutoApprovable(name))
+	})
+}

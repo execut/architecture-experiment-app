@@ -136,6 +136,55 @@ func TestProductServiceLifecycle(t *testing.T) {
 	})
 }
 
+func TestProductServiceAutoApprove(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_create_cat_product_then_auto_approved", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Кот",
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusApproved, product.Status)
+		require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+	})
+
+	t.Run("when_product_history_then_rows", func(t *testing.T) {
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Len(t, history, 2)
+		require.Equal(t, contract.EventProductCreated, history[0].Event)
+		require.Equal(t, "Кот", history[0].Name)
+		require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+		require.Equal(t, "Кот", history[1].Name)
+		require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+	})
+}
+
 func TestApplicationContractSmoke(t *testing.T) {
 	t.Parallel()
 

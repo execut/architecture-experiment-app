@@ -12,6 +12,9 @@ const EventTypeProductApproved = "product_approved"
 // EventTypeProductRejected — тип события отклонения товара.
 const EventTypeProductRejected = "product_rejected"
 
+// EventTypeProductAutoApproved — тип события автоматического одобрения товара.
+const EventTypeProductAutoApproved = "product_auto_approved"
+
 // EventProductCreated — бизнес-событие создания товара.
 type EventProductCreated struct {
 	Name   Name
@@ -34,4 +37,10 @@ type EventProductApproved struct {
 type EventProductRejected struct {
 	ModeratorID UserID
 	Reason      RejectionReason
+}
+
+// EventProductAutoApproved — бизнес-событие автоматического одобрения товара.
+type EventProductAutoApproved struct {
+	Name   Name
+	Reason ApproveReason
 }
