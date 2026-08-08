@@ -8,6 +8,6 @@ type Repository interface {
 	LoadHistory(ctx context.Context, productID string) ([]ProductHistoryItem, error)
 	Pending(ctx context.Context) ([]Product, error)
 	Rejected(ctx context.Context) ([]Product, error)
-	List(ctx context.Context, status ProductStatus) ([]Product, error)
+	List(ctx context.Context, status ProductStatus, category string) ([]Product, error)
 	Search(ctx context.Context, query string) ([]Product, error)
 }

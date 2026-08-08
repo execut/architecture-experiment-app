@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"strings"
 
 	"architecture-bricks/app/products/domain"
 	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
@@ -313,12 +315,20 @@ func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, er
 	return products, nil
 }
 
-func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus) ([]domain.Product, error) {
+func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus, category string) ([]domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
+	conditions := []string{}
 	args := []interface{}{}
 	if status != "" {
-		query += ` WHERE status = $1`
 		args = append(args, string(status))
+		conditions = append(conditions, "status = $"+strconv.Itoa(len(args)))
+	}
+	if category != "" {
+		args = append(args, category)
+		conditions = append(conditions, "category = $"+strconv.Itoa(len(args)))
+	}
+	if len(conditions) > 0 {
+		query += ` WHERE ` + strings.Join(conditions, " AND ")
 	}
 	query += ` ORDER BY created_at`
 
