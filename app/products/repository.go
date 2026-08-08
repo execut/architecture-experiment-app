@@ -235,7 +235,35 @@ func (r *postgresRepository) Pending(ctx context.Context) ([]domain.Product, err
 		if err != nil {
 			return nil, err
 		}
-		product.RestoreState(name, userID, domain.ProductStatus(status), 1)
+		product.RestoreState(name, userID, domain.ProductStatus(status), "", "", 1)
+		products = append(products, *product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
+func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status, rejection_reason FROM product WHERE status = $1`, string(domain.StatusRejected))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []domain.Product
+	for rows.Next() {
+		var id, name, userID, status, rejectionReason string
+		if err := rows.Scan(&id, &name, &userID, &status, &rejectionReason); err != nil {
+			return nil, err
+		}
+
+		product, err := domain.NewProduct(id)
+		if err != nil {
+			return nil, err
+		}
+		product.RestoreState(name, userID, domain.ProductStatus(status), "", domain.ProductRejectionReason(rejectionReason), 1)
 		products = append(products, *product)
 	}
 	if err := rows.Err(); err != nil {

@@ -92,10 +92,12 @@ func (p *Product) MarkPersisted() {
 	p.persisted = true
 }
 
-func (p *Product) RestoreState(name, userID string, status ProductStatus, version int64) {
+func (p *Product) RestoreState(name, userID string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) {
 	p.name = name
 	p.userID = userID
 	p.status = status
+	p.approveReason = approveReason
+	p.rejectionReason = rejectionReason
 	p.version = version
 	p.persisted = true
 }
