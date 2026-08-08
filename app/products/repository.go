@@ -280,11 +280,18 @@ func (r *ProductRepository) SaveEvent(ctx context.Context, productID string, eve
 	return err
 }
 
-func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([]*domain.Event, error) {
-	rows, err := r.pool.Query(ctx,
-		`SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
-		productID,
-	)
+func (r *ProductRepository) ListEvents(ctx context.Context, productID, eventType string) ([]*domain.Event, error) {
+	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
+	args := []any{productID}
+
+	if eventType != "" {
+		args = append(args, eventType)
+		query += fmt.Sprintf(` AND event = $%d`, len(args))
+	}
+
+	query += ` ORDER BY created_at, id`
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

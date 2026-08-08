@@ -12,6 +12,6 @@ type ProductRepository interface {
 	ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string, createdFrom, createdTo string) ([]*Product, error)
 	Search(ctx context.Context, query, searchIn string) ([]*Product, error)
 	SaveEvent(ctx context.Context, productID string, event *Event) error
-	ListEvents(ctx context.Context, productID string) ([]*Event, error)
+	ListEvents(ctx context.Context, productID, eventType string) ([]*Event, error)
 	ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
 }
