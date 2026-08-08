@@ -224,6 +224,12 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductNotFound
     }
 
+    if err := s.recordEvent(ctx, params.ProductID, contract.EventProductPriceChanged, map[string]any{
+        "price": params.Price,
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -605,11 +611,13 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             ApproveReason   contract.ProductApproveReason `json:"approve_reason"`
             RejectionReason contract.ProductRejectionReason `json:"rejection_reason"`
             Quantity        uint64                        `json:"quantity"`
+            Price           uint64                        `json:"price"`
         }
         _ = json.Unmarshal(payload, &p)
 
         rowID := id
-        if contract.ProductEvent(event) == contract.EventProductQuantityChanged {
+        if contract.ProductEvent(event) == contract.EventProductQuantityChanged ||
+            contract.ProductEvent(event) == contract.EventProductPriceChanged {
             rowID = ""
         }
 
@@ -621,6 +629,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             ApproveReason:   p.ApproveReason,
             RejectionReason: p.RejectionReason,
             Quantity:        p.Quantity,
+            Price:           p.Price,
         })
     }
     if err := rows.Err(); err != nil {
