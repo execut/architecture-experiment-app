@@ -424,6 +424,12 @@ func (r *ProductRepository) List(
             direction = "DESC"
         }
         query += ` ORDER BY price ` + direction
+    case "created_at":
+        direction := "ASC"
+        if sortOrder == "desc" {
+            direction = "DESC"
+        }
+        query += ` ORDER BY created_at ` + direction
     default:
         query += ` ORDER BY created_at ASC`
     }
