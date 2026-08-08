@@ -421,8 +421,8 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 			}
 		case domain.ProductPriceChanged:
 			ct, err := tx.Exec(ctx,
-				`UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-				product.Price(), product.ID(), event.Version()-1,
+				`UPDATE product SET price = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
+				product.Price(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), event.Version()-1,
 			)
 			if err != nil {
 				return err

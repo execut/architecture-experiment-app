@@ -318,11 +318,29 @@ func (p *Product) UpdatePrice(price uint64) error {
 		return ErrProductPriceExceeded
 	}
 
+	oldPrice := p.price
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductPriceChanged{
 		Price: price,
 	}))
 
+	if priceChangeExceeds30Percent(oldPrice, price) {
+		p.status = ProductStatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
+	}
+
 	return nil
+}
+
+func priceChangeExceeds30Percent(oldPrice uint64, newPrice uint64) bool {
+	if oldPrice == 0 {
+		return newPrice > 0
+	}
+
+	increase := newPrice > oldPrice*130/100
+	decrease := newPrice < oldPrice*70/100
+
+	return increase || decrease
 }
 
 func (p *Product) UpdateQuantity(quantity uint64) error {
