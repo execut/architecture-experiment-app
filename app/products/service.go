@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -31,6 +32,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     if _, err := uuid.Parse(params.UserID); err != nil {
         return contract.ErrInvalidUserID
     }
+
+    params.Name = normalizeName(params.Name)
 
     if params.Name == "" {
         return contract.ErrProductNameRequired
@@ -76,6 +79,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrInvalidProductID
     }
 
+    params.Name = normalizeName(params.Name)
+
     product, version, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err
@@ -92,6 +97,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     return s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]interface{}{
         "name": params.Name,
     })
+}
+
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
