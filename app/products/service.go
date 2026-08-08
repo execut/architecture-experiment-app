@@ -63,11 +63,12 @@ func mapError(err error) error {
 
 func mapProduct(product *domain.Product) contract.Product {
     return contract.Product{
-        ID:            product.ID,
-        Name:          product.Name,
-        UserID:        product.UserID,
-        Status:        contract.ProductStatus(product.Status),
-        ApproveReason: contract.ProductApproveReason(product.ApproveReason),
+        ID:              product.ID,
+        Name:            product.Name,
+        UserID:          product.UserID,
+        Status:          contract.ProductStatus(product.Status),
+        ApproveReason:   contract.ProductApproveReason(product.ApproveReason),
+        RejectionReason: contract.ProductRejectionReason(product.RejectionReason),
     }
 }
 
@@ -116,6 +117,20 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    product, err := s.productRepo.Get(ctx, params.ProductID)
+    if err != nil {
+        return mapError(err)
+    }
+
+    expectedVersion := product.Version
+    if err := product.Reject(); err != nil {
+        return mapError(err)
+    }
+
+    if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
+        return mapError(err)
+    }
+
     return nil
 }
 
