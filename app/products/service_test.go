@@ -408,6 +408,39 @@ func TestProductServiceDeleteProduct(t *testing.T) {
 	})
 }
 
+func TestProductServiceDeleteAlreadyDeleted(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_delete_twice_then_already_deleted", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DoubleDelete"})
+		require.NoError(t, err)
+
+		err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+		require.NoError(t, err)
+
+		err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+
+		require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+	})
+}
+
 func TestProductServiceAutoApprove(t *testing.T) {
 	t.Parallel()
 

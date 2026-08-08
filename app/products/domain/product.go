@@ -12,6 +12,7 @@ var _ businessevents.Entity = (*Product)(nil)
 var ErrProductNameNotChanged = errors.New("product name has not changed")
 var ErrProductAlreadyApproved = errors.New("product already approved")
 var ErrProductAlreadyRejected = errors.New("product already rejected")
+var ErrProductAlreadyDeleted = errors.New("product already deleted")
 
 // Product — агрегат товара.
 type Product struct {
@@ -104,10 +105,16 @@ func IsAutoApprovable(name Name) bool {
 }
 
 // Delete удаляет товар и порождает событие удаления.
-func (p *Product) Delete() {
+func (p *Product) Delete() error {
+	if p.status == StatusDeleted {
+		return ErrProductAlreadyDeleted
+	}
+
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductDeleted{
 		Name: p.name,
 	}))
+
+	return nil
 }
 
 func (p *Product) ID() ProductID {

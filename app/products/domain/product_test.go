@@ -75,8 +75,9 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("when_delete_then_deleted", func(t *testing.T) {
-		product.Delete()
+		err := product.Delete()
 
+		require.NoError(t, err)
 		require.Equal(t, domain.StatusDeleted, product.Status())
 		require.Equal(t, 5, product.Version().Value())
 	})
@@ -220,6 +221,32 @@ func TestProductRejectAlreadyRejected(t *testing.T) {
 		err = product.Reject(moderatorID)
 
 		require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
+	})
+}
+
+func TestProductDeleteAlreadyDeleted(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_delete_deleted_product_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID)
+		err = product.Delete()
+		require.NoError(t, err)
+
+		err = product.Delete()
+
+		require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
 	})
 }
 
