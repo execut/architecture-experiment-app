@@ -340,6 +340,37 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
+    var status contract.ProductStatus
+    err := s.pool.QueryRow(ctx,
+        `SELECT status FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&status)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    if status != contract.ProductStatusDeleted {
+        return contract.ErrProductNotDeleted
+    }
+
+    tag, err := s.pool.Exec(ctx,
+        `UPDATE product
+         SET status = $1, deleted_at = NULL, updated_at = $2
+         WHERE id = $3`,
+        contract.ProductStatusPending,
+        time.Now(),
+        params.ProductID,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductNotFound
+    }
+
     return nil
 }
 
