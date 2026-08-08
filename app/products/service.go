@@ -93,6 +93,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if isFraudulentDescription(params.Description) {
+        _, version, err := s.productRepository.Get(ctx, params.ProductID, false)
+        if err != nil {
+            return err
+        }
+
+        return s.productRepository.Reject(ctx, params.ProductID, version, contract.ProductStatusRejected, contract.ProductRejectionReasonAuto)
+    }
+
     return nil
 }
 
@@ -108,7 +117,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if product.Name == params.Name {
+    nameChanged := product.Name != params.Name
+    hasOtherChanges := params.NewCategory != nil || params.NewPrice != nil || params.NewQuantity != nil || params.NewDescription != nil
+
+    if !nameChanged && !hasOtherChanges {
         return contract.ErrProductNameNotChanged
     }
 
@@ -124,13 +136,45 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    return s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]interface{}{
+    if err := s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductUpdated, map[string]interface{}{
         "name": params.Name,
-    })
+    }); err != nil {
+        return err
+    }
+
+    description := product.Description
+    if params.NewDescription != nil {
+        description = *params.NewDescription
+    }
+
+    if isFraudulentDescription(description) {
+        _, newVersion, err := s.productRepository.Get(ctx, params.ProductID, false)
+        if err != nil {
+            return err
+        }
+
+        return s.productRepository.Reject(ctx, params.ProductID, newVersion, contract.ProductStatusRejected, contract.ProductRejectionReasonAuto)
+    }
+
+    return nil
 }
 
 const maxProductPrice = 10_000_000
 const autoApproveMaxPrice = 5_000
+
+var fraudulentKeywords = []string{"бесплатно", "гарантия 100%"}
+
+func isFraudulentDescription(description string) bool {
+    lower := strings.ToLower(description)
+
+    for _, keyword := range fraudulentKeywords {
+        if strings.Contains(lower, keyword) {
+            return true
+        }
+    }
+
+    return false
+}
 
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
@@ -225,6 +269,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if product.Status == contract.ProductStatusApproved {
         return contract.ErrProductAlreadyApproved
+    }
+
+    if product.RejectionReason == contract.ProductRejectionReasonAuto {
+        return contract.ErrProductCannotBeApproved
     }
 
     if err := s.productRepository.Approve(
