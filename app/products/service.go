@@ -166,12 +166,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
          SET name = $1,
              version = version + 1,
              updated_at = $2,
-             status = CASE WHEN status = $3 THEN $4 ELSE status END,
-             approve_reason = CASE WHEN status = $3 THEN '' ELSE approve_reason END
-         WHERE id = $5 AND version = $6`,
+             status = CASE WHEN status IN ($3, $4) THEN $5 ELSE status END,
+             approve_reason = CASE WHEN status = $3 THEN '' ELSE approve_reason END,
+             rejection_reason = CASE WHEN status = $4 THEN '' ELSE rejection_reason END
+         WHERE id = $6 AND version = $7`,
         params.Name,
         time.Now(),
         contract.ProductStatusApproved,
+        contract.ProductStatusRejected,
         contract.ProductStatusPending,
         params.ProductID,
         version,
