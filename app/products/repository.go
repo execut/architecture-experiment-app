@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "strconv"
 
     "architecture-bricks/contract"
 
@@ -155,7 +156,7 @@ func (r *ProductRepository) AddEvent(
 
 func (r *ProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason'
+        `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity'
          FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
         productID,
     )
@@ -168,12 +169,18 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
 
     for rows.Next() {
         var row contract.ProductHistoryRow
+        var name *string
         var moderatorID *string
         var approveReason *string
         var rejectionReason *string
+        var quantity *string
 
-        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &moderatorID, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &name, &moderatorID, &approveReason, &rejectionReason, &quantity); err != nil {
             return nil, err
+        }
+
+        if name != nil {
+            row.Name = *name
         }
 
         if moderatorID != nil {
@@ -186,6 +193,18 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
 
         if rejectionReason != nil {
             row.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+        }
+
+        if quantity != nil {
+            parsed, err := strconv.ParseUint(*quantity, 10, 64)
+            if err != nil {
+                return nil, err
+            }
+            row.Quantity = parsed
+        }
+
+        if row.Event == contract.EventProductQuantityChanged {
+            row.ID = ""
         }
 
         history = append(history, row)
