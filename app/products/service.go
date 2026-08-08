@@ -124,7 +124,9 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     tag, err := tx.Exec(ctx,
-        `UPDATE product SET name = $1, version = version + 1, updated_at = NOW() WHERE id = $2 AND version = $3`,
+        `UPDATE product SET name = $1, version = version + 1, updated_at = NOW(),
+                status = 'pending', approve_reason = NULL, rejection_reason = NULL
+         WHERE id = $2 AND version = $3`,
         params.Name, params.ProductID, version,
     )
     if err != nil {
