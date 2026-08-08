@@ -33,7 +33,7 @@ type productRepositoryContract interface {
 	Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error)
 	Delete(ctx context.Context, productID string, version int) error
 	Restore(ctx context.Context, productID string, version int) error
-	Block(ctx context.Context, productID string, version int) error
+	Block(ctx context.Context, productID string, reason string, version int) error
 	Unblock(ctx context.Context, productID string, version int) error
 	ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error)
 }
@@ -49,6 +49,7 @@ type eventPayload struct {
 	RejectionReason string `json:"rejection_reason,omitempty"`
 	Price           uint64 `json:"price,omitempty"`
 	Quantity        uint64 `json:"quantity,omitempty"`
+	Reason          string `json:"reason,omitempty"`
 }
 
 func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
@@ -413,6 +414,7 @@ func (r *ProductRepository) History(ctx context.Context, productID string, event
 		row.RejectionReason = contract.ProductRejectionReason(p.RejectionReason)
 		row.Price = p.Price
 		row.Quantity = p.Quantity
+		row.Reason = p.Reason
 
 		if row.Event == contract.EventProductPriceChanged || row.Event == contract.EventProductQuantityChanged {
 			row.ID = ""
@@ -619,7 +621,7 @@ func (r *ProductRepository) Restore(ctx context.Context, productID string, versi
 	return nil
 }
 
-func (r *ProductRepository) Block(ctx context.Context, productID string, version int) error {
+func (r *ProductRepository) Block(ctx context.Context, productID string, reason string, version int) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -638,7 +640,7 @@ func (r *ProductRepository) Block(ctx context.Context, productID string, version
 		return contract.ErrProductAlreadyChanged
 	}
 
-	payload, err := json.Marshal(eventPayload{})
+	payload, err := json.Marshal(eventPayload{Reason: reason})
 	if err != nil {
 		return err
 	}
