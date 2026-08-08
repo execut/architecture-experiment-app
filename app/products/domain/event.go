@@ -15,11 +15,12 @@ const (
 )
 
 type ProductCreated struct {
-	ProductID string
-	Name      string
-	Category  string
-	Price     uint64
-	Quantity  uint64
+	ProductID         string
+	Name              string
+	Category          string
+	Price             uint64
+	Quantity          uint64
+	LowStockThreshold uint64
 }
 
 type ProductUpdated struct {
@@ -65,4 +66,5 @@ type HistoryRow struct {
 	ModeratorID     string
 	ApproveReason   ProductApproveReason
 	RejectionReason ProductRejectionReason
+	Quantity        uint64
 }

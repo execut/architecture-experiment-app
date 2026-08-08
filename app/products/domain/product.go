@@ -54,6 +54,7 @@ type Product struct {
 	category        string
 	price           uint64
 	quantity        uint64
+	lowStock        uint64
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -79,7 +80,7 @@ func NewProduct(productID string, userID string) (*Product, error) {
 	}, nil
 }
 
-func LoadProduct(productID string, name string, userID string, category string, price uint64, quantity uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
+func LoadProduct(productID string, name string, userID string, category string, price uint64, quantity uint64, lowStock uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
 	id, err := uuid.Parse(productID)
 	if err != nil {
 		return nil, ErrInvalidProductID
@@ -97,6 +98,7 @@ func LoadProduct(productID string, name string, userID string, category string, 
 		category:        category,
 		price:           price,
 		quantity:        quantity,
+		lowStock:        lowStock,
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
@@ -104,18 +106,19 @@ func LoadProduct(productID string, name string, userID string, category string, 
 	}, nil
 }
 
-func (p *Product) Create(name string, category string, price uint64, quantity uint64) error {
+func (p *Product) Create(name string, category string, price uint64, quantity uint64, lowStock uint64) error {
 	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
 	}
 
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
-		ProductID: p.id.String(),
-		Name:      name,
-		Category:  category,
-		Price:     price,
-		Quantity:  quantity,
+		ProductID:         p.id.String(),
+		Name:              name,
+		Category:          category,
+		Price:             price,
+		Quantity:          quantity,
+		LowStockThreshold: lowStock,
 	}))
 
 	if autoApproveName(name) {
@@ -256,6 +259,7 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.category = payload.Category
 		p.price = payload.Price
 		p.quantity = payload.Quantity
+		p.lowStock = payload.LowStockThreshold
 		p.status = ProductStatusPending
 	case ProductUpdated:
 		p.name = payload.Name
@@ -306,6 +310,10 @@ func (p *Product) Price() uint64 {
 
 func (p *Product) Quantity() uint64 {
 	return p.quantity
+}
+
+func (p *Product) LowStockThreshold() uint64 {
+	return p.lowStock
 }
 
 func (p *Product) Status() ProductStatus {
