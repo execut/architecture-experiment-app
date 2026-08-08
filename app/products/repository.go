@@ -282,13 +282,23 @@ func (r *ProductRepository) SaveEvent(ctx context.Context, productID string, eve
 	return err
 }
 
-func (r *ProductRepository) ListEvents(ctx context.Context, productID, eventType string) ([]*domain.Event, error) {
+func (r *ProductRepository) ListEvents(ctx context.Context, productID, eventType, dateFrom, dateTo string) ([]*domain.Event, error) {
 	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
 	args := []any{productID}
 
 	if eventType != "" {
 		args = append(args, eventType)
 		query += fmt.Sprintf(` AND event = $%d`, len(args))
+	}
+
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		query += fmt.Sprintf(` AND created_at >= $%d`, len(args))
+	}
+
+	if dateTo != "" {
+		args = append(args, dateTo)
+		query += fmt.Sprintf(` AND created_at <= $%d`, len(args))
 	}
 
 	query += ` ORDER BY created_at, id`

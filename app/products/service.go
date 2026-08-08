@@ -411,7 +411,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 		return nil, contract.ErrInvalidProductID
 	}
 
-	events, err := s.products.ListEvents(ctx, params.ProductID, string(params.EventType))
+	events, err := s.products.ListEvents(ctx, params.ProductID, string(params.EventType), params.DateFrom, params.DateTo)
 	if err != nil {
 		return nil, mapProductError(err)
 	}
