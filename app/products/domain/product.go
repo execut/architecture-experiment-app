@@ -23,11 +23,14 @@ var (
 	ErrProductPriceRequired    = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong      = errors.New("product name too long")
+	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 )
 
 const (
 	AutoApprovedNameCat = "Кот"
 	AutoApprovedNameDog = "Собака"
+
+	MaxProductPrice = 10_000_000
 )
 
 // Product — агрегат товара.
@@ -160,6 +163,10 @@ func (p *Product) ApplyUpdate(name string, newCategory *string, newPrice, newQua
 	}
 
 	if newPrice != nil {
+		if *newPrice > MaxProductPrice {
+			return ErrProductPriceExceeded
+		}
+
 		p.price = *newPrice
 	}
 
@@ -242,6 +249,10 @@ func (p *Product) ChangeQuantity(quantity uint64) error {
 
 // ChangePrice изменяет цену товара.
 func (p *Product) ChangePrice(price uint64) error {
+	if price > MaxProductPrice {
+		return ErrProductPriceExceeded
+	}
+
 	p.price = price
 	p.version++
 
