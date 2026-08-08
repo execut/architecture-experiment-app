@@ -145,7 +145,28 @@ func (r *ProductRepository) Statistics(ctx context.Context, dateFrom string, dat
 		return domain.ModerationStats{}, err
 	}
 
-	return stats, nil
+	rows, err := r.pool.Query(ctx,
+		`SELECT COALESCE(payload->>'ModeratorID', ''),
+			COUNT(*) FILTER (WHERE event = 'product_approved'),
+			COUNT(*) FILTER (WHERE event = 'product_rejected')
+		FROM event
+		WHERE created_at >= $1::date AND created_at <= $2::date + interval '1 day'
+		GROUP BY payload->>'ModeratorID'`,
+		dateFrom, dateTo)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var m domain.ModeratorStat
+		if err := rows.Scan(&m.ModeratorID, &m.TotalApproved, &m.TotalRejected); err != nil {
+			return domain.ModerationStats{}, err
+		}
+		stats.ByModerator = append(stats.ByModerator, m)
+	}
+
+	return stats, rows.Err()
 }
 
 func (r *ProductRepository) ListPending(ctx context.Context, page uint64, limit uint64) ([]*domain.Product, error) {
