@@ -18,5 +18,6 @@ type HistoryRecord struct {
     ModeratorID     ModeratorID
     ApproveReason   ApproveReason
     RejectionReason RejectionReason
+    Price           Price
     Quantity        Quantity
 }

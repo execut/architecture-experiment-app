@@ -428,7 +428,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     rows := make([]contract.ProductHistoryRow, 0, len(records))
     for _, record := range records {
         id := record.ID
-        if record.Event == "product_quantity_changed" {
+        if record.Event == "product_quantity_changed" || record.Event == "product_price_changed" {
             id = ""
         }
 
@@ -439,6 +439,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             Name:            record.Name.String(),
             ApproveReason:   contract.ProductApproveReason(record.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(record.RejectionReason),
+            Price:           record.Price.Value(),
             Quantity:        record.Quantity.Value(),
         })
     }

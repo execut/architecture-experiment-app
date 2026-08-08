@@ -401,6 +401,15 @@ func (r *repository) mapHistoryRecord(eventID string, eventName string, payload 
         }
 
         record.Quantity, _ = domain.NewQuantity(data.Quantity)
+    case "product_price_changed":
+        var data struct {
+            Price uint64
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Price, _ = domain.NewPrice(data.Price)
     }
 
     return record, nil
