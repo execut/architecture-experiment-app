@@ -754,5 +754,49 @@ func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom s
 		return contract.ModerationStats{}, err
 	}
 
-	return stats, nil
+	modArgs := []any{contract.EventProductApproved, contract.EventProductRejected}
+	modConditions := ""
+	if dateFrom != "" {
+		modArgs = append(modArgs, dateFrom)
+		modConditions += fmt.Sprintf(" AND created_at >= $%d", len(modArgs))
+	}
+	if dateTo != "" {
+		modArgs = append(modArgs, dateTo)
+		modConditions += fmt.Sprintf(" AND created_at <= $%d", len(modArgs))
+	}
+
+	rows, err := r.pool.Query(ctx, `SELECT payload->>'moderator_id', event, COUNT(*) FROM event WHERE (event = $1 OR event = $2)`+modConditions+` AND payload->>'moderator_id' IS NOT NULL GROUP BY payload->>'moderator_id', event`, modArgs...)
+	if err != nil {
+		return contract.ModerationStats{}, err
+	}
+	defer rows.Close()
+
+	byModerator := map[string]*contract.ModeratorStat{}
+	for rows.Next() {
+		var moderatorID string
+		var event string
+		var count int64
+
+		if err := rows.Scan(&moderatorID, &event, &count); err != nil {
+			return contract.ModerationStats{}, err
+		}
+
+		stat, ok := byModerator[moderatorID]
+		if !ok {
+			stat = &contract.ModeratorStat{ModeratorID: moderatorID}
+			byModerator[moderatorID] = stat
+		}
+
+		if event == string(contract.EventProductApproved) {
+			stat.TotalApproved += uint64(count)
+		} else {
+			stat.TotalRejected += uint64(count)
+		}
+	}
+
+	for _, stat := range byModerator {
+		stats.ByModerator = append(stats.ByModerator, *stat)
+	}
+
+	return stats, rows.Err()
 }
