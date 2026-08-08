@@ -417,8 +417,19 @@ func deref(value *string) string {
 	return *value
 }
 
-func (r *postgresRepository) Search(ctx context.Context, query string) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`, query)
+func (r *postgresRepository) Search(ctx context.Context, query, searchIn string) ([]domain.Product, error) {
+	like := "'%' || $1 || '%'"
+	where := ""
+	switch searchIn {
+	case "description":
+		where = "description ILIKE " + like
+	case "all":
+		where = "(name ILIKE " + like + " OR description ILIKE " + like + ")"
+	default:
+		where = "name ILIKE " + like
+	}
+
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE `+where+` ORDER BY created_at`, query)
 	if err != nil {
 		return nil, err
 	}
