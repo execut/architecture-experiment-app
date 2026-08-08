@@ -98,6 +98,19 @@ func TestServiceProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 
+    t.Run("when_approve_then_product_approved", func(t *testing.T) {
+        err := application.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+    })
+
     t.Run("when_contract_methods_called_then_no_errors", func(t *testing.T) {
         require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{
             ProductID: productID,

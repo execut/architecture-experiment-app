@@ -35,6 +35,15 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, "Tea", product.Name)
         require.Equal(t, 2, product.Version)
     })
+
+    t.Run("when_approve_then_product_approved", func(t *testing.T) {
+        err := product.Approve()
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status)
+        require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason)
+        require.Equal(t, 3, product.Version)
+    })
 }
 
 func TestProductNewProductErrors(t *testing.T) {

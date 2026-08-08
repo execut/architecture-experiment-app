@@ -48,9 +48,9 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 
     err := r.pool.QueryRow(
         ctx,
-        `SELECT id, name, user_id, status, version FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), version FROM product WHERE id = $1`,
         id,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Version)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.Version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return nil, domain.ErrProductNotFound
@@ -65,8 +65,10 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product, expectedVersion int) error {
     commandTag, err := r.pool.Exec(
         ctx,
-        `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+        `UPDATE product SET name = $1, status = $2, approve_reason = $3, version = version + 1 WHERE id = $4 AND version = $5`,
         product.Name,
+        product.Status,
+        product.ApproveReason,
         product.ID,
         expectedVersion,
     )
