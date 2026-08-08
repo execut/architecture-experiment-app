@@ -7,6 +7,7 @@ import (
 	"architecture-bricks/app/products/domain"
 	"architecture-bricks/contract"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -152,6 +153,10 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return nil, contract.ErrInvalidProductID
+	}
+
 	history, err := s.repository.History(ctx, params.ProductID)
 	if err != nil {
 		return nil, mapDomainError(err)
@@ -160,9 +165,12 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 	result := make([]contract.ProductHistoryRow, 0, len(history))
 	for _, row := range history {
 		result = append(result, contract.ProductHistoryRow{
-			Event:         contract.ProductEvent(row.EventType),
-			Name:          row.Name,
-			ApproveReason: contract.ProductApproveReason(row.ApproveReason),
+			ID:              row.ID,
+			Event:           contract.ProductEvent(row.EventType),
+			ModeratorID:     row.ModeratorID,
+			Name:            row.Name,
+			ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
+			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
 		})
 	}
 

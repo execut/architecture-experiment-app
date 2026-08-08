@@ -152,7 +152,9 @@ func (p *Product) Approve(moderatorID string) error {
 	}
 
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductApproved{
-		ModeratorID: moderator.String(),
+		ModeratorID:   moderator.String(),
+		Name:          p.name,
+		ApproveReason: ProductApproveReasonModerator,
 	}))
 
 	return nil
@@ -169,7 +171,9 @@ func (p *Product) Reject(moderatorID string) error {
 	}
 
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
-		ModeratorID: moderator.String(),
+		ModeratorID:    moderator.String(),
+		Name:           p.name,
+		RejectionReason: ProductRejectionReasonModerator,
 	}))
 
 	return nil

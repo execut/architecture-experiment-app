@@ -175,7 +175,7 @@ func eventName(payload interface{}) string {
 
 func (r *ProductRepository) History(ctx context.Context, productID string) ([]domain.HistoryRow, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`, productID)
+		`SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`, productID)
 	if err != nil {
 		return nil, err
 	}
@@ -183,9 +183,12 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]do
 
 	var history []domain.HistoryRow
 	for rows.Next() {
-		var eventType string
-		var payload []byte
-		if err := rows.Scan(&eventType, &payload); err != nil {
+		var (
+			id        string
+			eventType string
+			payload   []byte
+		)
+		if err := rows.Scan(&id, &eventType, &payload); err != nil {
 			return nil, err
 		}
 
@@ -193,6 +196,7 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]do
 		if err != nil {
 			return nil, err
 		}
+		row.ID = id
 		history = append(history, row)
 	}
 
@@ -209,6 +213,28 @@ func parseHistoryRow(eventType string, payload []byte) (domain.HistoryRow, error
 			return row, err
 		}
 		row.Name = p.Name
+	case domain.EventProductUpdated:
+		var p domain.ProductUpdated
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return row, err
+		}
+		row.Name = p.Name
+	case domain.EventProductApproved:
+		var p domain.ProductApproved
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return row, err
+		}
+		row.Name = p.Name
+		row.ModeratorID = p.ModeratorID
+		row.ApproveReason = p.ApproveReason
+	case domain.EventProductRejected:
+		var p domain.ProductRejected
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return row, err
+		}
+		row.Name = p.Name
+		row.ModeratorID = p.ModeratorID
+		row.RejectionReason = p.RejectionReason
 	case domain.EventProductAutoApproved:
 		var p domain.ProductAutoApproved
 		if err := json.Unmarshal(payload, &p); err != nil {

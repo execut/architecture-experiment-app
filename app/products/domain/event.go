@@ -20,11 +20,15 @@ type ProductUpdated struct {
 }
 
 type ProductApproved struct {
-	ModeratorID string
+	ModeratorID   string
+	Name          string
+	ApproveReason ProductApproveReason
 }
 
 type ProductRejected struct {
-	ModeratorID string
+	ModeratorID    string
+	Name           string
+	RejectionReason ProductRejectionReason
 }
 
 type ProductAutoApproved struct {
@@ -33,7 +37,10 @@ type ProductAutoApproved struct {
 }
 
 type HistoryRow struct {
-	EventType     ProductEvent
-	Name          string
-	ApproveReason ProductApproveReason
+	ID              string
+	EventType       ProductEvent
+	Name            string
+	ModeratorID     string
+	ApproveReason   ProductApproveReason
+	RejectionReason ProductRejectionReason
 }
