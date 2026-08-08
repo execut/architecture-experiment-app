@@ -190,8 +190,16 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 	return nil
 }
 
-func (r *postgresRepository) LoadHistory(ctx context.Context, productID string) ([]domain.ProductHistoryItem, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`, productID)
+func (r *postgresRepository) LoadHistory(ctx context.Context, productID, eventType string) ([]domain.ProductHistoryItem, error) {
+	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
+	args := []interface{}{productID}
+	if eventType != "" {
+		query += ` AND event = $2`
+		args = append(args, eventType)
+	}
+	query += ` ORDER BY created_at ASC`
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
