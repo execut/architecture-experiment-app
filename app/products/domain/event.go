@@ -7,4 +7,5 @@ const EventTypeProductCreated = "product_created"
 type EventProductCreated struct {
 	Name   Name
 	UserID UserID
+	Status Status
 }

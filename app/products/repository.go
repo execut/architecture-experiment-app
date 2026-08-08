@@ -6,6 +6,8 @@ import (
 	"errors"
 
 	"architecture-bricks/app/products/domain"
+	businessevents "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+	version "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -69,5 +71,60 @@ func eventName(payload interface{}) string {
 		return domain.EventTypeProductCreated
 	default:
 		return ""
+	}
+}
+
+// Load восстанавливает агрегат товара, применяя его бизнес-события из хранилища.
+func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC, id ASC`, id.String())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	product := domain.NewProduct(id)
+	found := false
+
+	for rows.Next() {
+		found = true
+
+		var eventType string
+		var payload []byte
+		if err := rows.Scan(&eventType, &payload); err != nil {
+			return nil, err
+		}
+
+		event, err := r.decodeEvent(eventType, payload, product.Version())
+		if err != nil {
+			return nil, err
+		}
+
+		product.AddAndApplyEvent(event)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return nil, domain.ErrProductNotFound
+	}
+
+	product.CleanEventList()
+
+	return product, nil
+}
+
+func (r *ProductRepository) decodeEvent(eventType string, payload []byte, version version.Version) (businessevents.Event, error) {
+	switch eventType {
+	case domain.EventTypeProductCreated:
+		var event domain.EventProductCreated
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return businessevents.Event{}, err
+		}
+
+		return businessevents.NewEvent(version.Next(), event), nil
+	default:
+		return businessevents.Event{}, errors.New("unknown event type")
 	}
 }

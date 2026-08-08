@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"architecture-bricks/app/products/domain"
@@ -26,5 +27,28 @@ func TestName(t *testing.T) {
 		_, err := domain.NewName("")
 
 		require.ErrorIs(t, err, domain.ErrProductNameRequired)
+	})
+
+	t.Run("when_marshal_then_json_string", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		data, err := json.Marshal(name)
+
+		require.NoError(t, err)
+		require.Equal(t, `"Coffee"`, string(data))
+	})
+
+	t.Run("when_unmarshal_then_name", func(t *testing.T) {
+		t.Parallel()
+
+		var name domain.Name
+
+		err := json.Unmarshal([]byte(`"Coffee"`), &name)
+
+		require.NoError(t, err)
+		require.Equal(t, "Coffee", name.String())
 	})
 }

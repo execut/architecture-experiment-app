@@ -42,6 +42,24 @@ func TestProductServiceLifecycle(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("when_get_product_then_parameters_returned", func(t *testing.T) {
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.Product{
+			ID:     productID,
+			Name:   "Coffee",
+			UserID: userID,
+			Status: contract.ProductStatusPending,
+		}, product)
+	})
+
+	t.Run("when_get_missing_product_then_not_found", func(t *testing.T) {
+		_, err := application.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+		require.ErrorIs(t, err, contract.ErrProductNotFound)
+	})
+
 	t.Run("when_create_duplicate_then_already_exists", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

@@ -33,6 +33,7 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, id.String(), product.ID().String())
 		require.Equal(t, name.String(), product.Name().String())
 		require.Equal(t, userID.String(), product.UserID().String())
+		require.Equal(t, domain.StatusPending, product.Status())
 		require.Equal(t, 1, product.Version().Value())
 		require.Len(t, product.EventList(), 1)
 	})

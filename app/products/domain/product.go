@@ -12,6 +12,7 @@ type Product struct {
 	id      ProductID
 	userID  UserID
 	name    Name
+	status  Status
 	version version.Version
 	events  []businessevents.Event
 }
@@ -19,6 +20,7 @@ type Product struct {
 func NewProduct(id ProductID) *Product {
 	return &Product{
 		id:      id,
+		status:  StatusPending,
 		version: version.NewInitialVersion(),
 	}
 }
@@ -28,6 +30,7 @@ func (p *Product) Create(name Name, userID UserID) {
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductCreated{
 		Name:   name,
 		UserID: userID,
+		Status: StatusPending,
 	}))
 }
 
@@ -41,6 +44,10 @@ func (p *Product) Name() Name {
 
 func (p *Product) UserID() UserID {
 	return p.userID
+}
+
+func (p *Product) Status() Status {
+	return p.status
 }
 
 func (p *Product) Version() version.Version {
@@ -60,6 +67,7 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 	case EventProductCreated:
 		p.name = payload.Name
 		p.userID = payload.UserID
+		p.status = payload.Status
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)
