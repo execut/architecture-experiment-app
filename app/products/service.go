@@ -114,6 +114,11 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         approveReason = contract.ProductApproveReasonAuto
     }
 
+    var idempotencyKey any
+    if params.IdempotencyKey != "" {
+        idempotencyKey = params.IdempotencyKey
+    }
+
     _, err = s.pool.Exec(ctx,
         `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, created_at, updated_at, idempotency_key)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
@@ -129,7 +134,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         params.Description,
         time.Now(),
         time.Now(),
-        params.IdempotencyKey,
+        idempotencyKey,
     )
     if err != nil {
         var pgErr *pgconn.PgError
