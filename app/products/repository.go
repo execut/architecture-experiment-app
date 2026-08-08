@@ -115,6 +115,25 @@ func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain
 	return products, rows.Err()
 }
 
+func (r *ProductRepository) Statistics(ctx context.Context, dateFrom string, dateTo string) (domain.ModerationStats, error) {
+	var stats domain.ModerationStats
+
+	err := r.pool.QueryRow(ctx,
+		`SELECT
+			COUNT(*) FILTER (WHERE event = 'product_created'),
+			COUNT(*) FILTER (WHERE event = 'product_approved'),
+			COUNT(*) FILTER (WHERE event = 'product_rejected')
+		FROM event
+		WHERE created_at >= $1::date AND created_at <= $2::date + interval '1 day'`,
+		dateFrom, dateTo,
+	).Scan(&stats.TotalCreated, &stats.TotalApproved, &stats.TotalRejected)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+
+	return stats, nil
+}
+
 func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
 	return r.listByStatus(ctx, string(domain.ProductStatusPending))
 }
