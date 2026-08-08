@@ -43,6 +43,7 @@ type Product struct {
 	price           uint64
 	quantity        uint64
 	lowStockThreshold uint64
+	description     string
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -65,7 +66,7 @@ func NewProduct(id string) (*Product, error) {
 	}, nil
 }
 
-func (p *Product) Create(name, userID, category string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool) error {
+func (p *Product) Create(name, userID, category string, price, quantity, lowStockThreshold uint64, description string, requirePriceQuantity bool) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
@@ -85,7 +86,7 @@ func (p *Product) Create(name, userID, category string, price, quantity, lowStoc
 		}
 	}
 
-	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold}))
+	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description}))
 
 	return nil
 }
@@ -118,6 +119,10 @@ func (p *Product) LowStockThreshold() uint64 {
 	return p.lowStockThreshold
 }
 
+func (p *Product) Description() string {
+	return p.description
+}
+
 func (p *Product) Persisted() bool {
 	return p.persisted
 }
@@ -126,10 +131,11 @@ func (p *Product) MarkPersisted() {
 	p.persisted = true
 }
 
-func (p *Product) RestoreState(name, userID, category string, price, quantity, lowStockThreshold uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) {
+func (p *Product) RestoreState(name, userID, category, description string, price, quantity, lowStockThreshold uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) {
 	p.name = name
 	p.userID = userID
 	p.category = category
+	p.description = description
 	p.price = price
 	p.quantity = quantity
 	p.lowStockThreshold = lowStockThreshold
@@ -277,6 +283,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.price = created.Price
 		p.quantity = created.Quantity
 		p.lowStockThreshold = created.LowStockThreshold
+		p.description = created.Description
 		p.status = StatusPending
 		p.version = event.Version()
 	case ProductNameUpdated:
