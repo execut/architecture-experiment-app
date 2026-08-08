@@ -41,6 +41,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapDomainError(err)
 	}
 
+	if err := product.AutoReject(); err != nil {
+		return mapDomainError(err)
+	}
+
 	if params.IdempotencyKey != "" {
 		exists, err := s.repository.ExistsByKey(ctx, params.IdempotencyKey)
 		if err != nil {
@@ -68,29 +72,46 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return mapDomainError(err)
 	}
 
-	if err := product.UpdateName(params.Name); err != nil {
-		return mapDomainError(err)
+	nameChanged := false
+	if params.Name != product.Name() {
+		if err := product.UpdateName(params.Name); err != nil {
+			return mapDomainError(err)
+		}
+		nameChanged = true
 	}
 
+	hasOtherChanges := false
 	if params.NewCategory != nil {
 		if err := product.UpdateCategory(*params.NewCategory); err != nil {
 			return mapDomainError(err)
 		}
+		hasOtherChanges = true
 	}
 	if params.NewPrice != nil {
 		if err := product.UpdatePrice(*params.NewPrice); err != nil {
 			return mapDomainError(err)
 		}
+		hasOtherChanges = true
 	}
 	if params.NewQuantity != nil {
 		if err := product.UpdateQuantity(*params.NewQuantity); err != nil {
 			return mapDomainError(err)
 		}
+		hasOtherChanges = true
 	}
 	if params.NewDescription != nil {
 		if err := product.UpdateDescription(*params.NewDescription); err != nil {
 			return mapDomainError(err)
 		}
+		hasOtherChanges = true
+
+		if err := product.AutoReject(); err != nil {
+			return mapDomainError(err)
+		}
+	}
+
+	if !nameChanged && !hasOtherChanges {
+		return mapDomainError(domain.ErrProductNameNotChanged)
 	}
 
 	if err := s.repository.Save(ctx, product); err != nil {
@@ -461,6 +482,8 @@ func mapDomainError(err error) error {
         return contract.ErrProductNotDeleted
     case errors.Is(err, domain.ErrProductBlocked):
         return contract.ErrProductBlocked
+    case errors.Is(err, domain.ErrProductCannotBeApproved):
+        return contract.ErrProductCannotBeApproved
     default:
         return err
     }

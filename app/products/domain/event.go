@@ -14,6 +14,7 @@ const (
 	EventProductUnblocked = "product_unblocked"
 	EventProductCategoryChanged = "product_category_changed"
 	EventProductDescriptionChanged = "product_description_changed"
+	EventProductAutoRejected = "product_auto_rejected"
 )
 
 type ProductCreated struct {
@@ -51,10 +52,15 @@ type ProductRejectionReason string
 
 const (
 	RejectionReasonModerator ProductRejectionReason = "Moderator"
+	RejectionReasonAuto      ProductRejectionReason = "Auto"
 )
 
 type ProductRejected struct {
 	ModeratorID     string
+	RejectionReason ProductRejectionReason
+}
+
+type ProductAutoRejected struct {
 	RejectionReason ProductRejectionReason
 }
 

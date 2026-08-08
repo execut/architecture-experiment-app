@@ -29,6 +29,7 @@ var (
 	ErrProductNotDeleted = errors.New("product not deleted")
 	ErrProductBlocked = errors.New("product blocked")
 	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+	ErrProductCannotBeApproved = errors.New("product cannot be approved")
 )
 
 const MaxProductPrice uint64 = 10_000_000
@@ -207,6 +208,9 @@ func (p *Product) Approve(moderatorID, reason string) error {
 	if p.status == StatusApproved {
 		return ErrProductAlreadyApproved
 	}
+	if p.status == StatusRejected {
+		return ErrProductCannotBeApproved
+	}
 	if moderatorID == p.userID {
 		return ErrSelfModeration
 	}
@@ -258,6 +262,15 @@ func (p *Product) AutoApprove() error {
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoApproved{ApproveReason: ApproveReasonAuto}))
+
+	return nil
+}
+
+func (p *Product) AutoReject() error {
+	description := strings.ToLower(p.description)
+	if strings.Contains(description, "бесплатно") || strings.Contains(description, "гарантия 100%") {
+		p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoRejected{RejectionReason: RejectionReasonAuto}))
+	}
 
 	return nil
 }
@@ -389,6 +402,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.status = StatusRejected
 		p.rejectionReason = rejected.RejectionReason
 		p.rejectionCount++
+		p.version = event.Version()
+	case ProductAutoRejected:
+		auto := event.Payload().(ProductAutoRejected)
+		p.status = StatusRejected
+		p.rejectionReason = auto.RejectionReason
 		p.version = event.Version()
 	case ProductDeleted:
 		p.status = StatusDeleted
