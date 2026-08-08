@@ -224,6 +224,36 @@ func (r *ProductRepository) Restore(ctx context.Context, productID string, versi
     return nil
 }
 
+func (r *ProductRepository) Rejected(ctx context.Context) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, name, user_id, status, rejection_reason FROM product WHERE status = $1 ORDER BY created_at ASC`,
+        contract.ProductStatusRejected,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+
+    for rows.Next() {
+        var product contract.Product
+        var rejectionReason *string
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &rejectionReason); err != nil {
+            return nil, err
+        }
+
+        if rejectionReason != nil {
+            product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at ASC`,
