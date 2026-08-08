@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -36,14 +37,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
     events := []contract.ProductEvent{contract.EventProductCreated}
-    if isAutoApprovedName(params.Name) {
+    if isAutoApprovedName(name) {
         status = contract.ProductStatusApproved
         approveReason = contract.ProductApproveReasonAuto
         events = append(events, contract.EventProductAutoApproved)
@@ -59,7 +61,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     _, err = tx.Exec(ctx,
         `INSERT INTO product (id, name, user_id, status, approve_reason) VALUES ($1, $2, $3, $4, $5)`,
-        params.ProductID, params.Name, params.UserID, status, approveReason,
+        params.ProductID, name, params.UserID, status, approveReason,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -70,7 +72,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     for _, event := range events {
-        payload := map[string]any{"name": params.Name}
+        payload := map[string]any{"name": name}
         if approveReason != "" {
             payload["approve_reason"] = approveReason
         }
@@ -88,6 +90,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
 func isAutoApprovedName(name string) bool {
     return name == "Кот" || name == "Собака"
+}
+
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 func isUniqueViolation(err error) bool {
@@ -136,7 +142,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if currentName == params.Name {
+    newName := normalizeName(params.Name)
+    if currentName == newName {
         return contract.ErrProductNameNotChanged
     }
 
@@ -144,7 +151,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         `UPDATE product SET name = $1, version = version + 1, updated_at = NOW(),
                 status = 'pending', approve_reason = NULL, rejection_reason = NULL
          WHERE id = $2 AND version = $3`,
-        params.Name, params.ProductID, version,
+        newName, params.ProductID, version,
     )
     if err != nil {
         return err
@@ -156,7 +163,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     if _, err = tx.Exec(ctx,
         `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
         uuid.NewString(), params.ProductID, contract.EventProductUpdated,
-        map[string]any{"name": params.Name},
+        map[string]any{"name": newName},
     ); err != nil {
         return err
     }

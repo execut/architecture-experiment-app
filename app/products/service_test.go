@@ -631,6 +631,44 @@ func TestServicePendingProducts(t *testing.T) {
     })
 }
 
+func TestServiceNameNormalization(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    t.Run("when_create_product_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "  Coffee  ",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Coffee", product.Name)
+    })
+
+    t.Run("when_update_product_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "  Green   Tea  ",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Green Tea", product.Name)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
