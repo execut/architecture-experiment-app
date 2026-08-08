@@ -111,7 +111,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    if err := s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version); err != nil {
+    if err := s.productRepository.Update(ctx, UpdateParams{
+        ProductID:      params.ProductID,
+        Version:        version,
+        Name:           params.Name,
+        NewCategory:    params.NewCategory,
+        NewPrice:       params.NewPrice,
+        NewQuantity:    params.NewQuantity,
+        NewDescription: params.NewDescription,
+    }); err != nil {
         return err
     }
 

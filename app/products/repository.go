@@ -93,16 +93,54 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
     return product, version, nil
 }
 
-func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int) error {
-    tag, err := r.pool.Exec(ctx,
-        `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
-        name,
-        contract.ProductStatusPending,
-        nil,
-        nil,
-        productID,
-        version,
-    )
+type UpdateParams struct {
+    ProductID      string
+    Version        int
+    Name           string
+    NewCategory    *string
+    NewPrice       *uint64
+    NewQuantity    *uint64
+    NewDescription *string
+}
+
+func (r *ProductRepository) Update(ctx context.Context, params UpdateParams) error {
+    query := `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4`
+    args := []interface{}{params.Name, contract.ProductStatusPending, nil, nil}
+    placeholders := 4
+
+    if params.NewCategory != nil {
+        placeholders++
+        args = append(args, *params.NewCategory)
+        query += `, category = $` + strconv.Itoa(placeholders)
+    }
+
+    if params.NewPrice != nil {
+        placeholders++
+        args = append(args, *params.NewPrice)
+        query += `, price = $` + strconv.Itoa(placeholders)
+    }
+
+    if params.NewQuantity != nil {
+        placeholders++
+        args = append(args, *params.NewQuantity)
+        query += `, quantity = $` + strconv.Itoa(placeholders)
+    }
+
+    if params.NewDescription != nil {
+        placeholders++
+        args = append(args, *params.NewDescription)
+        query += `, description = $` + strconv.Itoa(placeholders)
+    }
+
+    placeholders++
+    args = append(args, params.ProductID)
+    query += `, version = version + 1 WHERE id = $` + strconv.Itoa(placeholders)
+
+    placeholders++
+    args = append(args, params.Version)
+    query += ` AND version = $` + strconv.Itoa(placeholders)
+
+    tag, err := r.pool.Exec(ctx, query, args...)
     if err != nil {
         return err
     }
