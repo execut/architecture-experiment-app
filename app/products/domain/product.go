@@ -279,6 +279,10 @@ func (p *Product) ChangePrice(price uint64) error {
 
 // Block блокирует товар.
 func (p *Product) Block() error {
+	if p.status == "deleted" {
+		return ErrProductAlreadyDeleted
+	}
+
 	p.status = "blocked"
 	p.version++
 
