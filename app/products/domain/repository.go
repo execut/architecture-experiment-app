@@ -7,6 +7,7 @@ type Repository interface {
     Load(ctx context.Context, productID ProductID) (*Product, error)
     History(ctx context.Context, productID ProductID) ([]HistoryRecord, error)
     ListPending(ctx context.Context) ([]*Product, error)
+    ListRejected(ctx context.Context) ([]*Product, error)
 }
 
 type HistoryRecord struct {
