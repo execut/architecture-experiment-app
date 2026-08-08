@@ -12,3 +12,7 @@ type ProductUpdated struct {
 type ProductApproved struct {
     Reason ApproveReason
 }
+
+type ProductRejected struct {
+    Reason RejectionReason
+}

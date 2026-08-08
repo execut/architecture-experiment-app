@@ -11,18 +11,20 @@ var (
     ErrProductAlreadyExists  = errors.New("product already exists")
     ErrProductNotFound       = errors.New("product not found")
     ErrProductNameNotChanged = errors.New("product name has not changed")
-    ErrProductAlreadyChanged = errors.New("product already changed by other request")
+    ErrProductAlreadyChanged  = errors.New("product already changed by other request")
     ErrProductAlreadyApproved = errors.New("product already approved")
+    ErrProductAlreadyRejected = errors.New("product already rejected")
 )
 
 type Product struct {
-    id            ProductID
-    userID        UserID
-    name          Name
-    status        ProductStatus
-    approveReason ApproveReason
-    version       versiondomain.Version
-    events        []domain.Event
+    id              ProductID
+    userID          UserID
+    name            Name
+    status          ProductStatus
+    approveReason   ApproveReason
+    rejectionReason RejectionReason
+    version         versiondomain.Version
+    events          []domain.Event
 }
 
 var _ domain.Entity = (*Product)(nil)
@@ -59,6 +61,16 @@ func (p *Product) Approve(reason ApproveReason) error {
     return nil
 }
 
+func (p *Product) Reject(reason RejectionReason) error {
+    if p.status == ProductStatusRejected {
+        return ErrProductAlreadyRejected
+    }
+
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductRejected{Reason: reason}))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event domain.Event) {
     switch payload := event.Payload().(type) {
     case ProductCreated:
@@ -71,6 +83,10 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
     case ProductApproved:
         p.status = ProductStatusApproved
         p.approveReason = payload.Reason
+        p.version = event.Version()
+    case ProductRejected:
+        p.status = ProductStatusRejected
+        p.rejectionReason = payload.Reason
         p.version = event.Version()
     }
 
@@ -103,6 +119,10 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) ApproveReason() ApproveReason {
     return p.approveReason
+}
+
+func (p *Product) RejectionReason() RejectionReason {
+    return p.rejectionReason
 }
 
 func (p *Product) Version() versiondomain.Version {

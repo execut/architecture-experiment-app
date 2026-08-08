@@ -40,7 +40,7 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.insertProduct(ctx, tx, product); err != nil {
                 return err
             }
-        case domain.ProductUpdated, domain.ProductApproved:
+        case domain.ProductUpdated, domain.ProductApproved, domain.ProductRejected:
             if err := r.updateProduct(ctx, tx, product); err != nil {
                 return err
             }
@@ -65,9 +65,9 @@ func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *doma
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = $3, version = version + 1
-        WHERE id = $4 AND version = $5`,
-        product.Name().String(), string(product.Status()), approveReasonValue(product), product.ID().String(), oldVersion)
+        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
+        WHERE id = $5 AND version = $6`,
+        product.Name().String(), string(product.Status()), approveReasonValue(product), rejectionReasonValue(product), product.ID().String(), oldVersion)
     if err != nil {
         return err
     }
@@ -88,16 +88,26 @@ func approveReasonValue(product *domain.Product) *string {
     return &reason
 }
 
+func rejectionReasonValue(product *domain.Product) *string {
+    reason := string(product.RejectionReason())
+    if reason == "" {
+        return nil
+    }
+
+    return &reason
+}
+
 func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*domain.Product, error) {
     var name, userID, status string
     var approveReason *string
+    var rejectionReason *string
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, status, approve_reason, version
+        SELECT name, user_id, status, approve_reason, rejection_reason, version
         FROM product
         WHERE id = $1`,
-        productID.String()).Scan(&name, &userID, &status, &approveReason, &version)
+        productID.String()).Scan(&name, &userID, &status, &approveReason, &rejectionReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -131,6 +141,15 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
         }
 
         product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductApproved{Reason: reason}))
+    }
+
+    if rejectionReason != nil {
+        reason, err := domain.NewRejectionReason(*rejectionReason)
+        if err != nil {
+            return nil, err
+        }
+
+        product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductRejected{Reason: reason}))
     }
 
     product.CleanEventList()
@@ -180,6 +199,8 @@ func eventName(event eventdomain.Event) string {
         return "product_updated"
     case domain.ProductApproved:
         return "product_approved"
+    case domain.ProductRejected:
+        return "product_rejected"
     default:
         return "unknown"
     }
