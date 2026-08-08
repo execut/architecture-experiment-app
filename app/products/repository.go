@@ -16,6 +16,8 @@ import (
 type ProductRepository interface {
     Create(ctx context.Context, product contract.Product) error
     Get(ctx context.Context, productID string) (contract.Product, error)
+    GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
+    UpdateName(ctx context.Context, productID string, version int, name string) error
 }
 
 var _ ProductRepository = (*postgresProductRepository)(nil)
@@ -70,4 +72,48 @@ func (r *postgresProductRepository) Get(ctx context.Context, productID string) (
     }
 
     return product, nil
+}
+
+// GetWithVersion возвращает параметры товара вместе с его версией
+// для оптимистичной блокировки. Если запись не найдена, возвращается
+// ErrProductNotFound.
+func (r *postgresProductRepository) GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error) {
+    var product contract.Product
+    var version int
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, name, user_id, status, version
+        FROM product
+        WHERE id = $1`, productID).Scan(
+        &product.ID, &product.Name, &product.UserID, &product.Status, &version)
+
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.Product{}, 0, contract.ErrProductNotFound
+        }
+
+        return contract.Product{}, 0, err
+    }
+
+    return product, version, nil
+}
+
+// UpdateName обновляет название товара с проверкой версии (оптимистичная
+// блокировка). Если ни одна запись не обновлена (версия изменилась),
+// возвращается ErrProductAlreadyChanged.
+func (r *postgresProductRepository) UpdateName(ctx context.Context, productID string, version int, name string) error {
+    tag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET name = $1, version = version + 1, updated_at = NOW()
+        WHERE id = $2 AND version = $3`, name, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
 }

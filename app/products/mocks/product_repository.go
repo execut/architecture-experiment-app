@@ -69,3 +69,33 @@ func (mr *MockProductRepositoryMockRecorder) Get(ctx, productID any) *gomock.Cal
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockProductRepository)(nil).Get), ctx, productID)
 }
+
+// GetWithVersion mocks base method.
+func (m *MockProductRepository) GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetWithVersion", ctx, productID)
+	ret0, _ := ret[0].(contract.Product)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetWithVersion indicates an expected call of GetWithVersion.
+func (mr *MockProductRepositoryMockRecorder) GetWithVersion(ctx, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWithVersion", reflect.TypeOf((*MockProductRepository)(nil).GetWithVersion), ctx, productID)
+}
+
+// UpdateName mocks base method.
+func (m *MockProductRepository) UpdateName(ctx context.Context, productID string, version int, name string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, version, name)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateName indicates an expected call of UpdateName.
+func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, version, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, version, name)
+}

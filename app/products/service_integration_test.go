@@ -2,6 +2,9 @@ package products
 
 import (
     "context"
+    "errors"
+    "fmt"
+    "sync"
     "testing"
 
     "architecture-bricks/contract"
@@ -81,5 +84,74 @@ func TestService_CreateProduct_Integration(t *testing.T) {
         _, err := service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
 
         require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_update_product_name_then_name_updated", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name)
+    })
+
+    t.Run("when_update_product_same_name_then_not_changed", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+        require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+    })
+
+    t.Run("when_update_not_existing_product_then_not_found", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+            Name:      "NewName",
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_concurrent_update_then_one_success_and_conflicts", func(t *testing.T) {
+        const goroutines = 10
+        var wg sync.WaitGroup
+        var mu sync.Mutex
+        successCount := 0
+        conflictCount := 0
+
+        for i := range goroutines {
+            wg.Add(1)
+            go func(idx int) {
+                defer wg.Done()
+
+                err := service.UpdateProduct(ctx, contract.UpdateProduct{
+                    ProductID: productID,
+                    UserID:    userID,
+                    Name:      "Name-" + fmt.Sprintf("%d", idx),
+                })
+
+                mu.Lock()
+                switch {
+                case err == nil:
+                    successCount++
+                case errors.Is(err, contract.ErrProductAlreadyChanged):
+                    conflictCount++
+                default:
+                    t.Error(err)
+                }
+                mu.Unlock()
+            }(i)
+        }
+
+        wg.Wait()
+
+        require.GreaterOrEqual(t, successCount, 1)
+        require.GreaterOrEqual(t, conflictCount, 1)
+        require.Equal(t, goroutines, successCount+conflictCount)
     })
 }

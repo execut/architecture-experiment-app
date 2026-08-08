@@ -139,3 +139,122 @@ func TestService_GetProduct(t *testing.T) {
     })
 }
 
+func TestService_UpdateProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_invalid_product_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: "not-a-uuid",
+            UserID:    uuid.NewString(),
+            Name:      "Tea",
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
+    t.Run("when_invalid_user_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    "not-a-uuid",
+            Name:      "Tea",
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidUserID)
+    })
+
+    t.Run("when_product_not_found_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Tea",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_name_not_changed_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Name: "Coffee"}, 1, nil)
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Coffee",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+    })
+
+    t.Run("when_update_conflict_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Name: "Coffee"}, 1, nil)
+        repo.EXPECT().UpdateName(gomock.Any(), productID, 1, "Tea").
+            Return(contract.ErrProductAlreadyChanged)
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Tea",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
+    })
+
+    t.Run("when_name_changed_then_updated", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Name: "Coffee"}, 1, nil)
+        repo.EXPECT().UpdateName(gomock.Any(), productID, 1, "Tea").Return(nil)
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Tea",
+        })
+
+        require.NoError(t, err)
+    })
+}
+
