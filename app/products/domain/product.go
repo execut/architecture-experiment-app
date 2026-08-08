@@ -186,6 +186,14 @@ func (p *Product) AutoApprove() {
 	p.approveReason = ApproveReasonAuto
 	p.version++
 }
+// ChangeQuantity изменяет количество товара на складе.
+func (p *Product) ChangeQuantity(quantity uint64) error {
+	p.quantity = quantity
+	p.version++
+
+	return nil
+}
+
 // ChangePrice изменяет цену товара.
 func (p *Product) ChangePrice(price uint64) error {
 	p.price = price
