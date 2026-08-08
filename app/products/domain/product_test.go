@@ -150,6 +150,20 @@ func TestProductUpdateName(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
 		require.Len(t, product.EventList(), 1, "UpdateName не должен добавлять событие")
 	})
+
+	t.Run("when_update_approved_product_name_then_status_reset", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName))
+		require.NoError(t, product.Approve(uuid.NewString(), "Moderator"))
+		require.Equal(t, "approved", product.Status())
+
+		err = product.UpdateName("Tea")
+
+		require.NoError(t, err)
+		require.Equal(t, "pending", product.Status())
+		require.Empty(t, product.ApproveReason())
+	})
 }
 
 func TestNewProduct(t *testing.T) {
