@@ -423,7 +423,16 @@ func (r *ProductRepository) List(ctx context.Context, params contract.ListProduc
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " ORDER BY created_at"
+	orderBy := "created_at"
+	orderDir := "ASC"
+	if params.SortBy == "price" {
+		orderBy = "price"
+	}
+	if strings.EqualFold(params.SortOrder, "desc") {
+		orderDir = "DESC"
+	}
+
+	query += " ORDER BY " + orderBy + " " + orderDir
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
