@@ -51,6 +51,7 @@ type Product struct {
 	quantity        uint64
 	lowStockThreshold uint64
 	description     string
+	idempotencyKey  string
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -75,7 +76,7 @@ func NewProduct(id string) (*Product, error) {
 	}, nil
 }
 
-func (p *Product) Create(name, userID, category string, price, quantity, lowStockThreshold uint64, description string, requirePriceQuantity bool) error {
+func (p *Product) Create(name, userID, category string, price, quantity, lowStockThreshold uint64, description, idempotencyKey string, requirePriceQuantity bool) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
@@ -95,7 +96,7 @@ func (p *Product) Create(name, userID, category string, price, quantity, lowStoc
 		}
 	}
 
-	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description}))
+	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description, IdempotencyKey: idempotencyKey}))
 
 	return nil
 }
@@ -139,6 +140,10 @@ func (p *Product) SetTimestamps(createdAt, updatedAt string) {
 
 func (p *Product) CreatedAt() string {
 	return p.createdAt
+}
+
+func (p *Product) IdempotencyKey() string {
+	return p.idempotencyKey
 }
 
 func (p *Product) UpdatedAt() string {
@@ -335,6 +340,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.quantity = created.Quantity
 		p.lowStockThreshold = created.LowStockThreshold
 		p.description = created.Description
+		p.idempotencyKey = created.IdempotencyKey
 		p.status = StatusPending
 		p.version = event.Version()
 	case ProductNameUpdated:

@@ -33,12 +33,22 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapDomainError(err)
     }
 
-	if err := product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.RequirePriceQuantity); err != nil {
+	if err := product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.IdempotencyKey, params.RequirePriceQuantity); err != nil {
 		return mapDomainError(err)
 	}
 
 	if err := product.AutoApprove(); err != nil {
 		return mapDomainError(err)
+	}
+
+	if params.IdempotencyKey != "" {
+		exists, err := s.repository.ExistsByKey(ctx, params.IdempotencyKey)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return nil
+		}
 	}
 
 	if err := s.repository.Save(ctx, product); err != nil {

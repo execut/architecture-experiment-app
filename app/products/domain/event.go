@@ -24,6 +24,7 @@ type ProductCreated struct {
 	Quantity          uint64
 	LowStockThreshold uint64
 	Description       string
+	IdempotencyKey    string
 }
 
 type ProductNameUpdated struct {

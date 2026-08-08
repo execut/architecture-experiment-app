@@ -43,8 +43,8 @@ func (r *postgresRepository) Save(ctx context.Context, product *domain.Product) 
 			return domain.ErrProductAlreadyChanged
 		}
 	} else {
-		_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), product.Version())
+		_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, version, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), product.Version(), nullableKey(product.IdempotencyKey()))
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -586,6 +586,22 @@ func (r *postgresRepository) LoadTimestamps(ctx context.Context, productID strin
 	}
 
 	return createdAt.Format(time.RFC3339), updatedAt.Format(time.RFC3339), nil
+}
+
+func (r *postgresRepository) ExistsByKey(ctx context.Context, key string) (bool, error) {
+	var exists bool
+	err := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)`, key).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+	return exists, nil
+}
+
+func nullableKey(key string) interface{} {
+	if key == "" {
+		return nil
+	}
+	return key
 }
 
 func eventName(payload interface{}) string {

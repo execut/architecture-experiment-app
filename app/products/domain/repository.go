@@ -12,4 +12,5 @@ type Repository interface {
 	Search(ctx context.Context, query, searchIn string) ([]Product, error)
 	Statistics(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
 	LoadTimestamps(ctx context.Context, productID string) (createdAt, updatedAt string, err error)
+	ExistsByKey(ctx context.Context, key string) (bool, error)
 }
