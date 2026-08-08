@@ -65,6 +65,10 @@ func (p *Product) UpdatePrice(price Price) {
     p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductPriceChanged{Price: price}))
 }
 
+func (p *Product) UpdateQuantity(quantity Quantity) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductQuantityChanged{Quantity: quantity}))
+}
+
 func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
     if p.status != ProductStatusPending {
         return ErrProductAlreadyApproved
@@ -135,6 +139,9 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.version = event.Version()
     case ProductPriceChanged:
         p.price = payload.Price
+        p.version = event.Version()
+    case ProductQuantityChanged:
+        p.quantity = payload.Quantity
         p.version = event.Version()
     case ProductApproved:
         p.status = ProductStatusApproved

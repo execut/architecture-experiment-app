@@ -16,6 +16,10 @@ type ProductPriceChanged struct {
     Price Price
 }
 
+type ProductQuantityChanged struct {
+    Quantity Quantity
+}
+
 type ProductApproved struct {
     Name        Name
     ModeratorID ModeratorID
