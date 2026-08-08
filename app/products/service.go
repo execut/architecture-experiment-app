@@ -227,6 +227,18 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
+    var lowStockThreshold uint64
+    err := s.pool.QueryRow(ctx,
+        `SELECT low_stock_threshold FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&lowStockThreshold)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product SET quantity = $1, updated_at = $2 WHERE id = $3`,
         params.Quantity,
@@ -238,6 +250,14 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductNotFound
+    }
+
+    if params.Quantity < lowStockThreshold {
+        if err := s.recordEvent(ctx, params.ProductID, contract.EventProductQuantityChanged, map[string]any{
+            "quantity": params.Quantity,
+        }); err != nil {
+            return err
+        }
     }
 
     return nil
@@ -579,10 +599,11 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         }
 
         var p struct {
-            Name             string                     `json:"name"`
-            ModeratorID      string                     `json:"moderator_id"`
-            ApproveReason    contract.ProductApproveReason `json:"approve_reason"`
-            RejectionReason  contract.ProductRejectionReason `json:"rejection_reason"`
+            Name            string                         `json:"name"`
+            ModeratorID     string                         `json:"moderator_id"`
+            ApproveReason   contract.ProductApproveReason `json:"approve_reason"`
+            RejectionReason contract.ProductRejectionReason `json:"rejection_reason"`
+            Quantity        uint64                        `json:"quantity"`
         }
         _ = json.Unmarshal(payload, &p)
 
@@ -593,6 +614,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             Name:            p.Name,
             ApproveReason:   p.ApproveReason,
             RejectionReason: p.RejectionReason,
+            Quantity:        p.Quantity,
         })
     }
     if err := rows.Err(); err != nil {
