@@ -227,6 +227,19 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
+    tag, err := s.pool.Exec(ctx,
+        `UPDATE product SET quantity = $1, updated_at = $2 WHERE id = $3`,
+        params.Quantity,
+        time.Now(),
+        params.ProductID,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductNotFound
+    }
+
     return nil
 }
 
