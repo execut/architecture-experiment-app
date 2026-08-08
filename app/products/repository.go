@@ -146,7 +146,8 @@ func (r *ProductRepository) AddEvent(
 
 func (r *ProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT event, payload->>'name', payload->>'approve_reason' FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
+        `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason'
+         FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
         productID,
     )
     if err != nil {
@@ -158,14 +159,24 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
 
     for rows.Next() {
         var row contract.ProductHistoryRow
+        var moderatorID *string
         var approveReason *string
+        var rejectionReason *string
 
-        if err := rows.Scan(&row.Event, &row.Name, &approveReason); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &moderatorID, &approveReason, &rejectionReason); err != nil {
             return nil, err
+        }
+
+        if moderatorID != nil {
+            row.ModeratorID = *moderatorID
         }
 
         if approveReason != nil {
             row.ApproveReason = contract.ProductApproveReason(*approveReason)
+        }
+
+        if rejectionReason != nil {
+            row.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
         }
 
         history = append(history, row)
