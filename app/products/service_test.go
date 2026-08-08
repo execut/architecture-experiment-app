@@ -294,6 +294,39 @@ func TestServiceUpdateProductConcurrent(t *testing.T) {
     assert.Equal(t, goroutines, successCount+conflictCount)
 }
 
+func TestServiceApproveProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_approve_product_with_moderator_uuid_then_approved", func(t *testing.T) {
+        err := service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -303,7 +336,6 @@ func TestServiceStubMethods(t *testing.T) {
     t.Run("when_call_stub_methods_then_no_error", func(t *testing.T) {
         require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{}))
         require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{}))
-        require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{}))
         require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{}))
         require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{}))
         require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{}))

@@ -103,6 +103,17 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    tag, err := s.pool.Exec(ctx,
+        `UPDATE product SET status = 'approved', approve_reason = $1 WHERE id = $2`,
+        contract.ProductApproveReasonModerator, params.ProductID,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductNotFound
+    }
+
     return nil
 }
 
@@ -130,9 +141,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var product contract.Product
 
     err := s.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, '') FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
