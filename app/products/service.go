@@ -68,6 +68,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     product := domain.NewProduct(productID)
     product.Create(name, userID, category, price, quantity, lowStockThreshold, description)
+    product.SetIdempotencyKey(params.IdempotencyKey)
 
     if params.RequirePriceQuantity {
         if err := product.ValidatePriceQuantity(); err != nil {
@@ -80,6 +81,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     if err := s.repository.Save(ctx, product); err != nil {
+        if errors.Is(err, domain.ErrProductAlreadyExists) && params.IdempotencyKey != "" {
+            existing, loadErr := s.repository.Load(ctx, productID)
+            if loadErr == nil && existing.IdempotencyKey() == params.IdempotencyKey {
+                return nil
+            }
+        }
+
         return s.mapErr(err)
     }
 

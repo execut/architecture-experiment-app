@@ -62,6 +62,15 @@ func (r *repository) Save(ctx context.Context, product *domain.Product) error {
     return nil
 }
 
+func idempotencyKeyValue(product *domain.Product) *string {
+    key := product.IdempotencyKey()
+    if key == "" {
+        return nil
+    }
+
+    return &key
+}
+
 func (r *repository) updateProduct(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
     oldVersion := event.Version().Value() - 1
 
@@ -106,13 +115,14 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     var rejectionReason *string
     var createdAt string
     var updatedAt *string
+    var idempotencyKey *string
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason, created_at::text, updated_at::text, version
+        SELECT name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason, created_at::text, updated_at::text, idempotency_key, version
         FROM product
         WHERE id = $1`,
-        productID.String()).Scan(&name, &userID, &category, &price, &quantity, &lowStockThreshold, &description, &status, &approveReason, &rejectionReason, &createdAt, &updatedAt, &version)
+        productID.String()).Scan(&name, &userID, &category, &price, &quantity, &lowStockThreshold, &description, &status, &approveReason, &rejectionReason, &createdAt, &updatedAt, &idempotencyKey, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -130,6 +140,10 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
         updatedAtValue = *updatedAt
     }
     product.SetTimestamps(createdAt, updatedAtValue)
+
+    if idempotencyKey != nil {
+        product.SetIdempotencyKey(*idempotencyKey)
+    }
 
     return product, nil
 }
@@ -365,9 +379,9 @@ func (r *repository) buildProduct(id, name, userID, category string, price, quan
 
 func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
     _, err := tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, version, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, NOW(), NOW())`,
-        product.ID().String(), product.Name().String(), product.UserID().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().String(), event.Version().Value())
+        INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, description, status, version, created_at, updated_at, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, NOW(), NOW(), $10)`,
+        product.ID().String(), product.Name().String(), product.UserID().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), product.LowStockThreshold().Value(), product.Description().String(), event.Version().Value(), idempotencyKeyValue(product))
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {

@@ -43,6 +43,7 @@ type Product struct {
     version         versiondomain.Version
     createdAt       string
     updatedAt       string
+    idempotencyKey  string
     events          []domain.Event
 }
 
@@ -303,6 +304,14 @@ func (p *Product) Version() versiondomain.Version {
 func (p *Product) SetTimestamps(createdAt, updatedAt string) {
     p.createdAt = createdAt
     p.updatedAt = updatedAt
+}
+
+func (p *Product) SetIdempotencyKey(key string) {
+    p.idempotencyKey = key
+}
+
+func (p *Product) IdempotencyKey() string {
+    return p.idempotencyKey
 }
 
 func (p *Product) CreatedAt() string {
