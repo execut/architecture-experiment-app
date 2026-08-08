@@ -160,7 +160,18 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
-    return nil
+	product, err := s.products.FindByID(ctx, params.ProductID)
+	if err != nil {
+		return mapProductError(err)
+	}
+
+	product.Delete()
+
+	if err := s.products.Update(ctx, product); err != nil {
+		return mapProductError(err)
+	}
+
+	return nil
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {

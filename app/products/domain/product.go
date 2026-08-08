@@ -159,6 +159,12 @@ func (p *Product) AutoApprove() {
 	p.version++
 }
 
+// Delete удаляет товар.
+func (p *Product) Delete() {
+	p.status = "deleted"
+	p.version++
+}
+
 // RestoreProduct восстанавливает товар из сохранённого состояния.
 func RestoreProduct(id, userID, name, status, approveReason, rejectionReason string, version int) (*Product, error) {
 	return &Product{
