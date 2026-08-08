@@ -1,0 +1,111 @@
+package products_test
+
+import (
+	"context"
+	"testing"
+
+	"architecture-bricks/app"
+	"architecture-bricks/contract"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/stretchr/testify/require"
+)
+
+func TestProductServiceLifecycle(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_create_product_then_created", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Coffee",
+		})
+
+		require.NoError(t, err)
+	})
+
+	t.Run("when_create_duplicate_then_already_exists", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Tea",
+		})
+
+		require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+	})
+}
+
+func TestApplicationContractSmoke(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Coffee",
+	})
+	require.NoError(t, err)
+
+	t.Run("when_call_command_methods_then_no_error", func(t *testing.T) {
+		require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "Tea"}))
+		require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID, Price: 100}))
+		require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 5}))
+		require.NoError(t, application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: userID}))
+		require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: userID, Reason: "reason"}))
+		require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
+		require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID}))
+		require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: userID}))
+		require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID, ModeratorID: userID}))
+	})
+
+	t.Run("when_call_query_methods_then_no_error", func(t *testing.T) {
+		_, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		_, err = application.PendingProducts(ctx, contract.PendingProducts{})
+		require.NoError(t, err)
+		_, err = application.RejectedProducts(ctx, contract.RejectedProducts{})
+		require.NoError(t, err)
+		_, err = application.ListProducts(ctx, contract.ListProducts{})
+		require.NoError(t, err)
+		_, err = application.SearchProducts(ctx, contract.SearchProducts{Query: "x"})
+		require.NoError(t, err)
+		_, err = application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+		require.NoError(t, err)
+		_, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})
+		require.NoError(t, err)
+	})
+}

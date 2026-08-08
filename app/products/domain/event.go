@@ -1,0 +1,10 @@
+package domain
+
+// EventTypeProductCreated — тип события создания товара.
+const EventTypeProductCreated = "product_created"
+
+// EventProductCreated — бизнес-событие создания товара.
+type EventProductCreated struct {
+	Name   Name
+	UserID UserID
+}
