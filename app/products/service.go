@@ -458,7 +458,12 @@ func (s *Service) mapErr(err error) error {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.repository.ListPending(ctx)
+    filter := domain.ListFilter{
+        Status: domain.ProductStatusPending,
+        Page:   params.Page,
+        Limit:  params.Limit,
+    }
+    products, err := s.repository.List(ctx, filter)
     if err != nil {
         return nil, err
     }

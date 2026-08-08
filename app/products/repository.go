@@ -227,6 +227,14 @@ func (r *repository) listByStatus(ctx context.Context, filter domain.ListFilter)
         query += ` ORDER BY created_at ` + order
     }
 
+    if filter.Limit > 0 {
+        offset := uint64(0)
+        if filter.Page > 1 {
+            offset = (filter.Page - 1) * filter.Limit
+        }
+        query += fmt.Sprintf(` LIMIT %d OFFSET %d`, filter.Limit, offset)
+    }
+
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err

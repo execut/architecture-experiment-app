@@ -28,6 +28,8 @@ type ListFilter struct {
     PriceTo   uint64
     SortBy    string
     SortOrder string
+    Page      uint64
+    Limit     uint64
 }
 
 type HistoryRecord struct {
