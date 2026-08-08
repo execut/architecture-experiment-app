@@ -152,6 +152,11 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrInvalidProductID
     }
 
+    reason := contract.ProductRejectionReasonModerator
+    if params.Reason != "" {
+        reason = contract.ProductRejectionReason(params.Reason)
+    }
+
     product, version, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err
@@ -166,7 +171,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         params.ProductID,
         version,
         contract.ProductStatusRejected,
-        contract.ProductRejectionReasonModerator,
+        reason,
     ); err != nil {
         return err
     }
@@ -174,7 +179,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     return s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductRejected, map[string]interface{}{
         "moderator_id":     params.ModeratorID,
         "name":             product.Name,
-        "rejection_reason": contract.ProductRejectionReasonModerator,
+        "rejection_reason": reason,
     })
 }
 
