@@ -1,4 +1,4 @@
-package integration_test
+package acceptance_test
 
 import (
     "context"
@@ -10,7 +10,7 @@ import (
     "testing"
 
     "architecture-bricks/contract"
-    testhelper "architecture-bricks/integration/tests"
+    testhelper "architecture-bricks/acceptance/tests"
 
     "github.com/google/uuid"
     "github.com/stretchr/testify/assert"

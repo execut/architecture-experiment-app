@@ -4,7 +4,7 @@
 set -euo pipefail
 
 N="${1:?Укажи номер задачи, например: ./show_tests.sh 5}"
-FILE="integration/application_contract_test.go"
+FILE="acceptance/application_contract_test.go"
 
 awk -v max="$N" '
 function flush_buffer() {
