@@ -378,9 +378,22 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrRejectReasonTooShort
     }
 
+    var previousRejections int
+    err := s.pool.QueryRow(ctx,
+        `SELECT COUNT(*) FROM event WHERE entry_id = $1 AND event = $2`,
+        params.ProductID,
+        contract.EventProductRejected,
+    ).Scan(&previousRejections)
+    if err != nil {
+        return err
+    }
+    if previousRejections > 0 && params.Reason != "" && len(params.Reason) < 50 {
+        return contract.ErrSecondRejectReasonTooShort
+    }
+
     var name string
     var status contract.ProductStatus
-    err := s.pool.QueryRow(ctx,
+    err = s.pool.QueryRow(ctx,
         `SELECT name, status FROM product WHERE id = $1`,
         params.ProductID,
     ).Scan(&name, &status)
