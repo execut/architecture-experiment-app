@@ -19,7 +19,7 @@ type ProductRepository interface {
     Create(ctx context.Context, product contract.Product) error
     Get(ctx context.Context, productID string) (contract.Product, error)
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
-    UpdateName(ctx context.Context, productID string, version int, name string) error
+    UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error
     Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int) error
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
@@ -109,13 +109,13 @@ func (r *postgresProductRepository) GetWithVersion(ctx context.Context, productI
 }
 
 // UpdateName обновляет название товара с проверкой версии (оптимистичная
-// блокировка). Если ни одна запись не обновлена (версия изменилась),
-// возвращается ErrProductAlreadyChanged.
-func (r *postgresProductRepository) UpdateName(ctx context.Context, productID string, version int, name string) error {
+// блокировка). Дополнительно меняет статус и очищает причину одобрения —
+// чтобы после правки одобренного товара он снова прошёл модерацию.
+func (r *postgresProductRepository) UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error {
     tag, err := r.pool.Exec(ctx, `
         UPDATE product
-        SET name = $1, version = version + 1, updated_at = NOW()
-        WHERE id = $2 AND version = $3`, name, productID, version)
+        SET name = $1, status = $2, approve_reason = NULL, version = version + 1, updated_at = NOW()
+        WHERE id = $3 AND version = $4`, name, newStatus, productID, version)
 
     if err != nil {
         return err

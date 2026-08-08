@@ -106,7 +106,12 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    err = s.productRepository.UpdateName(ctx, params.ProductID, version, params.Name)
+    newStatus := product.Status
+    if product.Status == contract.ProductStatusApproved {
+        newStatus = contract.ProductStatusPending
+    }
+
+    err = s.productRepository.UpdateName(ctx, params.ProductID, version, params.Name, newStatus)
     if err != nil {
         return err
     }
