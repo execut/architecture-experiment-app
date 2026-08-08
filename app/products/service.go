@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "strings"
     "time"
 
     "architecture-bricks/contract"
@@ -46,6 +47,10 @@ func (s *Service) recordEvent(ctx context.Context, entryID string, event contrac
     return err
 }
 
+func (s *Service) normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
+}
+
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
     if _, err := uuid.Parse(params.ProductID); err != nil {
         return contract.ErrInvalidProductID
@@ -58,6 +63,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     if params.Name == "" {
         return contract.ErrProductNameRequired
     }
+
+    params.Name = s.normalizeName(params.Name)
 
     var exists bool
     err := s.pool.QueryRow(ctx,
@@ -157,6 +164,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
+    if params.Name == currentName {
+        return contract.ErrProductNameNotChanged
+    }
+
+    params.Name = s.normalizeName(params.Name)
     if params.Name == currentName {
         return contract.ErrProductNameNotChanged
     }
