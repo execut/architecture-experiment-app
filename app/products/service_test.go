@@ -47,6 +47,24 @@ func TestServiceProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
     })
 
+    t.Run("when_get_then_product_parameters_returned", func(t *testing.T) {
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   "Coffee",
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("when_get_unknown_then_product_not_found", func(t *testing.T) {
+        _, err := application.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
     t.Run("when_contract_methods_called_then_no_errors", func(t *testing.T) {
         require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{
             ProductID: productID,

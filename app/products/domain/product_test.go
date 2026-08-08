@@ -22,6 +22,7 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, productID, product.ID)
         require.Equal(t, userID, product.UserID)
         require.Equal(t, "Coffee", product.Name)
+        require.Equal(t, domain.ProductStatusPending, product.Status)
         require.Equal(t, 1, product.Version)
     })
 }

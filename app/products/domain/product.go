@@ -4,10 +4,17 @@ import (
     "github.com/google/uuid"
 )
 
+type ProductStatus string
+
+const (
+    ProductStatusPending ProductStatus = "pending"
+)
+
 type Product struct {
     ID      string
     UserID  string
     Name    string
+    Status  ProductStatus
     Version int
 }
 
@@ -28,6 +35,7 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
         ID:      id,
         UserID:  userID,
         Name:    name,
+        Status:  ProductStatusPending,
         Version: 1,
     }, nil
 }
