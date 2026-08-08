@@ -330,7 +330,8 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]do
 		if err != nil {
 			return nil, err
 		}
-		if domain.ProductEvent(eventType) != domain.EventProductQuantityChanged {
+		if domain.ProductEvent(eventType) != domain.EventProductQuantityChanged &&
+			domain.ProductEvent(eventType) != domain.EventProductPriceChanged {
 			row.ID = id
 		}
 		history = append(history, row)
@@ -384,6 +385,12 @@ func parseHistoryRow(eventType string, payload []byte) (domain.HistoryRow, error
 			return row, err
 		}
 		row.Quantity = p.Quantity
+	case domain.EventProductPriceChanged:
+		var p domain.ProductPriceChanged
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return row, err
+		}
+		row.Price = p.Price
 	}
 
 	return row, nil
