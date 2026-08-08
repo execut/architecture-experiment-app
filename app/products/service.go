@@ -2,21 +2,53 @@ package products
 
 import (
     "context"
+    "errors"
 
+    "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    products domain.ProductRepository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    repository, err := NewProductRepository(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{products: repository}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name)
+    if err != nil {
+        return mapProductError(err)
+    }
+
+    if err := s.products.Create(ctx, product); err != nil {
+        return mapProductError(err)
+    }
+
     return nil
+}
+
+func mapProductError(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrInvalidProductID):
+        return contract.ErrInvalidProductID
+    case errors.Is(err, domain.ErrInvalidUserID):
+        return contract.ErrInvalidUserID
+    case errors.Is(err, domain.ErrProductNameRequired):
+        return contract.ErrProductNameRequired
+    case errors.Is(err, domain.ErrProductAlreadyExists):
+        return contract.ErrProductAlreadyExists
+    default:
+        return err
+    }
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
