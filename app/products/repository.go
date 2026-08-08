@@ -123,7 +123,7 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
 	return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
 	var conditions []string
 	var args []interface{}
@@ -135,6 +135,14 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
 	if category != "" {
 		args = append(args, category)
 		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+	if priceFrom > 0 {
+		args = append(args, priceFrom)
+		conditions = append(conditions, fmt.Sprintf("price >= $%d", len(args)))
+	}
+	if priceTo > 0 {
+		args = append(args, priceTo)
+		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
 	}
 
 	if len(conditions) > 0 {
