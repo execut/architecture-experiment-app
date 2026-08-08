@@ -3,6 +3,7 @@ package domain
 import (
     "encoding/json"
     "errors"
+    "strings"
 )
 
 var ErrProductNameRequired = errors.New("product name is required")
@@ -12,11 +13,12 @@ type Name struct {
 }
 
 func NewName(value string) (Name, error) {
-    if value == "" {
+    normalized := strings.Join(strings.Fields(value), " ")
+    if normalized == "" {
         return Name{}, ErrProductNameRequired
     }
 
-    return Name{value: value}, nil
+    return Name{value: normalized}, nil
 }
 
 func (n Name) String() string {
