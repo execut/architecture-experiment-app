@@ -97,6 +97,35 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
 	return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+	query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
+	var args []interface{}
+
+	if status != "" {
+		query += ` WHERE status = $1`
+		args = append(args, string(status))
+	}
+
+	query += ` ORDER BY created_at`
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []*domain.Product
+	for rows.Next() {
+		product, err := scanProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
+}
+
 func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = $1 ORDER BY created_at`, status)
@@ -107,20 +136,7 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]
 
 	var products []*domain.Product
 	for rows.Next() {
-		var (
-			id              string
-			name            string
-			userID          string
-			status          string
-			approveReason   string
-			rejectionReason string
-			version         int64
-		)
-		if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
-			return nil, err
-		}
-
-		product, err := domain.LoadProduct(id, name, userID, domain.ProductStatus(status), domain.ProductApproveReason(approveReason), domain.ProductRejectionReason(rejectionReason), version)
+		product, err := scanProduct(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -128,6 +144,23 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]
 	}
 
 	return products, rows.Err()
+}
+
+func scanProduct(row pgx.Row) (*domain.Product, error) {
+	var (
+		id              string
+		name            string
+		userID          string
+		status          string
+		approveReason   string
+		rejectionReason string
+		version         int64
+	)
+	if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
+		return nil, err
+	}
+
+	return domain.LoadProduct(id, name, userID, domain.ProductStatus(status), domain.ProductApproveReason(approveReason), domain.ProductRejectionReason(rejectionReason), version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
