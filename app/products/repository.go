@@ -93,6 +93,19 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 	return scanProducts(rows)
 }
 
+func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE name ILIKE $1`,
+		"%"+query+"%",
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return scanProducts(rows)
+}
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }
