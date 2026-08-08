@@ -56,8 +56,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
+    lowStockThreshold, err := domain.NewLowStockThreshold(params.LowStockThreshold)
+    if err != nil {
+        return err
+    }
+
     product := domain.NewProduct(productID)
-    product.Create(name, userID, category, price, quantity)
+    product.Create(name, userID, category, price, quantity, lowStockThreshold)
 
     if product.ShouldAutoApprove() {
         product.AutoApprove(domain.ApproveReasonAuto)
@@ -307,8 +312,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         Name:            product.Name().String(),
         UserID:          product.UserID().String(),
         Category:        product.Category().String(),
-        Price:           product.Price().Value(),
-        Quantity:        product.Quantity().Value(),
+        Price:            product.Price().Value(),
+        Quantity:         product.Quantity().Value(),
+        LowStockThreshold: product.LowStockThreshold().Value(),
         Status:          contract.ProductStatus(product.Status()),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -421,13 +427,19 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
     rows := make([]contract.ProductHistoryRow, 0, len(records))
     for _, record := range records {
+        id := record.ID
+        if record.Event == "product_quantity_changed" {
+            id = ""
+        }
+
         rows = append(rows, contract.ProductHistoryRow{
-            ID:              record.ID,
+            ID:              id,
             Event:           contract.ProductEvent(record.Event),
             ModeratorID:     record.ModeratorID.String(),
             Name:            record.Name.String(),
             ApproveReason:   contract.ProductApproveReason(record.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(record.RejectionReason),
+            Quantity:        record.Quantity.Value(),
         })
     }
 

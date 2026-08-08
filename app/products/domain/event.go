@@ -1,11 +1,12 @@
 package domain
 
 type ProductCreated struct {
-    Name     Name
-    UserID   UserID
-    Category Category
-    Price    Price
-    Quantity Quantity
+    Name             Name
+    UserID           UserID
+    Category         Category
+    Price            Price
+    Quantity         Quantity
+    LowStockThreshold LowStockThreshold
 }
 
 type ProductUpdated struct {
