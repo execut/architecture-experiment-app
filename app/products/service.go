@@ -87,14 +87,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     _, err = s.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         params.ProductID,
         params.Name,
         params.UserID,
         status,
         approveReason,
         params.Category,
+        params.Price,
         time.Now(),
     )
     if err != nil {
@@ -397,7 +398,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var product contract.Product
 
     err := s.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), category FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), category, price FROM product WHERE id = $1`,
         params.ProductID,
     ).Scan(
         &product.ID,
@@ -407,6 +408,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         &product.ApproveReason,
         &product.RejectionReason,
         &product.Category,
+        &product.Price,
     )
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
