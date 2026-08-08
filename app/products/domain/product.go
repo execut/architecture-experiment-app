@@ -172,7 +172,7 @@ func (p *Product) Approve(moderatorID string, reason string) error {
 	return nil
 }
 
-func (p *Product) Reject(moderatorID string) error {
+func (p *Product) Reject(moderatorID string, reason string) error {
 	if p.status == ProductStatusRejected {
 		return ErrProductAlreadyRejected
 	}
@@ -182,10 +182,15 @@ func (p *Product) Reject(moderatorID string) error {
 		return ErrInvalidModeratorID
 	}
 
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		reason = string(ProductRejectionReasonModerator)
+	}
+
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
 		ModeratorID:    moderator.String(),
 		Name:           p.name,
-		RejectionReason: ProductRejectionReasonModerator,
+		RejectionReason: ProductRejectionReason(reason),
 	}))
 
 	return nil
@@ -234,7 +239,7 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.approveReason = payload.ApproveReason
 	case ProductRejected:
 		p.status = ProductStatusRejected
-		p.rejectionReason = ProductRejectionReasonModerator
+		p.rejectionReason = payload.RejectionReason
 	case ProductAutoApproved:
 		p.status = ProductStatusApproved
 		p.approveReason = payload.ApproveReason
