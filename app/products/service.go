@@ -439,6 +439,12 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductNotFound
     }
 
+    if err := s.recordEvent(ctx, params.ProductID, contract.EventProductDeleted, map[string]any{
+        "reason": params.Reason,
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 
