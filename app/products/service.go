@@ -493,6 +493,12 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return contract.ErrProductNotFound
     }
 
+    if err := s.recordEvent(ctx, params.ProductID, contract.EventProductBlocked, map[string]any{
+        "reason": params.Reason,
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -790,6 +796,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason contract.ProductRejectionReason `json:"rejection_reason"`
             Quantity        uint64                        `json:"quantity"`
             Price           uint64                        `json:"price"`
+            Reason          string                        `json:"reason"`
         }
         _ = json.Unmarshal(payload, &p)
 
@@ -808,6 +815,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason: p.RejectionReason,
             Quantity:        p.Quantity,
             Price:           p.Price,
+            Reason:          p.Reason,
         })
     }
     if err := rows.Err(); err != nil {
