@@ -112,6 +112,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
+    if product.Status == contract.ProductStatusApproved {
+        return contract.ErrProductAlreadyApproved
+    }
+
     if err := s.productRepository.Approve(
         ctx,
         params.ProductID,
