@@ -19,7 +19,7 @@ type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	UpdateName(ctx context.Context, productID string, name string, version int, resetModeration bool) error
-	Approve(ctx context.Context, productID string, name string, moderatorID string, version int) error
+	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
 	Reject(ctx context.Context, productID string, name string, moderatorID string, version int) error
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 	Pending(ctx context.Context) ([]contract.Product, error)
@@ -164,7 +164,7 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) Approve(ctx context.Context, productID string, name string, moderatorID string, version int) error {
+func (r *ProductRepository) Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -174,7 +174,7 @@ func (r *ProductRepository) Approve(ctx context.Context, productID string, name 
 	}()
 
 	tag, err := tx.Exec(ctx, `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
-		contract.ProductStatusApproved, contract.ProductApproveReasonModerator, productID, version)
+		contract.ProductStatusApproved, approveReason, productID, version)
 	if err != nil {
 		return err
 	}
@@ -186,7 +186,7 @@ func (r *ProductRepository) Approve(ctx context.Context, productID string, name 
 	payload, err := json.Marshal(eventPayload{
 		Name:          name,
 		ModeratorID:   moderatorID,
-		ApproveReason: string(contract.ProductApproveReasonModerator),
+		ApproveReason: string(approveReason),
 	})
 	if err != nil {
 		return err

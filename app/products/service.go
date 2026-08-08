@@ -103,7 +103,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return contract.ErrProductAlreadyApproved
 	}
 
-	return s.productRepository.Approve(ctx, params.ProductID, product.Name, params.ModeratorID, version)
+	approveReason := contract.ProductApproveReasonModerator
+	if params.Reason != "" {
+		approveReason = contract.ProductApproveReason(params.Reason)
+	}
+
+	return s.productRepository.Approve(ctx, params.ProductID, product.Name, params.ModeratorID, approveReason, version)
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
