@@ -14,8 +14,12 @@ func (m ErrorMapper) Map(err error) error {
 	switch {
 	case errors.Is(err, domain.ErrProductAlreadyExists):
 		return contract.ErrProductAlreadyExists
+	case errors.Is(err, domain.ErrProductAlreadyChanged):
+		return contract.ErrProductAlreadyChanged
 	case errors.Is(err, domain.ErrProductNotFound):
 		return contract.ErrProductNotFound
+	case errors.Is(err, domain.ErrProductNameNotChanged):
+		return contract.ErrProductNameNotChanged
 	case errors.Is(err, domain.ErrInvalidProductID):
 		return contract.ErrInvalidProductID
 	case errors.Is(err, domain.ErrInvalidUserID):

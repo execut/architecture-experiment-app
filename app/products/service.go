@@ -55,6 +55,29 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+	id, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	name, err := domain.NewName(params.Name)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	product, err := s.repository.Load(ctx, id)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := product.UpdateName(name); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := s.repository.Save(ctx, product); err != nil {
+		return s.mapper.Map(err)
+	}
+
 	return nil
 }
 

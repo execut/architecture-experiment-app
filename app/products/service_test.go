@@ -60,6 +60,41 @@ func TestProductServiceLifecycle(t *testing.T) {
 		require.ErrorIs(t, err, contract.ErrProductNotFound)
 	})
 
+	t.Run("when_update_product_name_then_name_updated", func(t *testing.T) {
+		err := application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Tea",
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, "Tea", product.Name)
+	})
+
+	t.Run("when_update_product_same_name_then_not_changed", func(t *testing.T) {
+		err := application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Tea",
+		})
+
+		require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+	})
+
+	t.Run("when_update_missing_product_then_not_found", func(t *testing.T) {
+		err := application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: uuid.NewString(),
+			UserID:    userID,
+			Name:      "NewName",
+		})
+
+		require.ErrorIs(t, err, contract.ErrProductNotFound)
+	})
+
 	t.Run("when_create_duplicate_then_already_exists", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

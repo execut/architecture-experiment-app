@@ -1,11 +1,15 @@
 package domain
 
 import (
+	"errors"
+
 	businessevents "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
 	version "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 )
 
 var _ businessevents.Entity = (*Product)(nil)
+
+var ErrProductNameNotChanged = errors.New("product name has not changed")
 
 // Product — агрегат товара.
 type Product struct {
@@ -32,6 +36,19 @@ func (p *Product) Create(name Name, userID UserID) {
 		UserID: userID,
 		Status: StatusPending,
 	}))
+}
+
+// UpdateName обновляет название товара и порождает событие обновления.
+func (p *Product) UpdateName(name Name) error {
+	if p.name == name {
+		return ErrProductNameNotChanged
+	}
+
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductUpdated{
+		Name: name,
+	}))
+
+	return nil
 }
 
 func (p *Product) ID() ProductID {
@@ -68,6 +85,8 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.name = payload.Name
 		p.userID = payload.UserID
 		p.status = payload.Status
+	case EventProductUpdated:
+		p.name = payload.Name
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)

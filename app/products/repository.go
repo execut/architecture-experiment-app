@@ -69,9 +69,51 @@ func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.EventProductCreated:
 		return domain.EventTypeProductCreated
+	case domain.EventProductUpdated:
+		return domain.EventTypeProductUpdated
 	default:
 		return ""
 	}
+}
+
+// Save сохраняет изменения агрегата с оптимистичной блокировкой по версии.
+func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	oldVersion := product.Version().Value() - 1
+	tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, version=version+1 WHERE id=$2 AND version=$3`,
+		product.Name().String(), product.ID().String(), oldVersion)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	for _, event := range product.EventList() {
+		payload, err := json.Marshal(event.Payload())
+		if err != nil {
+			return err
+		}
+
+		_, err = tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1,$2,$3,$4)`,
+			uuid.NewString(), product.ID().String(), eventName(event.Payload()), payload)
+		if err != nil {
+			return err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	product.CleanEventList()
+
+	return nil
 }
 
 // Load восстанавливает агрегат товара, применяя его бизнес-события из хранилища.
@@ -119,6 +161,13 @@ func (r *ProductRepository) decodeEvent(eventType string, payload []byte, versio
 	switch eventType {
 	case domain.EventTypeProductCreated:
 		var event domain.EventProductCreated
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return businessevents.Event{}, err
+		}
+
+		return businessevents.NewEvent(version.Next(), event), nil
+	case domain.EventTypeProductUpdated:
+		var event domain.EventProductUpdated
 		if err := json.Unmarshal(payload, &event); err != nil {
 			return businessevents.Event{}, err
 		}
