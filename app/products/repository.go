@@ -19,8 +19,8 @@ type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	UpdateName(ctx context.Context, productID string, name string, version int) error
-	Approve(ctx context.Context, productID string, version int) error
-	Reject(ctx context.Context, productID string, version int) error
+	Approve(ctx context.Context, productID string, name string, moderatorID string, version int) error
+	Reject(ctx context.Context, productID string, name string, moderatorID string, version int) error
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 }
 
@@ -119,7 +119,15 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 }
 
 func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int) error {
-	tag, err := r.pool.Exec(ctx, `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	tag, err := tx.Exec(ctx, `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
 		name, productID, version)
 	if err != nil {
 		return err
@@ -129,11 +137,29 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 		return contract.ErrProductAlreadyChanged
 	}
 
-	return nil
+	payload, err := json.Marshal(eventPayload{Name: name})
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(), productID, contract.EventProductUpdated, payload); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) Approve(ctx context.Context, productID string, version int) error {
-	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
+func (r *ProductRepository) Approve(ctx context.Context, productID string, name string, moderatorID string, version int) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	tag, err := tx.Exec(ctx, `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
 		contract.ProductStatusApproved, contract.ProductApproveReasonModerator, productID, version)
 	if err != nil {
 		return err
@@ -143,11 +169,33 @@ func (r *ProductRepository) Approve(ctx context.Context, productID string, versi
 		return contract.ErrProductAlreadyChanged
 	}
 
-	return nil
+	payload, err := json.Marshal(eventPayload{
+		Name:          name,
+		ModeratorID:   moderatorID,
+		ApproveReason: string(contract.ProductApproveReasonModerator),
+	})
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(), productID, contract.EventProductApproved, payload); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) Reject(ctx context.Context, productID string, version int) error {
-	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
+func (r *ProductRepository) Reject(ctx context.Context, productID string, name string, moderatorID string, version int) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	tag, err := tx.Exec(ctx, `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
 		contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, productID, version)
 	if err != nil {
 		return err
@@ -157,7 +205,21 @@ func (r *ProductRepository) Reject(ctx context.Context, productID string, versio
 		return contract.ErrProductAlreadyChanged
 	}
 
-	return nil
+	payload, err := json.Marshal(eventPayload{
+		Name:            name,
+		ModeratorID:     moderatorID,
+		RejectionReason: string(contract.ProductRejectionReasonModerator),
+	})
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(), productID, contract.EventProductRejected, payload); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (r *ProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {

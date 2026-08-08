@@ -70,7 +70,6 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
 	return s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version)
 }
-
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
     return nil
 }
@@ -88,12 +87,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return contract.ErrInvalidUserID
 	}
 
-	_, version, err := s.productRepository.Get(ctx, params.ProductID)
+	product, version, err := s.productRepository.Get(ctx, params.ProductID)
 	if err != nil {
 		return err
 	}
 
-	return s.productRepository.Approve(ctx, params.ProductID, version)
+	return s.productRepository.Approve(ctx, params.ProductID, product.Name, params.ModeratorID, version)
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
@@ -105,12 +104,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return contract.ErrInvalidUserID
 	}
 
-	_, version, err := s.productRepository.Get(ctx, params.ProductID)
+	product, version, err := s.productRepository.Get(ctx, params.ProductID)
 	if err != nil {
 		return err
 	}
 
-	return s.productRepository.Reject(ctx, params.ProductID, version)
+	return s.productRepository.Reject(ctx, params.ProductID, product.Name, params.ModeratorID, version)
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
