@@ -156,7 +156,7 @@ func (r *ProductRepository) AddEvent(
 
 func (r *ProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity'
+        `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity', payload->>'price'
          FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
         productID,
     )
@@ -174,8 +174,9 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
         var approveReason *string
         var rejectionReason *string
         var quantity *string
+        var price *string
 
-        if err := rows.Scan(&row.ID, &row.Event, &name, &moderatorID, &approveReason, &rejectionReason, &quantity); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &name, &moderatorID, &approveReason, &rejectionReason, &quantity, &price); err != nil {
             return nil, err
         }
 
@@ -203,7 +204,15 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
             row.Quantity = parsed
         }
 
-        if row.Event == contract.EventProductQuantityChanged {
+        if price != nil {
+            parsed, err := strconv.ParseUint(*price, 10, 64)
+            if err != nil {
+                return nil, err
+            }
+            row.Price = parsed
+        }
+
+        if row.Event == contract.EventProductQuantityChanged || row.Event == contract.EventProductPriceChanged {
             row.ID = ""
         }
 
