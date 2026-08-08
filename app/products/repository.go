@@ -19,12 +19,13 @@ type ProductRepository struct {
 }
 
 type CreateParams struct {
-    ProductID string
-    UserID    string
-    Name      string
-    Category  string
-    Price     uint64
-    Quantity  uint64
+    ProductID   string
+    UserID      string
+    Name        string
+    Category    string
+    Price       uint64
+    Quantity    uint64
+    Description string
 }
 
 func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepository, error) {
@@ -38,13 +39,14 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 
 func (r *ProductRepository) Create(ctx context.Context, params CreateParams) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, category, price, quantity) VALUES ($1, $2, $3, $4, $5, $6)`,
+        `INSERT INTO product (id, name, user_id, category, price, quantity, description) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         params.ProductID,
         params.Name,
         params.UserID,
         params.Category,
         params.Price,
         params.Quantity,
+        params.Description,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -69,9 +71,9 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
     var rejectionReason *string
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, version FROM product WHERE id = $1`,
         productID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &version)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description, &version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.Product{}, 0, contract.ErrProductNotFound
