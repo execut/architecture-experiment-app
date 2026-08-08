@@ -13,20 +13,20 @@ import (
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
-    products domain.ProductRepository
+	products domain.ProductRepository
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    repository, err := NewProductRepository(ctx, databaseURL)
-    if err != nil {
-        return nil, err
-    }
+	repository, err := NewProductRepository(ctx, databaseURL)
+	if err != nil {
+		return nil, err
+	}
 
-    return &Service{products: repository}, nil
+	return &Service{products: repository}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name, params.Category, params.Price, params.Quantity)
+	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name, params.Category, params.Price, params.Quantity, params.LowStockThreshold)
 	if err != nil {
 		return mapProductError(err)
 	}
@@ -58,13 +58,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func mapProductError(err error) error {
-    switch {
-    case errors.Is(err, domain.ErrInvalidProductID):
-        return contract.ErrInvalidProductID
-    case errors.Is(err, domain.ErrInvalidUserID):
-        return contract.ErrInvalidUserID
-    case errors.Is(err, domain.ErrProductNameRequired):
-        return contract.ErrProductNameRequired
+	switch {
+	case errors.Is(err, domain.ErrInvalidProductID):
+		return contract.ErrInvalidProductID
+	case errors.Is(err, domain.ErrInvalidUserID):
+		return contract.ErrInvalidUserID
+	case errors.Is(err, domain.ErrProductNameRequired):
+		return contract.ErrProductNameRequired
 	case errors.Is(err, domain.ErrProductAlreadyExists):
 		return contract.ErrProductAlreadyExists
 	case errors.Is(err, domain.ErrProductNotFound):
@@ -82,8 +82,8 @@ func mapProductError(err error) error {
 	case errors.Is(err, domain.ErrProductNotDeleted):
 		return contract.ErrProductNotDeleted
 	default:
-        return err
-    }
+		return err
+	}
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -138,6 +138,14 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 
 	if err := s.products.Update(ctx, product); err != nil {
 		return mapProductError(err)
+	}
+
+	if product.IsLowStock() {
+		if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+			domain.EventProductQuantityChanged, "", "", "", "",
+		).WithQuantity(product.Quantity())); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -224,11 +232,11 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
-    return nil
+	return nil
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-    return nil
+	return nil
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
@@ -284,15 +292,16 @@ func (s *Service) toContractProducts(products []*domain.Product) []contract.Prod
 	result := make([]contract.Product, 0, len(products))
 	for _, product := range products {
 		result = append(result, contract.Product{
-			ID:              product.ID(),
-			Name:            product.Name(),
-			UserID:          product.UserID(),
-			Status:          contract.ProductStatus(product.Status()),
-			Category:        product.Category(),
-			Price:           product.Price(),
-			Quantity:        product.Quantity(),
-			ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
-			RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+			ID:                product.ID(),
+			Name:              product.Name(),
+			UserID:            product.UserID(),
+			Status:            contract.ProductStatus(product.Status()),
+			Category:          product.Category(),
+			Price:             product.Price(),
+			Quantity:          product.Quantity(),
+			LowStockThreshold: product.LowStockThreshold(),
+			ApproveReason:     contract.ProductApproveReason(product.ApproveReason()),
+			RejectionReason:   contract.ProductRejectionReason(product.RejectionReason()),
 		})
 	}
 
@@ -300,7 +309,7 @@ func (s *Service) toContractProducts(products []*domain.Product) []contract.Prod
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+	return nil, nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
@@ -315,19 +324,26 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
 	rows := make([]contract.ProductHistoryRow, 0, len(events))
 	for _, event := range events {
-		rows = append(rows, contract.ProductHistoryRow{
+		row := contract.ProductHistoryRow{
 			ID:              event.ID(),
 			Event:           contract.ProductEvent(event.EventType()),
 			ModeratorID:     event.ModeratorID(),
 			Name:            event.Name(),
 			ApproveReason:   contract.ProductApproveReason(event.ApproveReason()),
 			RejectionReason: contract.ProductRejectionReason(event.RejectionReason()),
-		})
+			Quantity:        event.Quantity(),
+		}
+
+		if event.EventType() == domain.EventProductQuantityChanged {
+			row.ID = ""
+		}
+
+		rows = append(rows, row)
 	}
 
 	return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+	return contract.ModerationStats{}, nil
 }

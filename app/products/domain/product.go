@@ -34,6 +34,7 @@ type Product struct {
 	category        string
 	price           uint64
 	quantity        uint64
+	lowStock        uint64
 	status          string
 	approveReason   string
 	rejectionReason string
@@ -45,7 +46,7 @@ func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
-func NewProduct(id, userID, name, category string, price, quantity uint64) (*Product, error) {
+func NewProduct(id, userID, name, category string, price, quantity, lowStock uint64) (*Product, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -66,6 +67,7 @@ func NewProduct(id, userID, name, category string, price, quantity uint64) (*Pro
 		category: category,
 		price:    price,
 		quantity: quantity,
+		lowStock: lowStock,
 		status:   "pending",
 		version:  1,
 	}, nil
@@ -93,6 +95,15 @@ func (p *Product) Price() uint64 {
 
 func (p *Product) Quantity() uint64 {
 	return p.quantity
+}
+
+func (p *Product) LowStockThreshold() uint64 {
+	return p.lowStock
+}
+
+// IsLowStock проверяет, что количество ниже порогового значения.
+func (p *Product) IsLowStock() bool {
+	return p.quantity < p.lowStock
 }
 
 func (p *Product) Status() string {
@@ -227,7 +238,7 @@ func (p *Product) Restore() error {
 }
 
 // RestoreProduct восстанавливает товар из сохранённого состояния.
-func RestoreProduct(id, userID, name, category string, price, quantity uint64, status, approveReason, rejectionReason string, version int) (*Product, error) {
+func RestoreProduct(id, userID, name, category string, price, quantity, lowStock uint64, status, approveReason, rejectionReason string, version int) (*Product, error) {
 	return &Product{
 		id:              id,
 		userID:          userID,
@@ -235,6 +246,7 @@ func RestoreProduct(id, userID, name, category string, price, quantity uint64, s
 		category:        category,
 		price:           price,
 		quantity:        quantity,
+		lowStock:        lowStock,
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,

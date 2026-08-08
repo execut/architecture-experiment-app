@@ -3,11 +3,12 @@ package domain
 import "github.com/google/uuid"
 
 const (
-	EventProductCreated      = "product_created"
-	EventProductUpdated      = "product_updated"
-	EventProductApproved     = "product_approved"
-	EventProductRejected     = "product_rejected"
-	EventProductAutoApproved = "product_auto_approved"
+	EventProductCreated         = "product_created"
+	EventProductUpdated         = "product_updated"
+	EventProductApproved        = "product_approved"
+	EventProductRejected        = "product_rejected"
+	EventProductAutoApproved    = "product_auto_approved"
+	EventProductQuantityChanged = "product_quantity_changed"
 
 	ApproveReasonAuto      = "Auto"
 	ApproveReasonModerator = "Moderator"
@@ -23,6 +24,7 @@ type Event struct {
 	name            string
 	approveReason   string
 	rejectionReason string
+	quantity        uint64
 }
 
 func NewEvent(eventType, moderatorID, name, approveReason, rejectionReason string) *Event {
@@ -36,7 +38,7 @@ func NewEvent(eventType, moderatorID, name, approveReason, rejectionReason strin
 	}
 }
 
-func RestoreEvent(id, eventType, moderatorID, name, approveReason, rejectionReason string) *Event {
+func RestoreEvent(id, eventType, moderatorID, name, approveReason, rejectionReason string, quantity uint64) *Event {
 	return &Event{
 		id:              id,
 		eventType:       eventType,
@@ -44,6 +46,7 @@ func RestoreEvent(id, eventType, moderatorID, name, approveReason, rejectionReas
 		name:            name,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
+		quantity:        quantity,
 	}
 }
 
@@ -69,4 +72,15 @@ func (e *Event) ApproveReason() string {
 
 func (e *Event) RejectionReason() string {
 	return e.rejectionReason
+}
+
+func (e *Event) Quantity() uint64 {
+	return e.quantity
+}
+
+// WithQuantity задаёт количество для события.
+func (e *Event) WithQuantity(quantity uint64) *Event {
+	e.quantity = quantity
+
+	return e
 }
