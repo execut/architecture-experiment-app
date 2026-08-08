@@ -22,6 +22,8 @@ func (m ErrorMapper) Map(err error) error {
 		return contract.ErrProductNameNotChanged
 	case errors.Is(err, domain.ErrProductAlreadyApproved):
 		return contract.ErrProductAlreadyApproved
+	case errors.Is(err, domain.ErrProductAlreadyRejected):
+		return contract.ErrProductAlreadyRejected
 	case errors.Is(err, domain.ErrInvalidProductID):
 		return contract.ErrInvalidProductID
 	case errors.Is(err, domain.ErrInvalidUserID):

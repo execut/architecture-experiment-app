@@ -11,6 +11,7 @@ var _ businessevents.Entity = (*Product)(nil)
 
 var ErrProductNameNotChanged = errors.New("product name has not changed")
 var ErrProductAlreadyApproved = errors.New("product already approved")
+var ErrProductAlreadyRejected = errors.New("product already rejected")
 
 // Product — агрегат товара.
 type Product struct {
@@ -70,12 +71,18 @@ func (p *Product) Approve(moderatorID UserID) error {
 }
 
 // Reject отклоняет товар модератором и порождает событие отклонения.
-func (p *Product) Reject(moderatorID UserID) {
+func (p *Product) Reject(moderatorID UserID) error {
+	if p.status == StatusRejected {
+		return ErrProductAlreadyRejected
+	}
+
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductRejected{
 		ModeratorID: moderatorID,
 		Name:        p.name,
 		Reason:      RejectionReasonModerator,
 	}))
+
+	return nil
 }
 
 // ApproveAuto автоматически одобряет товар и порождает событие авто-одобрения.

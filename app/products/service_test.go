@@ -195,6 +195,51 @@ func TestProductServiceApproveAlreadyApproved(t *testing.T) {
 	})
 }
 
+func TestProductServiceRejectAlreadyRejected(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_reject_twice_then_already_rejected", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Rejected",
+		})
+		require.NoError(t, err)
+
+		err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID})
+		require.NoError(t, err)
+
+		historyBefore, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+		require.NoError(t, err)
+
+		err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID})
+
+		require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+
+		historyAfter, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, historyBefore, historyAfter)
+	})
+}
+
 func TestProductServiceAutoApprove(t *testing.T) {
 	t.Parallel()
 

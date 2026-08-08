@@ -137,7 +137,9 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return s.mapper.Map(err)
 	}
 
-	product.Reject(moderatorID)
+	if err := product.Reject(moderatorID); err != nil {
+		return s.mapper.Map(err)
+	}
 
 	if err := s.repository.Save(ctx, product); err != nil {
 		return s.mapper.Map(err)
