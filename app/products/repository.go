@@ -206,6 +206,24 @@ func (r *ProductRepository) Delete(ctx context.Context, productID string, versio
     return nil
 }
 
+func (r *ProductRepository) Restore(ctx context.Context, productID string, version int) error {
+    tag, err := r.pool.Exec(ctx,
+        `UPDATE product SET status = $1, deleted_at = NULL, version = version + 1 WHERE id = $2 AND version = $3`,
+        contract.ProductStatusPending,
+        productID,
+        version,
+    )
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at ASC`,
