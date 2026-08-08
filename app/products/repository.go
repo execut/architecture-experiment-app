@@ -2,10 +2,12 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
 
     "architecture-bricks/contract"
 
+    "github.com/google/uuid"
     "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
@@ -18,8 +20,10 @@ type ProductRepository interface {
     Get(ctx context.Context, productID string) (contract.Product, error)
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID string, version int, name string) error
-    Approve(ctx context.Context, productID string, version int) error
+    Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int) error
+    AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
+    History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 }
 
 var _ ProductRepository = (*postgresProductRepository)(nil)
@@ -144,14 +148,72 @@ func (r *postgresProductRepository) Reject(ctx context.Context, productID string
     return nil
 }
 
-// Approve переводит товар в статус approved с причиной одобрения Moderator.
+// AddEvent записывает событие в историю товара.
+func (r *postgresProductRepository) AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error {
+    payload, err := json.Marshal(event.Payload)
+    if err != nil {
+        return err
+    }
+
+    _, err = r.pool.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), productID, string(event.Type), payload)
+
+    return err
+}
+
+// History возвращает события товара в хронологическом порядке.
+func (r *postgresProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at`, productID)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    result := make([]contract.ProductHistoryRow, 0)
+    for rows.Next() {
+        var id string
+        var eventType string
+        var payload []byte
+        if err := rows.Scan(&id, &eventType, &payload); err != nil {
+            return nil, err
+        }
+
+        var p contract.ProductEventPayload
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return nil, err
+        }
+
+        result = append(result, contract.ProductHistoryRow{
+            ID:              id,
+            Event:           contract.ProductEvent(eventType),
+            ModeratorID:     p.ModeratorID,
+            Name:            p.Name,
+            ApproveReason:   p.ApproveReason,
+            RejectionReason: p.RejectionReason,
+            Price:           p.Price,
+            Quantity:        p.Quantity,
+            Category:        p.Category,
+            Reason:          p.Reason,
+        })
+    }
+
+    return result, rows.Err()
+}
+
+// Approve переводит товар в статус approved с указанной причиной одобрения.
 // Обновление выполняется с проверкой версии (оптимистичная блокировка).
-func (r *postgresProductRepository) Approve(ctx context.Context, productID string, version int) error {
+func (r *postgresProductRepository) Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error {
     tag, err := r.pool.Exec(ctx, `
         UPDATE product
         SET status = $1, approve_reason = $2, version = version + 1, updated_at = NOW()
         WHERE id = $3 AND version = $4`,
-        contract.ProductStatusApproved, contract.ProductApproveReasonModerator, productID, version)
+        contract.ProductStatusApproved, reason, productID, version)
 
     if err != nil {
         return err

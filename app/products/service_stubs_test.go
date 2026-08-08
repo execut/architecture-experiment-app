@@ -101,15 +101,6 @@ func TestService_StubMethods(t *testing.T) {
         require.Nil(t, products)
     })
 
-    t.Run("when_product_history_then_no_error", func(t *testing.T) {
-        t.Parallel()
-
-        history, err := s.ProductHistory(ctx, contract.ProductHistory{})
-
-        require.NoError(t, err)
-        require.Nil(t, history)
-    })
-
     t.Run("when_moderation_statistics_then_zero_value_and_no_error", func(t *testing.T) {
         t.Parallel()
 

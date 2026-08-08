@@ -39,12 +39,45 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
-    return s.productRepository.Create(ctx, contract.Product{
+    err := s.productRepository.Create(ctx, contract.Product{
         ID:     params.ProductID,
         Name:   params.Name,
         UserID: params.UserID,
         Status: contract.ProductStatusPending,
     })
+    if err != nil {
+        return err
+    }
+
+    err = s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+        Type:    contract.EventProductCreated,
+        Payload: contract.ProductEventPayload{Name: params.Name},
+    })
+    if err != nil {
+        return err
+    }
+
+    if params.Name == "Кот" || params.Name == "Собака" {
+        _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
+        if err != nil {
+            return err
+        }
+
+        err = s.productRepository.Approve(ctx, params.ProductID, version, contract.ProductApproveReasonAuto)
+        if err != nil {
+            return err
+        }
+
+        err = s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+            Type:    contract.EventProductAutoApproved,
+            Payload: contract.ProductEventPayload{Name: params.Name, ApproveReason: contract.ProductApproveReasonAuto},
+        })
+        if err != nil {
+            return err
+        }
+    }
+
+    return nil
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
@@ -94,7 +127,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
-    return s.productRepository.Approve(ctx, params.ProductID, version)
+    return s.productRepository.Approve(ctx, params.ProductID, version, contract.ProductApproveReasonModerator)
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
@@ -116,6 +149,14 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
 
     return s.productRepository.Reject(ctx, params.ProductID, version)
+}
+
+func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
+    return s.productRepository.History(ctx, params.ProductID)
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
@@ -155,10 +196,6 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
-}
-
-func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
     return nil, nil
 }
 

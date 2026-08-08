@@ -197,3 +197,55 @@ func TestService_CreateProduct_Integration(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
     })
 }
+
+func TestService_CreateProduct_AutoApproveIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    names := []string{"Кот", "Собака"}
+
+    for _, name := range names {
+        name := name
+        t.Run("when_create_"+name+"_then_auto_approved", func(t *testing.T) {
+            t.Parallel()
+
+            productID := uuid.NewString()
+            userID := uuid.NewString()
+            t.Cleanup(func() {
+                conn, err := pgx.Connect(ctx, testDatabaseURL)
+                require.NoError(t, err)
+                defer conn.Close(ctx)
+
+                _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+                require.NoError(t, err)
+                _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+                require.NoError(t, err)
+            })
+
+            err := service.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      name,
+            })
+            require.NoError(t, err)
+
+            product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusApproved, product.Status)
+            require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+
+            history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+            require.NoError(t, err)
+            require.Len(t, history, 2)
+            require.Equal(t, contract.EventProductCreated, history[0].Event)
+            require.Equal(t, name, history[0].Name)
+            require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+            require.Equal(t, name, history[1].Name)
+            require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+        })
+    }
+}

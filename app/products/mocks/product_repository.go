@@ -41,18 +41,32 @@ func (m *MockProductRepository) EXPECT() *MockProductRepositoryMockRecorder {
 	return m.recorder
 }
 
-// Approve mocks base method.
-func (m *MockProductRepository) Approve(ctx context.Context, productID string, version int) error {
+// AddEvent mocks base method.
+func (m *MockProductRepository) AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Approve", ctx, productID, version)
+	ret := m.ctrl.Call(m, "AddEvent", ctx, productID, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AddEvent indicates an expected call of AddEvent.
+func (mr *MockProductRepositoryMockRecorder) AddEvent(ctx, productID, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddEvent", reflect.TypeOf((*MockProductRepository)(nil).AddEvent), ctx, productID, event)
+}
+
+// Approve mocks base method.
+func (m *MockProductRepository) Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Approve", ctx, productID, version, reason)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Approve indicates an expected call of Approve.
-func (mr *MockProductRepositoryMockRecorder) Approve(ctx, productID, version any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) Approve(ctx, productID, version, reason any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Approve", reflect.TypeOf((*MockProductRepository)(nil).Approve), ctx, productID, version)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Approve", reflect.TypeOf((*MockProductRepository)(nil).Approve), ctx, productID, version, reason)
 }
 
 // Create mocks base method.
@@ -98,6 +112,21 @@ func (m *MockProductRepository) GetWithVersion(ctx context.Context, productID st
 func (mr *MockProductRepositoryMockRecorder) GetWithVersion(ctx, productID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWithVersion", reflect.TypeOf((*MockProductRepository)(nil).GetWithVersion), ctx, productID)
+}
+
+// History mocks base method.
+func (m *MockProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "History", ctx, productID)
+	ret0, _ := ret[0].([]contract.ProductHistoryRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// History indicates an expected call of History.
+func (mr *MockProductRepositoryMockRecorder) History(ctx, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "History", reflect.TypeOf((*MockProductRepository)(nil).History), ctx, productID)
 }
 
 // Reject mocks base method.
