@@ -2,6 +2,7 @@ package products
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
@@ -10,6 +11,12 @@ import (
 
 	"architecture-bricks/app/products/domain"
 )
+
+type eventPayload struct {
+	ModeratorID   string `json:"moderator_id"`
+	Name          string `json:"name"`
+	ApproveReason string `json:"approve_reason"`
+}
 
 // ProductRepository — реализация репозитория товаров.
 type ProductRepository struct {
@@ -27,8 +34,8 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
 	_, err := r.pool.Exec(ctx,
-		`INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
-		product.ID(), product.Name(), product.UserID(), product.Status(), product.Version(),
+		`INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		product.ID(), product.Name(), product.UserID(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(),
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -91,4 +98,54 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 	}
 
 	return nil
+}
+
+func (r *ProductRepository) SaveEvent(ctx context.Context, productID string, event *domain.Event) error {
+	payload, err := json.Marshal(eventPayload{
+		ModeratorID:   event.ModeratorID(),
+		Name:          event.Name(),
+		ApproveReason: event.ApproveReason(),
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = r.pool.Exec(ctx,
+		`INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		event.ID(), productID, event.EventType(), payload,
+	)
+
+	return err
+}
+
+func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([]*domain.Event, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
+		productID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	events := make([]*domain.Event, 0)
+	for rows.Next() {
+		var (
+			id        string
+			eventType string
+			payload   []byte
+		)
+		if err := rows.Scan(&id, &eventType, &payload); err != nil {
+			return nil, err
+		}
+
+		var p eventPayload
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, err
+		}
+
+		events = append(events, domain.RestoreEvent(id, eventType, p.ModeratorID, p.Name, p.ApproveReason))
+	}
+
+	return events, rows.Err()
 }

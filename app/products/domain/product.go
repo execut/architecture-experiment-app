@@ -17,6 +17,11 @@ var (
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
+const (
+	AutoApprovedNameCat = "Кот"
+	AutoApprovedNameDog = "Собака"
+)
+
 // Product — агрегат товара.
 type Product struct {
 	id              string
@@ -110,6 +115,18 @@ func (p *Product) Reject(moderatorID string) error {
 	p.version++
 
 	return nil
+}
+
+// IsAutoApprovedName проверяет, требует ли название автоматического одобрения.
+func IsAutoApprovedName(name string) bool {
+	return name == AutoApprovedNameCat || name == AutoApprovedNameDog
+}
+
+// AutoApprove автоматически одобряет товар.
+func (p *Product) AutoApprove() {
+	p.status = "approved"
+	p.approveReason = ApproveReasonAuto
+	p.version++
 }
 
 // RestoreProduct восстанавливает товар из сохранённого состояния.

@@ -24,16 +24,35 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-    product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name)
-    if err != nil {
-        return mapProductError(err)
-    }
+	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name)
+	if err != nil {
+		return mapProductError(err)
+	}
 
-    if err := s.products.Create(ctx, product); err != nil {
-        return mapProductError(err)
-    }
+	autoApproved := domain.IsAutoApprovedName(product.Name())
+	if autoApproved {
+		product.AutoApprove()
+	}
 
-    return nil
+	if err := s.products.Create(ctx, product); err != nil {
+		return mapProductError(err)
+	}
+
+	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+		domain.EventProductCreated, "", product.Name(), "",
+	)); err != nil {
+		return err
+	}
+
+	if autoApproved {
+		if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+			domain.EventProductAutoApproved, "", product.Name(), domain.ApproveReasonAuto,
+		)); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func mapProductError(err error) error {
@@ -165,7 +184,23 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+	events, err := s.products.ListEvents(ctx, params.ProductID)
+	if err != nil {
+		return nil, mapProductError(err)
+	}
+
+	rows := make([]contract.ProductHistoryRow, 0, len(events))
+	for _, event := range events {
+		rows = append(rows, contract.ProductHistoryRow{
+			ID:            event.ID(),
+			Event:         contract.ProductEvent(event.EventType()),
+			ModeratorID:   event.ModeratorID(),
+			Name:          event.Name(),
+			ApproveReason: contract.ProductApproveReason(event.ApproveReason()),
+		})
+	}
+
+	return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
