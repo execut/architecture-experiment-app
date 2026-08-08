@@ -157,12 +157,26 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
-    _, version, err := s.productRepository.Get(ctx, params.ProductID, false)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID, false)
     if err != nil {
         return err
     }
 
-    if err := s.productRepository.UpdatePrice(ctx, params.ProductID, params.Price, version); err != nil {
+    resetModeration := false
+    if product.Price > 0 {
+        change := params.Price - product.Price
+        if product.Price > params.Price {
+            change = product.Price - params.Price
+        }
+
+        if change > product.Price*30/100 {
+            resetModeration = true
+        }
+    } else if params.Price > 0 {
+        resetModeration = true
+    }
+
+    if err := s.productRepository.UpdatePrice(ctx, params.ProductID, params.Price, version, resetModeration); err != nil {
         return err
     }
 

@@ -331,13 +331,28 @@ func (r *ProductRepository) HasRejectedEvent(ctx context.Context, productID stri
     return exists, err
 }
 
-func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
-    tag, err := r.pool.Exec(ctx,
-        `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-        price,
-        productID,
-        version,
-    )
+func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int, resetModeration bool) error {
+    query := `UPDATE product SET price = $1`
+    args := []interface{}{price}
+
+    if resetModeration {
+        args = append(args, contract.ProductStatusPending)
+        query += `, status = $` + strconv.Itoa(len(args))
+
+        args = append(args, nil)
+        query += `, approve_reason = $` + strconv.Itoa(len(args))
+
+        args = append(args, nil)
+        query += `, rejection_reason = $` + strconv.Itoa(len(args))
+    }
+
+    args = append(args, productID)
+    query += `, version = version + 1 WHERE id = $` + strconv.Itoa(len(args))
+
+    args = append(args, version)
+    query += ` AND version = $` + strconv.Itoa(len(args))
+
+    tag, err := r.pool.Exec(ctx, query, args...)
     if err != nil {
         return err
     }
