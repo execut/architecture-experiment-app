@@ -30,6 +30,14 @@ type ProductUpdated struct {
 	Name string
 }
 
+type ProductExtendedUpdated struct {
+	Name        string
+	Category    string
+	Price       uint64
+	Quantity    uint64
+	Description string
+}
+
 type ProductApproved struct {
 	ModeratorID   string
 	Name          string

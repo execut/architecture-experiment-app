@@ -164,6 +164,45 @@ func autoApproveName(name string) bool {
 	}
 }
 
+func (p *Product) UpdateExtended(name string, category *string, price *uint64, quantity *uint64, description *string) error {
+	name = normalizeName(name)
+	if name == "" {
+		return ErrProductNameRequired
+	}
+
+	if name == p.name && category == nil && price == nil && quantity == nil && description == nil {
+		return ErrProductNameNotChanged
+	}
+
+	p.name = name
+	if category != nil {
+		p.category = *category
+	}
+	if price != nil {
+		p.price = *price
+	}
+	if quantity != nil {
+		p.quantity = *quantity
+	}
+	if description != nil {
+		p.description = *description
+	}
+
+	p.status = ProductStatusPending
+	p.approveReason = ""
+	p.rejectionReason = ""
+
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductExtendedUpdated{
+		Name:        p.name,
+		Category:    p.category,
+		Price:       p.price,
+		Quantity:    p.quantity,
+		Description: p.description,
+	}))
+
+	return nil
+}
+
 func (p *Product) UpdateName(name string) error {
 	name = normalizeName(name)
 	if name == "" {
@@ -318,6 +357,15 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.status = ProductStatusPending
 	case ProductUpdated:
 		p.name = payload.Name
+		p.status = ProductStatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
+	case ProductExtendedUpdated:
+		p.name = payload.Name
+		p.category = payload.Category
+		p.price = payload.Price
+		p.quantity = payload.Quantity
+		p.description = payload.Description
 		p.status = ProductStatusPending
 		p.approveReason = ""
 		p.rejectionReason = ""
