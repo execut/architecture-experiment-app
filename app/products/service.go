@@ -323,7 +323,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 		return nil, contract.ErrInvalidProductID
 	}
 
-	return s.productRepository.History(ctx, params.ProductID, params.EventType)
+	return s.productRepository.History(ctx, params.ProductID, params.EventType, params.DateFrom, params.DateTo)
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

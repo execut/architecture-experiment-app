@@ -26,7 +26,7 @@ type productRepositoryContract interface {
 	UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error
 	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
 	Reject(ctx context.Context, productID string, name string, moderatorID string, rejectionReason contract.ProductRejectionReason, version int) error
-	History(ctx context.Context, productID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error)
+	History(ctx context.Context, productID string, eventType contract.ProductEvent, dateFrom string, dateTo string) ([]contract.ProductHistoryRow, error)
 	Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error)
 	Rejected(ctx context.Context) ([]contract.Product, error)
 	List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
@@ -377,13 +377,23 @@ func (r *ProductRepository) Reject(ctx context.Context, productID string, name s
 	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) History(ctx context.Context, productID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
+func (r *ProductRepository) History(ctx context.Context, productID string, eventType contract.ProductEvent, dateFrom string, dateTo string) ([]contract.ProductHistoryRow, error) {
 	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
 	args := []any{productID}
 
 	if eventType != "" {
 		args = append(args, eventType)
 		query += fmt.Sprintf(" AND event = $%d", len(args))
+	}
+
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+	}
+
+	if dateTo != "" {
+		args = append(args, dateTo)
+		query += fmt.Sprintf(" AND created_at <= $%d", len(args))
 	}
 
 	query += " ORDER BY created_at"
