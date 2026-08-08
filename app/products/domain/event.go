@@ -23,6 +23,7 @@ type ProductCreated struct {
 	Price             uint64
 	Quantity          uint64
 	LowStockThreshold uint64
+	Description       string
 }
 
 type ProductUpdated struct {
