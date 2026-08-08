@@ -282,8 +282,16 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 	}
 
 	product, _, err := s.productRepository.Get(ctx, params.ProductID)
+	if err != nil {
+		return contract.Product{}, err
+	}
 
-	return product, err
+	if !params.IncludeTimestamps {
+		product.CreatedAt = ""
+		product.UpdatedAt = ""
+	}
+
+	return product, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

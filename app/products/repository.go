@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"architecture-bricks/contract"
 
@@ -111,9 +112,11 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 	var version int
 	var approveReason *string
 	var rejectionReason *string
+	var createdAt time.Time
+	var updatedAt *time.Time
 
-	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, category, price, quantity, description, approve_reason, rejection_reason, version FROM product WHERE id = $1`, productID).
-		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity, &product.Description, &approveReason, &rejectionReason, &version)
+	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, category, price, quantity, description, approve_reason, rejection_reason, created_at, updated_at, version FROM product WHERE id = $1`, productID).
+		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity, &product.Description, &approveReason, &rejectionReason, &createdAt, &updatedAt, &version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contract.Product{}, 0, contract.ErrProductNotFound
@@ -128,6 +131,13 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 
 	if rejectionReason != nil {
 		product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+	}
+
+	product.CreatedAt = createdAt.Format(time.RFC3339)
+	if updatedAt != nil {
+		product.UpdatedAt = updatedAt.Format(time.RFC3339)
+	} else {
+		product.UpdatedAt = createdAt.Format(time.RFC3339)
 	}
 
 	return product, version, nil
