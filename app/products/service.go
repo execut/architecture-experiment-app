@@ -522,6 +522,8 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         PriceTo:   params.PriceTo,
         SortBy:    params.SortBy,
         SortOrder: params.SortOrder,
+        CreatedFrom: params.CreatedFrom,
+        CreatedTo:   params.CreatedTo,
     }
     products, err := s.repository.List(ctx, filter)
     if err != nil {

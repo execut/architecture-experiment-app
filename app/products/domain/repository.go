@@ -30,6 +30,8 @@ type ListFilter struct {
     SortOrder string
     Page      uint64
     Limit     uint64
+    CreatedFrom string
+    CreatedTo   string
 }
 
 type HistoryRecord struct {
