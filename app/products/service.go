@@ -73,6 +73,8 @@ func mapProductError(err error) error {
 		return contract.ErrProductNameNotChanged
 	case errors.Is(err, domain.ErrProductAlreadyChanged):
 		return contract.ErrProductAlreadyChanged
+	case errors.Is(err, domain.ErrProductAlreadyApproved):
+		return contract.ErrProductAlreadyApproved
 	default:
         return err
     }
