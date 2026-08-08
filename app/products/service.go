@@ -87,7 +87,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return mapDomainError(err)
 	}
 
-	if err := product.Approve(params.ModeratorID); err != nil {
+	if err := product.Approve(params.ModeratorID, params.Reason); err != nil {
 		return mapDomainError(err)
 	}
 
