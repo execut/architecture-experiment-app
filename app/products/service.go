@@ -234,6 +234,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    if params.Price > 10_000_000 {
+        return contract.ErrProductPriceExceeded
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product SET price = $1, updated_at = $2 WHERE id = $3`,
         params.Price,
