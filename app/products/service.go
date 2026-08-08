@@ -62,7 +62,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return contract.ErrProductPriceExceeded
 	}
 
-	autoApprove := params.Name == "Кот" || params.Name == "Собака"
+	autoApprove := (params.Name == "Кот" || params.Name == "Собака") && params.Price <= 5000
 
 	return s.productRepository.Create(ctx, params, autoApprove)
 }
