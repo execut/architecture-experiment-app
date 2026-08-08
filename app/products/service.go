@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -35,13 +36,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
     err := s.productRepository.Create(ctx, contract.Product{
         ID:     params.ProductID,
-        Name:   params.Name,
+        Name:   name,
         UserID: params.UserID,
         Status: contract.ProductStatusPending,
     })
@@ -51,13 +53,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     err = s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
         Type:    contract.EventProductCreated,
-        Payload: contract.ProductEventPayload{Name: params.Name},
+        Payload: contract.ProductEventPayload{Name: name},
     })
     if err != nil {
         return err
     }
 
-    if params.Name == "Кот" || params.Name == "Собака" {
+    if name == "Кот" || name == "Собака" {
         _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
         if err != nil {
             return err
@@ -70,7 +72,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
         err = s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
             Type:    contract.EventProductAutoApproved,
-            Payload: contract.ProductEventPayload{Name: params.Name, ApproveReason: contract.ProductApproveReasonAuto},
+            Payload: contract.ProductEventPayload{Name: name, ApproveReason: contract.ProductApproveReasonAuto},
         })
         if err != nil {
             return err
@@ -97,12 +99,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrInvalidUserID
     }
 
+    name := normalizeName(params.Name)
+
     product, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
     if err != nil {
         return err
     }
 
-    if product.Name == params.Name {
+    if product.Name == name {
         return contract.ErrProductNameNotChanged
     }
 
@@ -111,15 +115,19 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         newStatus = contract.ProductStatusPending
     }
 
-    err = s.productRepository.UpdateName(ctx, params.ProductID, version, params.Name, newStatus)
+    err = s.productRepository.UpdateName(ctx, params.ProductID, version, name, newStatus)
     if err != nil {
         return err
     }
 
     return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
         Type:    contract.EventProductUpdated,
-        Payload: contract.ProductEventPayload{Name: params.Name},
+        Payload: contract.ProductEventPayload{Name: name},
     })
+}
+
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {

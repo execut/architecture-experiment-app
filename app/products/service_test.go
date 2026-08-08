@@ -655,3 +655,77 @@ func TestService_PendingProducts(t *testing.T) {
         require.Empty(t, products)
     })
 }
+
+func TestService_ProductNameNormalization(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        var created contract.Product
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p contract.Product) error {
+            created = p
+            return nil
+        })
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "  Coffee  ",
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, "Coffee", created.Name)
+    })
+
+    t.Run("when_create_with_only_spaces_then_name_required", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Name:      "     ",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameRequired)
+    })
+
+    t.Run("when_update_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Name: "Coffee", Status: contract.ProductStatusPending}, 1, nil)
+
+        var updatedName string
+        repo.EXPECT().UpdateName(gomock.Any(), productID, 1, gomock.Any(), contract.ProductStatusPending).
+            DoAndReturn(func(_ context.Context, _ string, _ int, name string, _ contract.ProductStatus) error {
+                updatedName = name
+                return nil
+            })
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "  Green   Tea  ",
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, "Green Tea", updatedName)
+    })
+}
