@@ -2,20 +2,73 @@ package products
 
 import (
     "context"
+    "errors"
+    "time"
 
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
+    "github.com/jackc/pgx/v5/pgconn"
+    "github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    pool *pgxpool.Pool
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    pool, err := pgxpool.New(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{pool: pool}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    var exists bool
+    err := s.pool.QueryRow(ctx,
+        "SELECT EXISTS(SELECT 1 FROM product WHERE id = $1)",
+        params.ProductID,
+    ).Scan(&exists)
+    if err != nil {
+        return err
+    }
+    if exists {
+        return contract.ErrProductAlreadyExists
+    }
+
+    _, err = s.pool.Exec(ctx,
+        `INSERT INTO product (id, name, user_id, status, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        params.ProductID,
+        params.Name,
+        params.UserID,
+        contract.ProductStatusPending,
+        time.Now(),
+    )
+    if err != nil {
+        var pgErr *pgconn.PgError
+        if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+            return contract.ErrProductAlreadyExists
+        }
+        return err
+    }
+
     return nil
 }
 
