@@ -448,6 +448,8 @@ func (r *ProductRepository) List(
     priceTo uint64,
     sortBy string,
     sortOrder string,
+    createdFrom string,
+    createdTo string,
 ) ([]contract.Product, error) {
     query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price FROM product WHERE 1 = 1`
     var args []interface{}
@@ -470,6 +472,16 @@ func (r *ProductRepository) List(
     if priceTo > 0 {
         args = append(args, priceTo)
         query += ` AND price <= $` + strconv.Itoa(len(args))
+    }
+
+    if createdFrom != "" {
+        args = append(args, createdFrom)
+        query += ` AND created_at >= $` + strconv.Itoa(len(args)) + `::timestamptz`
+    }
+
+    if createdTo != "" {
+        args = append(args, createdTo)
+        query += ` AND created_at <= $` + strconv.Itoa(len(args)) + `::timestamptz`
     }
 
     switch sortBy {
