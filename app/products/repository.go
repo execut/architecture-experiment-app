@@ -39,13 +39,27 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 }
 
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
+	var idempotencyKey any
+	if product.IdempotencyKey() != "" {
+		idempotencyKey = product.IdempotencyKey()
+	}
+
 	_, err := r.pool.Exec(ctx,
-		`INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())`,
-		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(),
+		`INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, idempotency_key, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW())`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(), idempotencyKey,
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if product.IdempotencyKey() != "" {
+				var existingID string
+				if err := r.pool.QueryRow(ctx,
+					`SELECT id FROM product WHERE idempotency_key = $1`, product.IdempotencyKey(),
+				).Scan(&existingID); err == nil && existingID == product.ID() {
+					return nil
+				}
+			}
+
 			return domain.ErrProductAlreadyExists
 		}
 

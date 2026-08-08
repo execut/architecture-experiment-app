@@ -18,15 +18,15 @@ var (
 	ErrProductAlreadyApproved  = errors.New("product already approved")
 	ErrProductAlreadyRejected  = errors.New("product already rejected")
 	ErrProductAlreadyDeleted   = errors.New("product already deleted")
-	ErrProductNotDeleted      = errors.New("product not deleted")
-	ErrProductNotBlocked      = errors.New("product not blocked")
-	ErrProductBlocked         = errors.New("product blocked")
+	ErrProductNotDeleted       = errors.New("product not deleted")
+	ErrProductNotBlocked       = errors.New("product not blocked")
+	ErrProductBlocked          = errors.New("product blocked")
 	ErrProductPriceRequired    = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
-	ErrProductNameTooLong     = errors.New("product name too long")
-	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
-	ErrSelfModeration         = errors.New("cannot moderate own product")
-	ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
+	ErrProductNameTooLong      = errors.New("product name too long")
+	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
+	ErrSelfModeration          = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
 )
 
 const (
@@ -52,6 +52,7 @@ type Product struct {
 	version         int
 	createdAt       string
 	updatedAt       string
+	idempotencyKey  string
 }
 
 // normalizeName убирает лишние пробелы в названии.
@@ -59,7 +60,7 @@ func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
-func NewProduct(id, userID, name, category, description string, price, quantity, lowStock uint64, requirePriceQuantity bool) (*Product, error) {
+func NewProduct(id, userID, name, category, description string, price, quantity, lowStock uint64, requirePriceQuantity bool, idempotencyKey string) (*Product, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -88,16 +89,17 @@ func NewProduct(id, userID, name, category, description string, price, quantity,
 	}
 
 	return &Product{
-		id:          id,
-		userID:      userID,
-		name:        name,
-		category:    category,
-		description: description,
-		price:       price,
-		quantity:    quantity,
-		lowStock:    lowStock,
-		status:      "pending",
-		version:     1,
+		id:             id,
+		userID:         userID,
+		name:           name,
+		category:       category,
+		description:    description,
+		price:          price,
+		quantity:       quantity,
+		lowStock:       lowStock,
+		status:         "pending",
+		version:        1,
+		idempotencyKey: idempotencyKey,
 	}, nil
 }
 
@@ -155,6 +157,10 @@ func (p *Product) CreatedAt() string {
 
 func (p *Product) UpdatedAt() string {
 	return p.updatedAt
+}
+
+func (p *Product) IdempotencyKey() string {
+	return p.idempotencyKey
 }
 
 // ApplyUpdate обновляет название, описание, категорию и цену одним вызовом.
