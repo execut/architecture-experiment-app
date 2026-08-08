@@ -24,6 +24,7 @@ type productRepositoryContract interface {
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 	Pending(ctx context.Context) ([]contract.Product, error)
 	Delete(ctx context.Context, productID string, version int) error
+	Restore(ctx context.Context, productID string, version int) error
 }
 
 type ProductRepository struct {
@@ -289,6 +290,20 @@ func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, er
 func (r *ProductRepository) Delete(ctx context.Context, productID string, version int) error {
 	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, version = version + 1 WHERE id = $2 AND version = $3`,
 		contract.ProductStatusDeleted, productID, version)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	return nil
+}
+
+func (r *ProductRepository) Restore(ctx context.Context, productID string, version int) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $2 AND version = $3`,
+		contract.ProductStatusPending, productID, version)
 	if err != nil {
 		return err
 	}
