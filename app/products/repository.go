@@ -94,7 +94,7 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 	return scanProducts(rows)
 }
 
-func (r *ProductRepository) ListFiltered(ctx context.Context, status, category string) ([]*domain.Product, error) {
+func (r *ProductRepository) ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64) ([]*domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE 1 = 1`
 	args := make([]any, 0)
 
@@ -106,6 +106,16 @@ func (r *ProductRepository) ListFiltered(ctx context.Context, status, category s
 	if category != "" {
 		args = append(args, category)
 		query += fmt.Sprintf(` AND category = $%d`, len(args))
+	}
+
+	if priceFrom > 0 {
+		args = append(args, priceFrom)
+		query += fmt.Sprintf(` AND price >= $%d`, len(args))
+	}
+
+	if priceTo > 0 {
+		args = append(args, priceTo)
+		query += fmt.Sprintf(` AND price <= $%d`, len(args))
 	}
 
 	rows, err := r.pool.Query(ctx, query, args...)

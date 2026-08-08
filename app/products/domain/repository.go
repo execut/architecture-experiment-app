@@ -8,7 +8,7 @@ type ProductRepository interface {
 	Update(ctx context.Context, product *Product) error
 	ListByStatus(ctx context.Context, status string) ([]*Product, error)
 	ListAll(ctx context.Context) ([]*Product, error)
-	ListFiltered(ctx context.Context, status, category string) ([]*Product, error)
+	ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64) ([]*Product, error)
 	SearchByName(ctx context.Context, query string) ([]*Product, error)
 	SaveEvent(ctx context.Context, productID string, event *Event) error
 	ListEvents(ctx context.Context, productID string) ([]*Event, error)
