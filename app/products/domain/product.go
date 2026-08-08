@@ -124,6 +124,10 @@ func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error 
 }
 
 func (p *Product) Delete(reason string) error {
+    if p.status == ProductStatusBlocked {
+        return ErrProductAlreadyBlocked
+    }
+
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
     }
