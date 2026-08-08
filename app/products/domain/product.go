@@ -135,14 +135,19 @@ func (p *Product) Approve(moderatorID, reason string) error {
 	return nil
 }
 
-func (p *Product) Reject(moderatorID string) error {
+func (p *Product) Reject(moderatorID, reason string) error {
 	if p.status == StatusRejected {
 		return ErrProductAlreadyRejected
 	}
 
+	rejectionReason := RejectionReasonModerator
+	if reason != "" {
+		rejectionReason = ProductRejectionReason(reason)
+	}
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
 		ModeratorID:     moderatorID,
-		RejectionReason: RejectionReasonModerator,
+		RejectionReason: rejectionReason,
 	}))
 
 	return nil

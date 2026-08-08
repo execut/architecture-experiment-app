@@ -108,7 +108,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return mapDomainError(err)
 	}
 
-	if err := product.Reject(params.ModeratorID); err != nil {
+	if err := product.Reject(params.ModeratorID, params.Reason); err != nil {
 		return mapDomainError(err)
 	}
 
