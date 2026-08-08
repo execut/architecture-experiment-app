@@ -123,7 +123,7 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
 	return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
 	var conditions []string
 	var args []interface{}
@@ -149,7 +149,7 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
 		query += ` WHERE ` + strings.Join(conditions, " AND ")
 	}
 
-	query += ` ORDER BY created_at`
+	query += ` ORDER BY ` + orderClause(sortBy, sortOrder)
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -167,6 +167,21 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
 	}
 
 	return products, rows.Err()
+}
+
+func orderClause(sortBy string, sortOrder string) string {
+	field := "created_at"
+	switch sortBy {
+	case "price":
+		field = "price"
+	}
+
+	direction := "ASC"
+	if strings.EqualFold(sortOrder, "desc") {
+		direction = "DESC"
+	}
+
+	return field + " " + direction
 }
 
 func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
