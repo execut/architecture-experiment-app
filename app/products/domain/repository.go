@@ -9,7 +9,7 @@ type Repository interface {
 	History(ctx context.Context, productID string) ([]HistoryRow, error)
 	ListPending(ctx context.Context, page uint64, limit uint64) ([]*Product, error)
 	ListRejected(ctx context.Context) ([]*Product, error)
-	List(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
+	List(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*Product, error)
 	Search(ctx context.Context, query string) ([]*Product, error)
 	Statistics(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
 }

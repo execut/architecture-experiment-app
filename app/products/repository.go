@@ -173,7 +173,7 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
 	return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*domain.Product, error) {
 	query := `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), created_at::text, COALESCE(updated_at::text, ''), version FROM product`
 	var conditions []string
 	var args []interface{}
@@ -193,6 +193,14 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
 	if priceTo > 0 {
 		args = append(args, priceTo)
 		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
+	}
+	if createdFrom != "" {
+		args = append(args, createdFrom)
+		conditions = append(conditions, fmt.Sprintf("created_at >= $%d::date", len(args)))
+	}
+	if createdTo != "" {
+		args = append(args, createdTo)
+		conditions = append(conditions, fmt.Sprintf("created_at <= $%d::date + interval '1 day'", len(args)))
 	}
 
 	if len(conditions) > 0 {
