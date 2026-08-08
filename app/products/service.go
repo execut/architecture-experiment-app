@@ -5,6 +5,7 @@ import (
     "encoding/json"
     "errors"
     "fmt"
+    "math"
     "strings"
     "time"
 
@@ -259,12 +260,31 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
-    tag, err := s.pool.Exec(ctx,
-        `UPDATE product SET price = $1, updated_at = $2 WHERE id = $3`,
-        params.Price,
-        time.Now(),
+    var currentPrice uint64
+    err := s.pool.QueryRow(ctx,
+        `SELECT price FROM product WHERE id = $1`,
         params.ProductID,
-    )
+    ).Scan(&currentPrice)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    query := `UPDATE product SET price = $1, updated_at = $2 WHERE id = $3`
+    args := []any{params.Price, time.Now(), params.ProductID}
+    if currentPrice > 0 {
+        change := math.Abs(float64(params.Price)-float64(currentPrice)) / float64(currentPrice)
+        if change > 0.3 {
+            query = `UPDATE product
+                     SET price = $1, updated_at = $2, status = $4, approve_reason = '', rejection_reason = ''
+                     WHERE id = $3`
+            args = append(args, contract.ProductStatusPending)
+        }
+    }
+
+    tag, err := s.pool.Exec(ctx, query, args...)
     if err != nil {
         return err
     }
