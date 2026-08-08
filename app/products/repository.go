@@ -415,11 +415,20 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]contract.Product, e
     return products, rows.Err()
 }
 
-func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]contract.Product, error) {
-    rows, err := r.pool.Query(ctx,
-        `SELECT id, name, user_id, status FROM product WHERE name ILIKE $1 ORDER BY created_at ASC`,
-        "%"+query+"%",
-    )
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error) {
+    like := "%" + query + "%"
+
+    var sqlQuery string
+    switch searchIn {
+    case "description":
+        sqlQuery = `SELECT id, name, user_id, status FROM product WHERE description ILIKE $1 ORDER BY created_at ASC`
+    case "all":
+        sqlQuery = `SELECT id, name, user_id, status FROM product WHERE name ILIKE $1 OR description ILIKE $1 ORDER BY created_at ASC`
+    default:
+        sqlQuery = `SELECT id, name, user_id, status FROM product WHERE name ILIKE $1 ORDER BY created_at ASC`
+    }
+
+    rows, err := r.pool.Query(ctx, sqlQuery, like)
     if err != nil {
         return nil, err
     }
