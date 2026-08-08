@@ -30,7 +30,7 @@ type productRepositoryContract interface {
 	Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error)
 	Rejected(ctx context.Context) ([]contract.Product, error)
 	List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
-	Search(ctx context.Context, query string) ([]contract.Product, error)
+	Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error)
 	Delete(ctx context.Context, productID string, version int) error
 	Restore(ctx context.Context, productID string, version int) error
 	Block(ctx context.Context, productID string, version int) error
@@ -552,8 +552,16 @@ func (r *ProductRepository) List(ctx context.Context, params contract.ListProduc
 	return products, rows.Err()
 }
 
-func (r *ProductRepository) Search(ctx context.Context, query string) ([]contract.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`, query)
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error) {
+	where := "name ILIKE $1"
+	switch searchIn {
+	case "description":
+		where = "description ILIKE $1"
+	case "all":
+		where = "(name ILIKE $1 OR description ILIKE $1)"
+	}
+
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status FROM product WHERE `+where+` ORDER BY created_at`, "%"+query+"%")
 	if err != nil {
 		return nil, err
 	}
