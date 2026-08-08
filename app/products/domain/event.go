@@ -43,3 +43,5 @@ type ProductDeleted struct{}
 type ProductRestored struct{}
 
 type ProductBlocked struct{}
+
+type ProductUnblocked struct{}
