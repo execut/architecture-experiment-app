@@ -60,8 +60,8 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 		approveReason = string(contract.ProductApproveReasonAuto)
 	}
 
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, 1)
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, 1)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -102,8 +102,8 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 	var approveReason *string
 	var rejectionReason *string
 
-	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, category, price, approve_reason, rejection_reason, version FROM product WHERE id = $1`, productID).
-		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &approveReason, &rejectionReason, &version)
+	err := r.pool.QueryRow(ctx, `SELECT id, name, user_id, status, category, price, quantity, approve_reason, rejection_reason, version FROM product WHERE id = $1`, productID).
+		Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity, &approveReason, &rejectionReason, &version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contract.Product{}, 0, contract.ErrProductNotFound
