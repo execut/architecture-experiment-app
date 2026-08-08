@@ -81,6 +81,8 @@ func mapProductError(err error) error {
 		return contract.ErrProductAlreadyDeleted
 	case errors.Is(err, domain.ErrProductNotDeleted):
 		return contract.ErrProductNotDeleted
+	case errors.Is(err, domain.ErrProductNotBlocked):
+		return contract.ErrProductNotBlocked
 	default:
 		return err
 	}
@@ -253,6 +255,19 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+	product, err := s.products.FindByID(ctx, params.ProductID)
+	if err != nil {
+		return mapProductError(err)
+	}
+
+	if err := product.Unblock(); err != nil {
+		return mapProductError(err)
+	}
+
+	if err := s.products.Update(ctx, product); err != nil {
+		return mapProductError(err)
+	}
+
 	return nil
 }
 

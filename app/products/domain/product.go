@@ -19,6 +19,7 @@ var (
 	ErrProductAlreadyRejected = errors.New("product already rejected")
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 	ErrProductNotDeleted      = errors.New("product not deleted")
+	ErrProductNotBlocked      = errors.New("product not blocked")
 )
 
 const (
@@ -211,6 +212,18 @@ func (p *Product) ChangePrice(price uint64) error {
 // Block блокирует товар.
 func (p *Product) Block() error {
 	p.status = "blocked"
+	p.version++
+
+	return nil
+}
+
+// Unblock разблокирует товар.
+func (p *Product) Unblock() error {
+	if p.status != "blocked" {
+		return ErrProductNotBlocked
+	}
+
+	p.status = "pending"
 	p.version++
 
 	return nil
