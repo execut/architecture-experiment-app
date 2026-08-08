@@ -96,7 +96,7 @@ func LoadProduct(productID string, name string, userID string, status ProductSta
 }
 
 func (p *Product) Create(name string) error {
-	name = strings.TrimSpace(name)
+	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
 	}
@@ -116,6 +116,10 @@ func (p *Product) Create(name string) error {
 	return nil
 }
 
+func normalizeName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
+}
+
 func autoApproveName(name string) bool {
 	switch name {
 	case "Кот", "Собака":
@@ -126,7 +130,7 @@ func autoApproveName(name string) bool {
 }
 
 func (p *Product) UpdateName(name string) error {
-	name = strings.TrimSpace(name)
+	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
 	}
