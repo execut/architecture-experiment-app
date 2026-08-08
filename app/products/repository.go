@@ -27,7 +27,7 @@ type productRepositoryContract interface {
 	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
 	Reject(ctx context.Context, productID string, name string, moderatorID string, rejectionReason contract.ProductRejectionReason, version int) error
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
-	Pending(ctx context.Context) ([]contract.Product, error)
+	Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error)
 	Rejected(ctx context.Context) ([]contract.Product, error)
 	List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
 	Search(ctx context.Context, query string) ([]contract.Product, error)
@@ -414,8 +414,19 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
 	return history, rows.Err()
 }
 
-func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at`, contract.ProductStatusPending)
+func (r *ProductRepository) Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error) {
+	query := `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at`
+	args := []any{contract.ProductStatusPending}
+
+	if limit > 0 {
+		query += fmt.Sprintf(" LIMIT $%d", len(args)+1)
+		args = append(args, limit)
+
+		query += fmt.Sprintf(" OFFSET $%d", len(args)+1)
+		args = append(args, (page-1)*limit)
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
