@@ -35,8 +35,8 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
 	_, err := r.pool.Exec(ctx,
-		`INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		product.ID(), product.Name(), product.UserID(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(),
+		`INSERT INTO product (id, name, user_id, category, status, approve_reason, rejection_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(),
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -52,7 +52,7 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Product, error) {
 	product, err := scanProduct(r.pool.QueryRow(ctx,
-		`SELECT id, name, user_id, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`,
+		`SELECT id, name, user_id, category, status, approve_reason, rejection_reason, version FROM product WHERE id = $1`,
 		id,
 	))
 	if err != nil {
@@ -68,7 +68,7 @@ func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Pr
 
 func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, status, approve_reason, rejection_reason, version FROM product WHERE status = $1`,
+		`SELECT id, name, user_id, category, status, approve_reason, rejection_reason, version FROM product WHERE status = $1`,
 		status,
 	)
 	if err != nil {
@@ -81,7 +81,7 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 
 func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, status, approve_reason, rejection_reason, version FROM product`,
+		`SELECT id, name, user_id, category, status, approve_reason, rejection_reason, version FROM product`,
 	)
 	if err != nil {
 		return nil, err
@@ -114,13 +114,14 @@ func scanProduct(scanner rowScanner) (*domain.Product, error) {
 		id              string
 		name            string
 		userID          string
+		category        string
 		status          string
 		approveReason   *string
 		rejectionReason *string
 		version         int
 	)
 
-	err := scanner.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version)
+	err := scanner.Scan(&id, &name, &userID, &category, &status, &approveReason, &rejectionReason, &version)
 	if err != nil {
 		return nil, err
 	}
@@ -135,13 +136,13 @@ func scanProduct(scanner rowScanner) (*domain.Product, error) {
 		rejectedReason = *rejectionReason
 	}
 
-	return domain.RestoreProduct(id, userID, name, status, approvedReason, rejectedReason, version)
+	return domain.RestoreProduct(id, userID, name, category, status, approvedReason, rejectedReason, version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
-		product.Name(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
+		`UPDATE product SET name = $1, category = $2, status = $3, approve_reason = $4, rejection_reason = $5, version = version + 1 WHERE id = $6 AND version = $7`,
+		product.Name(), product.Category(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
 	)
 	if err != nil {
 		return err

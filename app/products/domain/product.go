@@ -31,6 +31,7 @@ type Product struct {
 	id              string
 	userID          string
 	name            string
+	category        string
 	status          string
 	approveReason   string
 	rejectionReason string
@@ -42,7 +43,7 @@ func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
-func NewProduct(id, userID, name string) (*Product, error) {
+func NewProduct(id, userID, name, category string) (*Product, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -57,11 +58,12 @@ func NewProduct(id, userID, name string) (*Product, error) {
 	}
 
 	return &Product{
-		id:      id,
-		userID:  userID,
-		name:    name,
-		status:  "pending",
-		version: 1,
+		id:       id,
+		userID:   userID,
+		name:     name,
+		category: category,
+		status:   "pending",
+		version:  1,
 	}, nil
 }
 
@@ -75,6 +77,10 @@ func (p *Product) UserID() string {
 
 func (p *Product) Name() string {
 	return p.name
+}
+
+func (p *Product) Category() string {
+	return p.category
 }
 
 func (p *Product) Status() string {
@@ -194,11 +200,12 @@ func (p *Product) Restore() error {
 }
 
 // RestoreProduct восстанавливает товар из сохранённого состояния.
-func RestoreProduct(id, userID, name, status, approveReason, rejectionReason string, version int) (*Product, error) {
+func RestoreProduct(id, userID, name, category, status, approveReason, rejectionReason string, version int) (*Product, error) {
 	return &Product{
 		id:              id,
 		userID:          userID,
 		name:            name,
+		category:        category,
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
