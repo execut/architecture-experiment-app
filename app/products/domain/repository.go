@@ -10,6 +10,15 @@ type Repository interface {
     ListPending(ctx context.Context) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)
     Search(ctx context.Context, query string) ([]*Product, error)
+    ModerationStats(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
+}
+
+type ModerationStats struct {
+    PeriodStart   string
+    PeriodEnd     string
+    TotalCreated  uint64
+    TotalApproved uint64
+    TotalRejected uint64
 }
 
 type ListFilter struct {

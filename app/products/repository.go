@@ -353,6 +353,30 @@ func (r *repository) insertEvent(ctx context.Context, tx pgx.Tx, product *domain
     return nil
 }
 
+func (r *repository) ModerationStats(ctx context.Context, dateFrom, dateTo string) (domain.ModerationStats, error) {
+    var totalCreated, totalApproved, totalRejected uint64
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT
+            COUNT(*) FILTER (WHERE event = 'product_created'),
+            COUNT(*) FILTER (WHERE event = 'product_approved'),
+            COUNT(*) FILTER (WHERE event = 'product_rejected')
+        FROM event
+        WHERE created_at >= $1::timestamptz AND created_at <= $2::timestamptz`,
+        dateFrom, dateTo).Scan(&totalCreated, &totalApproved, &totalRejected)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    return domain.ModerationStats{
+        PeriodStart:   dateFrom,
+        PeriodEnd:     dateTo,
+        TotalCreated:  totalCreated,
+        TotalApproved: totalApproved,
+        TotalRejected: totalRejected,
+    }, nil
+}
+
 func eventName(event eventdomain.Event) string {
     switch event.Payload().(type) {
     case domain.ProductCreated:
