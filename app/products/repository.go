@@ -275,6 +275,13 @@ func (r *postgresRepository) LoadHistory(ctx context.Context, productID, eventTy
 			}
 			item.Name = name
 			item.Reason = blocked.Reason
+		case domain.EventProductDeleted:
+			var deleted domain.ProductDeleted
+			if err := json.Unmarshal(payload, &deleted); err != nil {
+				return nil, err
+			}
+			item.Name = name
+			item.Reason = deleted.Reason
 		}
 		items = append(items, item)
 	}

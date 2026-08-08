@@ -57,7 +57,9 @@ type ProductRejected struct {
 	RejectionReason ProductRejectionReason
 }
 
-type ProductDeleted struct{}
+type ProductDeleted struct {
+	Reason string
+}
 
 type ProductRestored struct{}
 
