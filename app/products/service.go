@@ -282,6 +282,10 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyDeleted
     }
 
+    if product.Status == contract.ProductStatusBlocked {
+        return contract.ErrProductBlocked
+    }
+
     if err := s.productRepository.Delete(ctx, params.ProductID, version); err != nil {
         return err
     }
