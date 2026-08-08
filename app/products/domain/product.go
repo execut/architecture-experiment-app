@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 
 	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
@@ -60,6 +61,7 @@ func (p *Product) Create(name, userID string) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
+	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
 	}
@@ -98,6 +100,7 @@ func (p *Product) Restore(name, userID string, status ProductStatus, version int
 }
 
 func (p *Product) UpdateName(newName string) error {
+	newName = normalizeName(newName)
 	if newName == p.name {
 		return ErrProductNameNotChanged
 	}
@@ -105,6 +108,10 @@ func (p *Product) UpdateName(newName string) error {
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductNameUpdated{Name: newName}))
 
 	return nil
+}
+
+func normalizeName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
 }
 
 func (p *Product) Approve(moderatorID string) error {
