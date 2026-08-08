@@ -336,5 +336,51 @@ func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom, 
 		return domain.ModerationStats{}, err
 	}
 
+	stats.ByModerator, err = r.moderatorStats(ctx, dateFrom, dateTo)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+
 	return stats, nil
+}
+
+func (r *ProductRepository) moderatorStats(ctx context.Context, dateFrom, dateTo string) ([]domain.ModeratorStat, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT e.payload->>'moderator_id',
+		        COUNT(*) FILTER (WHERE e.event = 'product_approved'),
+		        COUNT(*) FILTER (WHERE e.event = 'product_rejected'),
+		        COALESCE(AVG(EXTRACT(EPOCH FROM (e.created_at - p.created_at))), 0)
+		 FROM event e
+		 JOIN product p ON p.id = e.entry_id
+		 WHERE e.event IN ('product_approved', 'product_rejected')
+		   AND e.created_at BETWEEN $1 AND $2
+		 GROUP BY e.payload->>'moderator_id'`,
+		dateFrom, dateTo,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	stats := make([]domain.ModeratorStat, 0)
+	for rows.Next() {
+		var (
+			mid        string
+			approved   uint64
+			rejected   uint64
+			avgSeconds float64
+		)
+		if err := rows.Scan(&mid, &approved, &rejected, &avgSeconds); err != nil {
+			return nil, err
+		}
+
+		stats = append(stats, domain.ModeratorStat{
+			ModeratorID:    mid,
+			TotalApproved:  approved,
+			TotalRejected:  rejected,
+			AvgTimeSeconds: avgSeconds,
+		})
+	}
+
+	return stats, rows.Err()
 }
