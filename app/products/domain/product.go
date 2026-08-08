@@ -280,13 +280,13 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 	return nil
 }
 
-func (p *Product) Delete() error {
+func (p *Product) Delete(reason string) error {
 	if p.status == ProductStatusDeleted {
 		return ErrProductAlreadyDeleted
 	}
 
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductDeleted{
-		Reason: "",
+		Reason: reason,
 	}))
 
 	return nil
