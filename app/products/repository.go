@@ -90,8 +90,16 @@ func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*dom
 }
 
 func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, string(domain.ProductStatusPending))
+}
+
+func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, string(domain.ProductStatusRejected))
+}
+
+func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = 'pending' ORDER BY created_at`)
+		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = $1 ORDER BY created_at`, status)
 	if err != nil {
 		return nil, err
 	}

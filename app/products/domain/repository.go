@@ -8,4 +8,5 @@ type Repository interface {
 	Update(ctx context.Context, product *Product) error
 	History(ctx context.Context, productID string) ([]HistoryRow, error)
 	ListPending(ctx context.Context) ([]*Product, error)
+	ListRejected(ctx context.Context) ([]*Product, error)
 }
