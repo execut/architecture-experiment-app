@@ -2,21 +2,62 @@ package products
 
 import (
     "context"
+    "errors"
 
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
+    "github.com/jackc/pgx/v5/pgconn"
+    "github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    pool *pgxpool.Pool
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    pool, err := pgxpool.New(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{pool: pool}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    _, err := s.pool.Exec(ctx,
+        `INSERT INTO product (id, name, user_id, status) VALUES ($1, $2, $3, 'pending')`,
+        params.ProductID, params.Name, params.UserID,
+    )
+    if err != nil {
+        if isUniqueViolation(err) {
+            return contract.ErrProductAlreadyExists
+        }
+
+        return err
+    }
+
     return nil
+}
+
+func isUniqueViolation(err error) bool {
+    var pgErr *pgconn.PgError
+
+    return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
