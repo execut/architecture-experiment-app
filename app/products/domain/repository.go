@@ -5,4 +5,5 @@ import "context"
 type Repository interface {
 	Save(ctx context.Context, product *Product) error
 	GetByID(ctx context.Context, productID string) (*Product, error)
+	Update(ctx context.Context, product *Product) error
 }

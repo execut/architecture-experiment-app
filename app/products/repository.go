@@ -87,10 +87,57 @@ func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*dom
 	return domain.LoadProduct(id, name, userID, domain.ProductStatus(status), version)
 }
 
+func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	for _, event := range product.EventList() {
+		switch payload := event.Payload().(type) {
+		case domain.ProductUpdated:
+			ct, err := tx.Exec(ctx,
+				`UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+				payload.Name, product.ID(), event.Version()-1,
+			)
+			if err != nil {
+				return err
+			}
+			if ct.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+		}
+
+		eventPayload, err := json.Marshal(event.Payload())
+		if err != nil {
+			return err
+		}
+
+		_, err = tx.Exec(ctx,
+			`INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+			uuid.NewString(), product.ID(), eventName(event.Payload()), eventPayload,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	product.CleanEventList()
+
+	return nil
+}
+
 func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.ProductCreated:
 		return string(domain.EventProductCreated)
+	case domain.ProductUpdated:
+		return string(domain.EventProductUpdated)
 	default:
 		return ""
 	}

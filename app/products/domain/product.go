@@ -14,6 +14,8 @@ var (
 	ErrProductNameRequired  = errors.New("product name is required")
 	ErrProductAlreadyExists = errors.New("product already exists")
 	ErrProductNotFound      = errors.New("product not found")
+	ErrProductNameNotChanged = errors.New("product name has not changed")
+	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 var _ pkgdomain.Entity = (*Product)(nil)
@@ -85,6 +87,22 @@ func (p *Product) Create(name string) error {
 	return nil
 }
 
+func (p *Product) UpdateName(name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ErrProductNameRequired
+	}
+	if name == p.name {
+		return ErrProductNameNotChanged
+	}
+
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductUpdated{
+		Name: name,
+	}))
+
+	return nil
+}
+
 func (p *Product) addAndApplyEvent(event pkgdomain.Event) {
 	p.version = event.Version()
 	p.events = append(p.events, event)
@@ -96,6 +114,8 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 	case ProductCreated:
 		p.name = payload.Name
 		p.status = ProductStatusPending
+	case ProductUpdated:
+		p.name = payload.Name
 	}
 }
 
