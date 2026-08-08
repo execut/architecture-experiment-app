@@ -319,6 +319,18 @@ func (r *ProductRepository) History(ctx context.Context, productID string, event
     return history, rows.Err()
 }
 
+func (r *ProductRepository) HasRejectedEvent(ctx context.Context, productID string) (bool, error) {
+    var exists bool
+
+    err := r.pool.QueryRow(ctx,
+        `SELECT EXISTS(SELECT 1 FROM event WHERE entry_id = $1 AND event = $2)`,
+        productID,
+        contract.EventProductRejected,
+    ).Scan(&exists)
+
+    return exists, err
+}
+
 func (r *ProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
     tag, err := r.pool.Exec(ctx,
         `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
