@@ -23,13 +23,14 @@ var (
 // Product — агрегат товара. Создание и изменение состояния производится
 // только через события (бизнес-события).
 type Product struct {
-	id            string
-	name          string
-	userID        string
-	status        string
-	approveReason string
-	version       int64
-	events        []pkgdomain.Event
+	id              string
+	name            string
+	userID          string
+	status          string
+	approveReason   string
+	rejectionReason string
+	version         int64
+	events          []pkgdomain.Event
 }
 
 // NewProduct создаёт агрегат по идентификатору. Валидация идентификатора
@@ -93,6 +94,25 @@ func (p *Product) ApproveReason() string {
 	return p.approveReason
 }
 
+func (p *Product) RejectionReason() string {
+	return p.rejectionReason
+}
+
+// Reject отклоняет товар модератором. Если id модератора некорректен,
+// возвращает ошибку и не порождает событие.
+func (p *Product) Reject(moderatorID, reason string) error {
+	if _, err := uuid.Parse(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
+		ModeratorID: moderatorID,
+		Reason:      reason,
+	}))
+
+	return nil
+}
+
 // Approve одобряет товар модератором. Если id модератора некорректен,
 // возвращает ошибку и не порождает событие.
 func (p *Product) Approve(moderatorID, reason string) error {
@@ -113,11 +133,12 @@ func (p *Product) Version() int64 {
 }
 
 // Restore восстанавливает состояние агрегата из строки БД при загрузке.
-func (p *Product) Restore(name, userID, status, approveReason string, version int64) {
+func (p *Product) Restore(name, userID, status, approveReason, rejectionReason string, version int64) {
 	p.name = name
 	p.userID = userID
 	p.status = status
 	p.approveReason = approveReason
+	p.rejectionReason = rejectionReason
 	p.version = version
 }
 
@@ -138,6 +159,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 	case ProductApproved:
 		p.status = "approved"
 		p.approveReason = payload.Reason
+	case ProductRejected:
+		p.status = "rejected"
+		p.rejectionReason = payload.Reason
 	}
 }
 

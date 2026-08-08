@@ -33,7 +33,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("when_get_state_then_fields_returned", func(t *testing.T) {
-		product.Restore(testProductName, userID, "pending", "", 1)
+		product.Restore(testProductName, userID, "pending", "", "", 1)
 
 		require.Equal(t, id, product.ID())
 		require.Equal(t, userID, product.UserID())
@@ -60,6 +60,31 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "approved", product.Status())
 		require.Equal(t, "Moderator", product.ApproveReason())
 		require.Equal(t, int64(3), product.Version())
+	})
+
+	t.Run("when_reject_then_product_rejected", func(t *testing.T) {
+		moderatorID := uuid.NewString()
+
+		err := product.Reject(moderatorID, "Moderator")
+
+		require.NoError(t, err)
+		require.Equal(t, "rejected", product.Status())
+		require.Equal(t, "Moderator", product.RejectionReason())
+		require.Equal(t, int64(4), product.Version())
+	})
+}
+
+func TestProductReject(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_invalid_moderator_id_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+
+		err = product.Reject("not-a-uuid", "Moderator")
+
+		require.ErrorIs(t, err, domain.ErrInvalidUserID)
+		require.Empty(t, product.EventList())
 	})
 }
 

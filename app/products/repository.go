@@ -30,11 +30,11 @@ func NewRepository(ctx context.Context, databaseURL string) (*Repository, error)
 
 // Load загружает текущее состояние агрегата из БД по идентификатору.
 func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
-	const query = `SELECT name, user_id, status, COALESCE(approve_reason, ''), version FROM product WHERE id = $1`
+	const query = `SELECT name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`
 
-	var name, userID, status, approveReason string
+	var name, userID, status, approveReason, rejectionReason string
 	var version int64
-	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &status, &approveReason, &version)
+	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &status, &approveReason, &rejectionReason, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrProductNotFound
 	}
@@ -42,7 +42,7 @@ func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
 		return err
 	}
 
-	entity.Restore(name, userID, status, approveReason, version)
+	entity.Restore(name, userID, status, approveReason, rejectionReason, version)
 
 	return nil
 }
@@ -62,6 +62,10 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 			}
 		case domain.ProductApproved:
 			if err := r.approveProduct(ctx, entity); err != nil {
+				return err
+			}
+		case domain.ProductRejected:
+			if err := r.rejectProduct(ctx, entity); err != nil {
 				return err
 			}
 		}
@@ -97,6 +101,25 @@ func (r *Repository) approveProduct(ctx context.Context, entity *domain.Product)
 
 	cmd, err := r.pool.Exec(ctx, query,
 		entity.ApproveReason(),
+		entity.ID(),
+		entity.Version()-1,
+	)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	return nil
+}
+
+func (r *Repository) rejectProduct(ctx context.Context, entity *domain.Product) error {
+	const query = `UPDATE product SET status = 'rejected', rejection_reason = $1,
+		version = version + 1 WHERE id = $2 AND version = $3`
+
+	cmd, err := r.pool.Exec(ctx, query,
+		entity.RejectionReason(),
 		entity.ID(),
 		entity.Version()-1,
 	)

@@ -16,3 +16,9 @@ type ProductApproved struct {
 	ModeratorID string
 	Reason      string
 }
+
+// ProductRejected — бизнес-событие, возникающее при отклонении товара.
+type ProductRejected struct {
+	ModeratorID string
+	Reason      string
+}
