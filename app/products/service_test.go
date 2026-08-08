@@ -62,6 +62,22 @@ func TestProductLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "Tea", product.Name)
 	})
+
+	t.Run("when_approve_then_product_approved", func(t *testing.T) {
+		moderatorID := uuid.NewString()
+
+		err := service.ApproveProduct(ctx, contract.ApproveProduct{
+			ProductID:   productID,
+			ModeratorID: moderatorID,
+		})
+
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusApproved, product.Status)
+		require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+	})
 }
 
 func TestGetProductNotFound(t *testing.T) {
@@ -159,7 +175,6 @@ func TestServiceStubMethods(t *testing.T) {
 	t.Run("when_call_stub_mutating_methods_then_no_error", func(t *testing.T) {
 		require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID}))
-		require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: userID}))
 		require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: userID}))
 		require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID}))

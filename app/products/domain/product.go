@@ -23,12 +23,13 @@ var (
 // Product — агрегат товара. Создание и изменение состояния производится
 // только через события (бизнес-события).
 type Product struct {
-	id      string
-	name    string
-	userID  string
-	status  string
-	version int64
-	events  []pkgdomain.Event
+	id            string
+	name          string
+	userID        string
+	status        string
+	approveReason string
+	version       int64
+	events        []pkgdomain.Event
 }
 
 // NewProduct создаёт агрегат по идентификатору. Валидация идентификатора
@@ -88,15 +89,35 @@ func (p *Product) Status() string {
 	return p.status
 }
 
+func (p *Product) ApproveReason() string {
+	return p.approveReason
+}
+
+// Approve одобряет товар модератором. Если id модератора некорректен,
+// возвращает ошибку и не порождает событие.
+func (p *Product) Approve(moderatorID, reason string) error {
+	if _, err := uuid.Parse(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductApproved{
+		ModeratorID: moderatorID,
+		Reason:      reason,
+	}))
+
+	return nil
+}
+
 func (p *Product) Version() int64 {
 	return p.version
 }
 
 // Restore восстанавливает состояние агрегата из строки БД при загрузке.
-func (p *Product) Restore(name, userID, status string, version int64) {
+func (p *Product) Restore(name, userID, status, approveReason string, version int64) {
 	p.name = name
 	p.userID = userID
 	p.status = status
+	p.approveReason = approveReason
 	p.version = version
 }
 
@@ -114,6 +135,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.name = payload.Name
 	case ProductUpdated:
 		p.name = payload.Name
+	case ProductApproved:
+		p.status = "approved"
+		p.approveReason = payload.Reason
 	}
 }
 

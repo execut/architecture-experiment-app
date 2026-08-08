@@ -30,11 +30,11 @@ func NewRepository(ctx context.Context, databaseURL string) (*Repository, error)
 
 // Load загружает текущее состояние агрегата из БД по идентификатору.
 func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
-	const query = `SELECT name, user_id, status, version FROM product WHERE id = $1`
+	const query = `SELECT name, user_id, status, COALESCE(approve_reason, ''), version FROM product WHERE id = $1`
 
-	var name, userID, status string
+	var name, userID, status, approveReason string
 	var version int64
-	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &status, &version)
+	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &status, &approveReason, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrProductNotFound
 	}
@@ -42,7 +42,7 @@ func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
 		return err
 	}
 
-	entity.Restore(name, userID, status, version)
+	entity.Restore(name, userID, status, approveReason, version)
 
 	return nil
 }
@@ -60,6 +60,10 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 			if err := r.updateProduct(ctx, entity); err != nil {
 				return err
 			}
+		case domain.ProductApproved:
+			if err := r.approveProduct(ctx, entity); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -74,6 +78,25 @@ func (r *Repository) updateProduct(ctx context.Context, entity *domain.Product) 
 
 	cmd, err := r.pool.Exec(ctx, query,
 		entity.Name(),
+		entity.ID(),
+		entity.Version()-1,
+	)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	return nil
+}
+
+func (r *Repository) approveProduct(ctx context.Context, entity *domain.Product) error {
+	const query = `UPDATE product SET status = 'approved', approve_reason = $1,
+		version = version + 1 WHERE id = $2 AND version = $3`
+
+	cmd, err := r.pool.Exec(ctx, query,
+		entity.ApproveReason(),
 		entity.ID(),
 		entity.Version()-1,
 	)
