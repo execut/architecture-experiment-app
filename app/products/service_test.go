@@ -706,6 +706,14 @@ func TestServiceDeleteProduct(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("when_delete_already_deleted_product_then_error", func(t *testing.T) {
+        err := service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+    })
 }
 
 func TestServiceStubMethods(t *testing.T) {
