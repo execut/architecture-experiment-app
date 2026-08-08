@@ -175,6 +175,10 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+	if _, err := domain.NewProduct(params.ProductID); err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
 	items, err := s.repo.History(ctx, params.ProductID)
 	if err != nil {
 		return nil, s.mapper.Map(err)
@@ -185,6 +189,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 		rows = append(rows, contract.ProductHistoryRow{
 			ID:              item.ID,
 			Event:           contract.ProductEvent(item.Event),
+			ModeratorID:     item.ModeratorID,
 			Name:            item.Name,
 			ApproveReason:   contract.ProductApproveReason(item.ApproveReason),
 			RejectionReason: contract.ProductRejectionReason(item.RejectionReason),

@@ -29,6 +29,7 @@ type Product struct {
 	status          string
 	approveReason   string
 	rejectionReason string
+	moderatorID     string
 	version         int64
 	events          []pkgdomain.Event
 }
@@ -98,6 +99,10 @@ func (p *Product) RejectionReason() string {
 	return p.rejectionReason
 }
 
+func (p *Product) ModeratorID() string {
+	return p.moderatorID
+}
+
 // AutoApprove автоматически одобряет товар.
 func (p *Product) AutoApprove(reason string) error {
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoApproved{
@@ -114,6 +119,8 @@ func (p *Product) Reject(moderatorID, reason string) error {
 		return ErrInvalidUserID
 	}
 
+	p.moderatorID = moderatorID
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
 		ModeratorID: moderatorID,
 		Reason:      reason,
@@ -128,6 +135,8 @@ func (p *Product) Approve(moderatorID, reason string) error {
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
+
+	p.moderatorID = moderatorID
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductApproved{
 		ModeratorID: moderatorID,

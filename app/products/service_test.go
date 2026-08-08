@@ -255,6 +255,75 @@ func TestCreateProductAutoApprove(t *testing.T) {
 	}
 }
 
+func TestProductHistoryFull(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Coffee",
+	})
+	require.NoError(t, err)
+
+	err = service.UpdateProduct(ctx, contract.UpdateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Tea",
+	})
+	require.NoError(t, err)
+
+	err = service.ApproveProduct(ctx, contract.ApproveProduct{
+		ProductID:   productID,
+		ModeratorID: moderatorID,
+	})
+	require.NoError(t, err)
+
+	err = service.RejectProduct(ctx, contract.RejectProduct{
+		ProductID:   productID,
+		ModeratorID: moderatorID,
+	})
+	require.NoError(t, err)
+
+	history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.Len(t, history, 4)
+
+	for i := range history {
+		require.NotEmpty(t, history[i].ID)
+		history[i].ID = ""
+	}
+
+	require.Equal(t, []contract.ProductHistoryRow{
+		{Event: contract.EventProductCreated, Name: "Coffee"},
+		{Event: contract.EventProductUpdated, Name: "Tea"},
+		{Event: contract.EventProductApproved, ModeratorID: moderatorID, Name: "Tea", ApproveReason: contract.ProductApproveReasonModerator},
+		{Event: contract.EventProductRejected, ModeratorID: moderatorID, Name: "Tea", RejectionReason: contract.ProductRejectionReasonModerator},
+	}, history)
+}
+
+func TestProductHistoryInvalidID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	_, err = service.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
+
+	require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

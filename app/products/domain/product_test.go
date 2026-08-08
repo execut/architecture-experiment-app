@@ -59,6 +59,7 @@ func TestProductLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "approved", product.Status())
 		require.Equal(t, "Moderator", product.ApproveReason())
+		require.Equal(t, moderatorID, product.ModeratorID())
 		require.Equal(t, int64(3), product.Version())
 	})
 

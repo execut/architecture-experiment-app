@@ -104,6 +104,7 @@ func (r *Repository) History(ctx context.Context, productID string) ([]domain.Hi
 
 		var payload struct {
 			Name            string
+			ModeratorID     string
 			ApproveReason   string
 			RejectionReason string
 		}
@@ -112,6 +113,7 @@ func (r *Repository) History(ctx context.Context, productID string) ([]domain.Hi
 		items = append(items, domain.HistoryItem{
 			ID:              id,
 			Event:           eventName,
+			ModeratorID:     payload.ModeratorID,
 			Name:            payload.Name,
 			ApproveReason:   payload.ApproveReason,
 			RejectionReason: payload.RejectionReason,
@@ -160,8 +162,9 @@ func (r *Repository) approveProduct(ctx context.Context, entity *domain.Product,
 
 	return r.insertEvent(ctx, entity.ID(), "product_approved", struct {
 		Name          string
+		ModeratorID   string
 		ApproveReason string
-	}{Name: entity.Name(), ApproveReason: entity.ApproveReason()})
+	}{Name: entity.Name(), ModeratorID: entity.ModeratorID(), ApproveReason: entity.ApproveReason()})
 }
 
 func (r *Repository) rejectProduct(ctx context.Context, entity *domain.Product, version int64) error {
@@ -182,8 +185,9 @@ func (r *Repository) rejectProduct(ctx context.Context, entity *domain.Product, 
 
 	return r.insertEvent(ctx, entity.ID(), "product_rejected", struct {
 		Name            string
+		ModeratorID     string
 		RejectionReason string
-	}{Name: entity.Name(), RejectionReason: entity.RejectionReason()})
+	}{Name: entity.Name(), ModeratorID: entity.ModeratorID(), RejectionReason: entity.RejectionReason()})
 }
 
 func (r *Repository) autoApproveProduct(ctx context.Context, entity *domain.Product, version int64) error {

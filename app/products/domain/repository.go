@@ -6,6 +6,7 @@ import "context"
 type HistoryItem struct {
 	ID              string
 	Event           string
+	ModeratorID     string
 	Name            string
 	ApproveReason   string
 	RejectionReason string
