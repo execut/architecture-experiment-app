@@ -433,6 +433,8 @@ func mapDomainError(err error) error {
         return contract.ErrRejectReasonTooShort
     case errors.Is(err, domain.ErrProductNotDeleted):
         return contract.ErrProductNotDeleted
+    case errors.Is(err, domain.ErrProductBlocked):
+        return contract.ErrProductBlocked
     default:
         return err
     }

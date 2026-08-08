@@ -27,6 +27,7 @@ var (
 	ErrSelfModeration = errors.New("cannot moderate own product")
 	ErrRejectReasonTooShort = errors.New("reject reason must be at least 10 characters")
 	ErrProductNotDeleted = errors.New("product not deleted")
+	ErrProductBlocked = errors.New("product blocked")
 )
 
 const MaxProductPrice uint64 = 10_000_000
@@ -235,6 +236,9 @@ func (p *Product) AutoApprove() error {
 }
 
 func (p *Product) Delete(reason string) error {
+	if p.status == StatusBlocked {
+		return ErrProductBlocked
+	}
 	if p.status == StatusDeleted {
 		return ErrProductAlreadyDeleted
 	}
