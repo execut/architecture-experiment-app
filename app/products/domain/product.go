@@ -28,6 +28,7 @@ var (
 	ErrSelfModeration             = errors.New("cannot moderate own product")
 	ErrRejectReasonTooShort       = errors.New("reject reason must be at least 10 characters")
 	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+	ErrProductCannotBeApproved    = errors.New("product cannot be approved")
 )
 
 const (
@@ -167,8 +168,10 @@ func (p *Product) IdempotencyKey() string {
 // ApplyUpdate обновляет название, описание, категорию и цену одним вызовом.
 func (p *Product) ApplyUpdate(name string, newCategory *string, newPrice, newQuantity *uint64, newDescription *string) error {
 	normalized := normalizeName(name)
+	nameChanged := p.name != normalized
+	hasOtherFields := newCategory != nil || newPrice != nil || newQuantity != nil || newDescription != nil
 
-	if p.name == normalized {
+	if !nameChanged && !hasOtherFields {
 		return ErrProductNameNotChanged
 	}
 
@@ -176,7 +179,19 @@ func (p *Product) ApplyUpdate(name string, newCategory *string, newPrice, newQua
 		return ErrProductNameRequired
 	}
 
-	p.name = normalized
+	if nameChanged {
+		p.name = normalized
+
+		if p.status == "approved" {
+			p.status = "pending"
+			p.approveReason = ""
+		}
+
+		if p.status == "rejected" {
+			p.status = "pending"
+			p.rejectionReason = ""
+		}
+	}
 
 	if newCategory != nil {
 		p.category = *newCategory
@@ -198,14 +213,9 @@ func (p *Product) ApplyUpdate(name string, newCategory *string, newPrice, newQua
 		p.description = *newDescription
 	}
 
-	if p.status == "approved" {
-		p.status = "pending"
-		p.approveReason = ""
-	}
-
-	if p.status == "rejected" {
-		p.status = "pending"
-		p.rejectionReason = ""
+	if IsFraudulentDescription(p.description) {
+		p.status = "rejected"
+		p.rejectionReason = RejectionReasonAuto
 	}
 
 	p.version++
@@ -217,6 +227,10 @@ func (p *Product) ApplyUpdate(name string, newCategory *string, newPrice, newQua
 func (p *Product) Approve(moderatorID, reason string) error {
 	if moderatorID == p.userID {
 		return ErrSelfModeration
+	}
+
+	if p.status == "rejected" && p.rejectionReason == RejectionReasonAuto {
+		return ErrProductCannotBeApproved
 	}
 
 	if p.status == "approved" {
@@ -265,6 +279,21 @@ func IsAutoApprovedName(name string) bool {
 // ShouldAutoApprove определяет, подлежит ли товар автоматическому одобрению.
 func (p *Product) ShouldAutoApprove() bool {
 	return IsAutoApprovedName(p.name) && p.price <= 5000
+}
+
+// IsFraudulentDescription проверяет описание на ключевые слова мошенничества.
+func IsFraudulentDescription(description string) bool {
+	lower := strings.ToLower(description)
+
+	return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
+}
+
+// AutoRejectIfFraudulent отклоняет товар, если описание содержит ключевые слова.
+func (p *Product) AutoRejectIfFraudulent() {
+	if IsFraudulentDescription(p.description) {
+		p.status = "rejected"
+		p.rejectionReason = RejectionReasonAuto
+	}
 }
 
 // AutoApprove автоматически одобряет товар.

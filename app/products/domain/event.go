@@ -16,6 +16,7 @@ const (
 	ApproveReasonAuto      = "Auto"
 	ApproveReasonModerator = "Moderator"
 
+	RejectionReasonAuto      = "Auto"
 	RejectionReasonModerator = "Moderator"
 )
 

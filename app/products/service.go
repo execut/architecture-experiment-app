@@ -31,7 +31,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return mapProductError(err)
 	}
 
-	autoApproved := product.ShouldAutoApprove()
+	product.AutoRejectIfFraudulent()
+
+	autoApproved := product.ShouldAutoApprove() && product.Status() != "rejected"
 	if autoApproved {
 		product.AutoApprove()
 	}
@@ -99,6 +101,8 @@ func mapProductError(err error) error {
 		return contract.ErrRejectReasonTooShort
 	case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
 		return contract.ErrSecondRejectReasonTooShort
+	case errors.Is(err, domain.ErrProductCannotBeApproved):
+		return contract.ErrProductCannotBeApproved
 	default:
 		return err
 	}
