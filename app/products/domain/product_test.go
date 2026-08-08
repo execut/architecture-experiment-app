@@ -157,6 +157,23 @@ func TestProductNameNormalization(t *testing.T) {
     })
 }
 
+func TestProductDelete(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_delete_then_status_deleted", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Delete()
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusDeleted, product.Status)
+        require.Equal(t, 2, product.Version)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

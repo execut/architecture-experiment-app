@@ -177,6 +177,20 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+    product, err := s.productRepo.Get(ctx, params.ProductID)
+    if err != nil {
+        return mapError(err)
+    }
+
+    expectedVersion := product.Version
+    if err := product.Delete(); err != nil {
+        return mapError(err)
+    }
+
+    if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
+        return mapError(err)
+    }
+
     return nil
 }
 
