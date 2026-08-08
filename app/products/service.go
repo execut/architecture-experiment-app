@@ -236,6 +236,19 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
+	product, err := s.products.FindByID(ctx, params.ProductID)
+	if err != nil {
+		return mapProductError(err)
+	}
+
+	if err := product.Block(); err != nil {
+		return mapProductError(err)
+	}
+
+	if err := s.products.Update(ctx, product); err != nil {
+		return mapProductError(err)
+	}
+
 	return nil
 }
 
