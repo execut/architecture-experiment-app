@@ -36,6 +36,30 @@ func TestProductLifecycle(t *testing.T) {
 
 		require.NoError(t, err)
 	})
+
+	t.Run("when_get_product_then_parameters_returned", func(t *testing.T) {
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.Product{
+			ID:     productID,
+			Name:   "Coffee",
+			UserID: userID,
+			Status: contract.ProductStatusPending,
+		}, product)
+	})
+}
+
+func TestGetProductNotFound(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	_, err = service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+	require.ErrorIs(t, err, contract.ErrProductNotFound)
 }
 
 func TestCreateProductAlreadyExists(t *testing.T) {
@@ -90,10 +114,7 @@ func TestServiceStubMethods(t *testing.T) {
 	})
 
 	t.Run("when_call_stub_query_methods_then_no_error", func(t *testing.T) {
-		_, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
-		require.NoError(t, err)
-
-		_, err = service.PendingProducts(ctx, contract.PendingProducts{})
+		_, err := service.PendingProducts(ctx, contract.PendingProducts{})
 		require.NoError(t, err)
 
 		_, err = service.RejectedProducts(ctx, contract.RejectedProducts{})

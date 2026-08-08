@@ -31,6 +31,16 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, int64(1), product.Version())
 		require.Len(t, product.EventList(), 1)
 	})
+
+	t.Run("when_get_state_then_fields_returned", func(t *testing.T) {
+		product.Restore(testProductName, userID, "pending", 1)
+
+		require.Equal(t, id, product.ID())
+		require.Equal(t, userID, product.UserID())
+		require.Equal(t, testProductName, product.Name())
+		require.Equal(t, "pending", product.Status())
+		require.Equal(t, int64(1), product.Version())
+	})
 }
 
 func TestNewProduct(t *testing.T) {

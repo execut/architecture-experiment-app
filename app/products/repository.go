@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -27,10 +28,23 @@ func NewRepository(ctx context.Context, databaseURL string) (*Repository, error)
 	return &Repository{pool: pool}, nil
 }
 
-// Load загружает агрегат и применяет к нему события. Для задачи создания
-// агрегата загрузка не требуется, поэтому возвращает ошибку отсутствия.
+// Load загружает текущее состояние агрегата из БД по идентификатору.
 func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
-	return domain.ErrProductNotFound
+	const query = `SELECT name, user_id, status, version FROM product WHERE id = $1`
+
+	var name, userID, status string
+	var version int64
+	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &status, &version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrProductNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	entity.Restore(name, userID, status, version)
+
+	return nil
 }
 
 // Save сохраняет агрегат, разбирая накопленные бизнес-события, затем чистит

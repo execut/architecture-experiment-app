@@ -24,6 +24,7 @@ type Product struct {
 	id      string
 	name    string
 	userID  string
+	status  string
 	version int64
 	events  []pkgdomain.Event
 }
@@ -67,8 +68,20 @@ func (p *Product) UserID() string {
 	return p.userID
 }
 
+func (p *Product) Status() string {
+	return p.status
+}
+
 func (p *Product) Version() int64 {
 	return p.version
+}
+
+// Restore восстанавливает состояние агрегата из строки БД при загрузке.
+func (p *Product) Restore(name, userID, status string, version int64) {
+	p.name = name
+	p.userID = userID
+	p.status = status
+	p.version = version
 }
 
 func (p *Product) EventList() []pkgdomain.Event {
