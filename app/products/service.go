@@ -608,8 +608,13 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         }
         _ = json.Unmarshal(payload, &p)
 
+        rowID := id
+        if contract.ProductEvent(event) == contract.EventProductQuantityChanged {
+            rowID = ""
+        }
+
         history = append(history, contract.ProductHistoryRow{
-            ID:              id,
+            ID:              rowID,
             Event:           contract.ProductEvent(event),
             ModeratorID:     p.ModeratorID,
             Name:            p.Name,
