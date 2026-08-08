@@ -13,6 +13,7 @@ var (
 	ErrInvalidUserID        = errors.New("invalid user id")
 	ErrProductNameRequired  = errors.New("product name is required")
 	ErrProductAlreadyExists = errors.New("product already exists")
+	ErrProductNotFound      = errors.New("product not found")
 )
 
 var _ pkgdomain.Entity = (*Product)(nil)
@@ -47,6 +48,26 @@ func NewProduct(productID string, userID string) (*Product, error) {
 		id:     id,
 		userID: uid,
 		status: ProductStatusPending,
+	}, nil
+}
+
+func LoadProduct(productID string, name string, userID string, status ProductStatus, version int64) (*Product, error) {
+	id, err := uuid.Parse(productID)
+	if err != nil {
+		return nil, ErrInvalidProductID
+	}
+
+	uid, err := uuid.Parse(userID)
+	if err != nil {
+		return nil, ErrInvalidUserID
+	}
+
+	return &Product{
+		id:      id,
+		name:    name,
+		userID:  uid,
+		status:  status,
+		version: version,
 	}, nil
 }
 

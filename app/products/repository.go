@@ -8,6 +8,7 @@ import (
 	"architecture-bricks/app/products/domain"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -62,6 +63,28 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 	product.CleanEventList()
 
 	return nil
+}
+
+func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*domain.Product, error) {
+	var (
+		id      string
+		name    string
+		userID  string
+		status  string
+		version int64
+	)
+
+	err := r.pool.QueryRow(ctx,
+		`SELECT id, name, user_id, status, version FROM product WHERE id = $1`, productID,
+	).Scan(&id, &name, &userID, &status, &version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrProductNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return domain.LoadProduct(id, name, userID, domain.ProductStatus(status), version)
 }
 
 func eventName(payload interface{}) string {
