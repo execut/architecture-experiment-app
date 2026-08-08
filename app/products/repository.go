@@ -24,6 +24,7 @@ type ProductRepository interface {
     Reject(ctx context.Context, productID string, version int) error
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
     History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
+    Pending(ctx context.Context) ([]contract.Product, error)
 }
 
 var _ ProductRepository = (*postgresProductRepository)(nil)
@@ -202,6 +203,34 @@ func (r *postgresProductRepository) History(ctx context.Context, productID strin
             Category:        p.Category,
             Reason:          p.Reason,
         })
+    }
+
+    return result, rows.Err()
+}
+
+// Pending возвращает список товаров, ожидающих модерации (статус pending).
+func (r *postgresProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status,
+               COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        FROM product
+        WHERE status = $1
+        ORDER BY created_at`, contract.ProductStatusPending)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    result := make([]contract.Product, 0)
+    for rows.Next() {
+        var product contract.Product
+        if err := rows.Scan(
+            &product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.ApproveReason, &product.RejectionReason,
+        ); err != nil {
+            return nil, err
+        }
+        result = append(result, product)
     }
 
     return result, rows.Err()

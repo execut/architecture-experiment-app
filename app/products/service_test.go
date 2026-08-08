@@ -618,3 +618,40 @@ func TestService_ProductHistory(t *testing.T) {
         require.Equal(t, expected, history)
     })
 }
+
+func TestService_PendingProducts(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_pending_products_then_list_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        expected := []contract.Product{
+            {ID: uuid.NewString(), Name: "Pending", UserID: uuid.NewString(), Status: contract.ProductStatusPending},
+        }
+        repo.EXPECT().Pending(gomock.Any()).Return(expected, nil)
+
+        products, err := s.PendingProducts(context.Background(), contract.PendingProducts{})
+
+        require.NoError(t, err)
+        require.Equal(t, expected, products)
+    })
+
+    t.Run("when_pending_products_empty_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        repo.EXPECT().Pending(gomock.Any()).Return([]contract.Product{}, nil)
+
+        products, err := s.PendingProducts(context.Background(), contract.PendingProducts{})
+
+        require.NoError(t, err)
+        require.Empty(t, products)
+    })
+}

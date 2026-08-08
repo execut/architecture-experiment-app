@@ -443,3 +443,46 @@ func TestService_UpdateRejectedProduct_ReturnsToPending(t *testing.T) {
     require.Equal(t, contract.ProductStatusPending, product.Status)
     require.Empty(t, product.RejectionReason)
 }
+
+func TestService_PendingProducts_Integration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pendingProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    rejectedProductID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        ids := []string{pendingProductID, approvedProductID, rejectedProductID}
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, ids)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, ids)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingProductID, UserID: userID, Name: "Pending"})
+    require.NoError(t, err)
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedProductID, UserID: userID, Name: "Approved list"})
+    require.NoError(t, err)
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedProductID, UserID: userID, Name: "Rejected list"})
+    require.NoError(t, err)
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedProductID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+    err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedProductID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    products, err := service.PendingProducts(ctx, contract.PendingProducts{})
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, products, contract.Product{ID: approvedProductID, Name: "Approved list", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    require.NotContains(t, products, contract.Product{ID: rejectedProductID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+}

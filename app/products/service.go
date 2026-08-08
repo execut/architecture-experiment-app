@@ -196,6 +196,10 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     return s.productRepository.History(ctx, params.ProductID)
 }
 
+func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
+    return s.productRepository.Pending(ctx)
+}
+
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
     return nil
 }
@@ -218,10 +222,6 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
     return nil
-}
-
-func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

@@ -129,6 +129,21 @@ func (mr *MockProductRepositoryMockRecorder) History(ctx, productID any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "History", reflect.TypeOf((*MockProductRepository)(nil).History), ctx, productID)
 }
 
+// Pending mocks base method.
+func (m *MockProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Pending", ctx)
+	ret0, _ := ret[0].([]contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Pending indicates an expected call of Pending.
+func (mr *MockProductRepositoryMockRecorder) Pending(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Pending", reflect.TypeOf((*MockProductRepository)(nil).Pending), ctx)
+}
+
 // Reject mocks base method.
 func (m *MockProductRepository) Reject(ctx context.Context, productID string, version int) error {
 	m.ctrl.T.Helper()
