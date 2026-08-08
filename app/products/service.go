@@ -83,13 +83,16 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return err
 	}
 
-	if product.Name == params.Name {
+	nameChanged := params.Name != "" && params.Name != product.Name
+	hasOtherChanges := params.NewCategory != nil || params.NewPrice != nil || params.NewQuantity != nil || params.NewDescription != nil
+
+	if !nameChanged && !hasOtherChanges {
 		return contract.ErrProductNameNotChanged
 	}
 
-	resetModeration := product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected
+	resetModeration := (product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected) && nameChanged
 
-	return s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version, resetModeration)
+	return s.productRepository.Update(ctx, params, version, resetModeration)
 }
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
 	if _, err := uuid.Parse(params.ProductID); err != nil {

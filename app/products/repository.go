@@ -20,7 +20,7 @@ var _ productRepositoryContract = (*ProductRepository)(nil)
 type productRepositoryContract interface {
 	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
-	UpdateName(ctx context.Context, productID string, name string, version int, resetModeration bool) error
+	Update(ctx context.Context, params contract.UpdateProduct, version int, resetModeration bool) error
 	UpdatePrice(ctx context.Context, productID string, price uint64, version int) error
 	UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error
 	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
@@ -133,7 +133,7 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 	return product, version, nil
 }
 
-func (r *ProductRepository) UpdateName(ctx context.Context, productID string, name string, version int, resetModeration bool) error {
+func (r *ProductRepository) Update(ctx context.Context, params contract.UpdateProduct, version int, resetModeration bool) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -142,17 +142,47 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 		_ = tx.Rollback(ctx)
 	}()
 
-	query := `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`
-	if resetModeration {
-		query = `UPDATE product SET name = $1, status = $4, approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $2 AND version = $3`
+	sets := []string{}
+	args := []any{}
+
+	if params.Name != "" {
+		args = append(args, params.Name)
+		sets = append(sets, fmt.Sprintf("name = $%d", len(args)))
 	}
 
-	var tag pgconn.CommandTag
-	if resetModeration {
-		tag, err = tx.Exec(ctx, query, name, productID, version, contract.ProductStatusPending)
-	} else {
-		tag, err = tx.Exec(ctx, query, name, productID, version)
+	if params.NewCategory != nil {
+		args = append(args, *params.NewCategory)
+		sets = append(sets, fmt.Sprintf("category = $%d", len(args)))
 	}
+
+	if params.NewPrice != nil {
+		args = append(args, *params.NewPrice)
+		sets = append(sets, fmt.Sprintf("price = $%d", len(args)))
+	}
+
+	if params.NewQuantity != nil {
+		args = append(args, *params.NewQuantity)
+		sets = append(sets, fmt.Sprintf("quantity = $%d", len(args)))
+	}
+
+	if params.NewDescription != nil {
+		args = append(args, *params.NewDescription)
+		sets = append(sets, fmt.Sprintf("description = $%d", len(args)))
+	}
+
+	if resetModeration {
+		args = append(args, contract.ProductStatusPending)
+		sets = append(sets, fmt.Sprintf("status = $%d", len(args)))
+		sets = append(sets, "approve_reason = NULL", "rejection_reason = NULL")
+	}
+
+	productIDArg := len(args) + 1
+	versionArg := len(args) + 2
+	args = append(args, params.ProductID, version)
+
+	query := "UPDATE product SET " + strings.Join(sets, ", ") + ", version = version + 1 WHERE id = $" + fmt.Sprintf("%d", productIDArg) + " AND version = $" + fmt.Sprintf("%d", versionArg)
+
+	tag, err := tx.Exec(ctx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -161,14 +191,40 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 		return contract.ErrProductAlreadyChanged
 	}
 
-	payload, err := json.Marshal(eventPayload{Name: name})
-	if err != nil {
-		return err
+	if params.Name != "" {
+		payload, err := json.Marshal(eventPayload{Name: params.Name})
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+			uuid.NewString(), params.ProductID, contract.EventProductUpdated, payload); err != nil {
+			return err
+		}
 	}
 
-	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
-		uuid.NewString(), productID, contract.EventProductUpdated, payload); err != nil {
-		return err
+	if params.NewPrice != nil {
+		payload, err := json.Marshal(eventPayload{Price: *params.NewPrice})
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+			uuid.NewString(), params.ProductID, contract.EventProductPriceChanged, payload); err != nil {
+			return err
+		}
+	}
+
+	if params.NewQuantity != nil {
+		payload, err := json.Marshal(eventPayload{Quantity: *params.NewQuantity})
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+			uuid.NewString(), params.ProductID, contract.EventProductQuantityChanged, payload); err != nil {
+			return err
+		}
 	}
 
 	return tx.Commit(ctx)
