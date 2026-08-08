@@ -98,9 +98,20 @@ func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*dom
 	return domain.LoadProduct(id, name, userID, category, description, price, quantity, lowStock, domain.ProductStatus(status), domain.ProductApproveReason(approveReason), domain.ProductRejectionReason(rejectionReason), createdAt, updatedAt, version)
 }
 
-func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
-	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), created_at::text, COALESCE(updated_at::text, ''), version FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`, query)
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]*domain.Product, error) {
+	base := `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), created_at::text, COALESCE(updated_at::text, ''), version FROM product`
+
+	var search string
+	switch searchIn {
+	case "description":
+		search = `description ILIKE '%' || $1 || '%'`
+	case "all":
+		search = `(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')`
+	default:
+		search = `name ILIKE '%' || $1 || '%'`
+	}
+
+	rows, err := r.pool.Query(ctx, base+` WHERE `+search+` ORDER BY created_at`, query)
 	if err != nil {
 		return nil, err
 	}
