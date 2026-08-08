@@ -19,13 +19,14 @@ type ProductRepository struct {
 }
 
 type CreateParams struct {
-    ProductID   string
-    UserID      string
-    Name        string
-    Category    string
-    Price       uint64
-    Quantity    uint64
-    Description string
+    ProductID      string
+    UserID         string
+    Name           string
+    Category       string
+    Price          uint64
+    Quantity       uint64
+    Description    string
+    IdempotencyKey string
 }
 
 func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepository, error) {
@@ -38,8 +39,14 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 }
 
 func (r *ProductRepository) Create(ctx context.Context, params CreateParams) error {
-    _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, category, price, quantity, description) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    var idempotencyKey interface{}
+    if params.IdempotencyKey != "" {
+        idempotencyKey = params.IdempotencyKey
+    }
+
+    tag, err := r.pool.Exec(ctx,
+        `INSERT INTO product (id, name, user_id, category, price, quantity, description, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
         params.ProductID,
         params.Name,
         params.UserID,
@@ -47,13 +54,25 @@ func (r *ProductRepository) Create(ctx context.Context, params CreateParams) err
         params.Price,
         params.Quantity,
         params.Description,
+        idempotencyKey,
     )
     if err != nil {
-        if isUniqueViolation(err) {
-            return contract.ErrProductAlreadyExists
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        if params.IdempotencyKey != "" {
+            var existingKey *string
+
+            if err := r.pool.QueryRow(ctx,
+                `SELECT idempotency_key FROM product WHERE id = $1`,
+                params.ProductID,
+            ).Scan(&existingKey); err == nil && existingKey != nil && *existingKey == params.IdempotencyKey {
+                return nil
+            }
         }
 
-        return err
+        return contract.ErrProductAlreadyExists
     }
 
     return nil
