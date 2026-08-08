@@ -96,6 +96,23 @@ func isUniqueViolation(err error) bool {
     return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
+func scanProducts(rows pgx.Rows) ([]contract.Product, error) {
+    products := make([]contract.Product, 0)
+    for rows.Next() {
+        var product contract.Product
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+    if rows.Err() != nil {
+        return nil, rows.Err()
+    }
+
+    return products, nil
+}
+
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
     tx, err := s.pool.Begin(ctx)
     if err != nil {
@@ -293,7 +310,21 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    rows, err := s.pool.Query(ctx,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+         FROM product WHERE status = 'pending' ORDER BY created_at`,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products, err := scanProducts(rows)
+    if err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

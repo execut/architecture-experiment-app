@@ -29,16 +29,26 @@ func newTestService(t *testing.T, ctx context.Context) *products.Service {
 func cleanupProduct(t *testing.T, ctx context.Context, productID string) {
     t.Helper()
 
+    cleanupProducts(t, ctx, []string{productID})
+}
+
+func cleanupProducts(t *testing.T, ctx context.Context, productIDList []string) {
+    t.Helper()
+
+    if len(productIDList) == 0 {
+        return
+    }
+
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     require.NoError(t, err)
     defer func() {
         require.NoError(t, conn.Close(ctx))
     }()
 
-    _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+    _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, productIDList)
     require.NoError(t, err)
 
-    _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, productIDList)
     require.NoError(t, err)
 }
 
@@ -584,6 +594,43 @@ func TestServiceProductHistory(t *testing.T) {
     })
 }
 
+func TestServicePendingProducts(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    pendingProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    rejectedProductID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{pendingProductID, approvedProductID, rejectedProductID})
+    })
+
+    for _, id := range []string{pendingProductID, approvedProductID, rejectedProductID} {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: id,
+            UserID:    userID,
+            Name:      "Product",
+        })
+        require.NoError(t, err)
+    }
+
+    err := service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedProductID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+    err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedProductID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    t.Run("when_get_pending_products_then_only_pending_returned", func(t *testing.T) {
+        products, err := service.PendingProducts(ctx, contract.PendingProducts{})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "Product", UserID: userID, Status: contract.ProductStatusPending})
+        require.NotContains(t, products, contract.Product{ID: approvedProductID, Name: "Product", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+        require.NotContains(t, products, contract.Product{ID: rejectedProductID, Name: "Product", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -598,10 +645,6 @@ func TestServiceStubMethods(t *testing.T) {
         require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{}))
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{}))
-
-        pending, err := service.PendingProducts(ctx, contract.PendingProducts{})
-        require.NoError(t, err)
-        require.Nil(t, pending)
 
         rejected, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
         require.NoError(t, err)
