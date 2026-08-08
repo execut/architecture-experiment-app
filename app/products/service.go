@@ -369,6 +369,8 @@ func mapDomainError(err error) error {
 		return contract.ErrProductAlreadyChanged
 	case errors.Is(err, domain.ErrProductAlreadyApproved):
 		return contract.ErrProductAlreadyApproved
+	case errors.Is(err, domain.ErrProductCannotBeApproved):
+		return contract.ErrProductCannotBeApproved
 	case errors.Is(err, domain.ErrProductAlreadyRejected):
 		return contract.ErrProductAlreadyRejected
 	case errors.Is(err, domain.ErrProductAlreadyDeleted):

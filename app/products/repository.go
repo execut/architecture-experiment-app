@@ -36,8 +36,8 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 	}
 
 	_, err = tx.Exec(ctx,
-		`INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version, updated_at, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12)`,
-		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), product.Version(), idempotencyKey,
+		`INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, updated_at, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), $13)`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.Version(), idempotencyKey,
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError

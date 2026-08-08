@@ -28,6 +28,7 @@ var (
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong     = errors.New("product name too long")
 	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
+	ErrProductCannotBeApproved = errors.New("product cannot be approved")
 	ErrSelfModeration         = errors.New("cannot moderate own product")
 	ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
 	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
@@ -57,6 +58,7 @@ type ProductRejectionReason string
 
 const (
 	ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+	ProductRejectionReasonAuto      ProductRejectionReason = "Auto"
 )
 
 type Product struct {
@@ -158,7 +160,20 @@ func (p *Product) Create(name string, category string, description string, price
 		}))
 	}
 
+	if hasForbiddenKeyword(description) {
+		p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
+			Name:            name,
+			RejectionReason: ProductRejectionReasonAuto,
+		}))
+	}
+
 	return nil
+}
+
+func hasForbiddenKeyword(description string) bool {
+	lower := strings.ToLower(description)
+
+	return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func normalizeName(name string) string {
@@ -210,6 +225,11 @@ func (p *Product) UpdateExtended(name string, category *string, price *uint64, q
 		Description: p.description,
 	}))
 
+	if hasForbiddenKeyword(p.description) {
+		p.status = ProductStatusRejected
+		p.rejectionReason = ProductRejectionReasonAuto
+	}
+
 	return nil
 }
 
@@ -230,8 +250,14 @@ func (p *Product) UpdateName(name string) error {
 }
 
 func (p *Product) Approve(moderatorID string, reason string) error {
-	if p.status != ProductStatusPending {
+	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
+	}
+	if p.status == ProductStatusRejected {
+		return ErrProductCannotBeApproved
+	}
+	if p.status != ProductStatusPending {
+		return ErrProductCannotBeApproved
 	}
 
 	moderator, err := uuid.Parse(moderatorID)
