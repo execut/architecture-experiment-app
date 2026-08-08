@@ -95,7 +95,20 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
-    return nil
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return contract.ErrInvalidProductID
+	}
+
+	if _, err := uuid.Parse(params.UserID); err != nil {
+		return contract.ErrInvalidUserID
+	}
+
+	_, version, err := s.productRepository.Get(ctx, params.ProductID)
+	if err != nil {
+		return err
+	}
+
+	return s.productRepository.UpdateQuantity(ctx, params.ProductID, params.Quantity, version)
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
