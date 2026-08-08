@@ -68,7 +68,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return contract.ErrProductNameNotChanged
 	}
 
-	resetModeration := product.Status == contract.ProductStatusApproved
+	resetModeration := product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected
 
 	return s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version, resetModeration)
 }

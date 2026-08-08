@@ -129,7 +129,7 @@ func (r *ProductRepository) UpdateName(ctx context.Context, productID string, na
 
 	query := `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`
 	if resetModeration {
-		query = `UPDATE product SET name = $1, status = $4, approve_reason = NULL, version = version + 1 WHERE id = $2 AND version = $3`
+		query = `UPDATE product SET name = $1, status = $4, approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $2 AND version = $3`
 	}
 
 	var tag pgconn.CommandTag
