@@ -583,3 +583,37 @@ func TestService_RestoreProduct_Integration(t *testing.T) {
     require.NoError(t, err)
     require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
 }
+
+func TestService_RestoreProduct_ReturnsPending(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RestorePending"})
+    require.NoError(t, err)
+    err = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+    require.NoError(t, err)
+
+    err = service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID})
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusPending, product.Status)
+}
