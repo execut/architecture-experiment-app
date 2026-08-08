@@ -209,7 +209,7 @@ func (r *ProductRepository) AddEvent(
     return err
 }
 
-func (r *ProductRepository) History(ctx context.Context, productID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
+func (r *ProductRepository) History(ctx context.Context, productID string, eventType contract.ProductEvent, dateFrom string, dateTo string) ([]contract.ProductHistoryRow, error) {
     query := `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity', payload->>'price', payload->>'reason'
          FROM event WHERE entry_id = $1`
 
@@ -218,6 +218,16 @@ func (r *ProductRepository) History(ctx context.Context, productID string, event
     if eventType != "" {
         args = append(args, eventType)
         query += ` AND event = $` + strconv.Itoa(len(args))
+    }
+
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        query += ` AND created_at >= $` + strconv.Itoa(len(args)) + `::timestamptz`
+    }
+
+    if dateTo != "" {
+        args = append(args, dateTo)
+        query += ` AND created_at <= $` + strconv.Itoa(len(args)) + `::timestamptz`
     }
 
     query += ` ORDER BY created_at ASC`
