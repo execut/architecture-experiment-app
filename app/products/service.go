@@ -146,12 +146,10 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 		return mapProductError(err)
 	}
 
-	if product.IsLowStock() {
-		if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
-			domain.EventProductQuantityChanged, "", "", "", "",
-		).WithQuantity(product.Quantity())); err != nil {
-			return err
-		}
+	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+		domain.EventProductQuantityChanged, "", "", "", "",
+	).WithQuantity(product.Quantity())); err != nil {
+		return err
 	}
 
 	return nil

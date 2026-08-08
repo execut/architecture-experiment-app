@@ -101,11 +101,6 @@ func (p *Product) LowStockThreshold() uint64 {
 	return p.lowStock
 }
 
-// IsLowStock проверяет, что количество ниже порогового значения.
-func (p *Product) IsLowStock() bool {
-	return p.quantity < p.lowStock
-}
-
 func (p *Product) Status() string {
 	return p.status
 }
