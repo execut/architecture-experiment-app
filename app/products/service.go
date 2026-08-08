@@ -589,7 +589,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), category
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), category, price
               FROM product`
     conditions := []string{}
     args := []any{}
@@ -603,6 +603,16 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         argIdx++
         conditions = append(conditions, "category = $"+fmt.Sprint(argIdx))
         args = append(args, params.Category)
+    }
+    if params.PriceFrom > 0 {
+        argIdx++
+        conditions = append(conditions, "price >= $"+fmt.Sprint(argIdx))
+        args = append(args, params.PriceFrom)
+    }
+    if params.PriceTo > 0 {
+        argIdx++
+        conditions = append(conditions, "price <= $"+fmt.Sprint(argIdx))
+        args = append(args, params.PriceTo)
     }
     if len(conditions) > 0 {
         query += " WHERE " + strings.Join(conditions, " AND ")
@@ -625,6 +635,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
             &p.ApproveReason,
             &p.RejectionReason,
             &p.Category,
+            &p.Price,
         ); err != nil {
             return nil, err
         }
