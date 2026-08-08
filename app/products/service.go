@@ -154,6 +154,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return err
 	}
 
+	if params.ModeratorID == product.UserID {
+		return contract.ErrSelfModeration
+	}
+
 	if product.Status == contract.ProductStatusApproved {
 		return contract.ErrProductAlreadyApproved
 	}
