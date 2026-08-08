@@ -9,7 +9,7 @@ type ProductRepository interface {
 	ListByStatus(ctx context.Context, status string) ([]*Product, error)
 	ListByStatusPaged(ctx context.Context, status string, limit, offset uint64) ([]*Product, error)
 	ListAll(ctx context.Context) ([]*Product, error)
-	ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*Product, error)
+	ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string, createdFrom, createdTo string) ([]*Product, error)
 	SearchByName(ctx context.Context, query string) ([]*Product, error)
 	SaveEvent(ctx context.Context, productID string, event *Event) error
 	ListEvents(ctx context.Context, productID string) ([]*Event, error)

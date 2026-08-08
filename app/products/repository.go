@@ -108,7 +108,7 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 	return scanProducts(rows)
 }
 
-func (r *ProductRepository) ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*domain.Product, error) {
+func (r *ProductRepository) ListFiltered(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string, createdFrom, createdTo string) ([]*domain.Product, error) {
 	query := `SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, created_at, updated_at FROM product WHERE 1 = 1`
 	args := make([]any, 0)
 
@@ -130,6 +130,16 @@ func (r *ProductRepository) ListFiltered(ctx context.Context, status, category s
 	if priceTo > 0 {
 		args = append(args, priceTo)
 		query += fmt.Sprintf(` AND price <= $%d`, len(args))
+	}
+
+	if createdFrom != "" {
+		args = append(args, createdFrom)
+		query += fmt.Sprintf(` AND created_at >= $%d`, len(args))
+	}
+
+	if createdTo != "" {
+		args = append(args, createdTo)
+		query += fmt.Sprintf(` AND created_at <= $%d`, len(args))
 	}
 
 	order := "ASC"
