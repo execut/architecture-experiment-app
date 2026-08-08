@@ -173,6 +173,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		updated := event.Payload().(ProductNameUpdated)
 		p.name = updated.Name
 		p.version = event.Version()
+		if p.status == StatusApproved || p.status == StatusRejected {
+			p.status = StatusPending
+			p.approveReason = ""
+			p.rejectionReason = ""
+		}
 	case ProductApproved:
 		approved := event.Payload().(ProductApproved)
 		p.status = StatusApproved
