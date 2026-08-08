@@ -577,7 +577,37 @@ func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom s
     stats.PeriodStart = dateFrom
     stats.PeriodEnd = dateTo
 
-    return stats, nil
+    rows, err := r.pool.Query(ctx,
+        `SELECT
+             payload->>'moderator_id',
+             COUNT(*) FILTER (WHERE event = $1),
+             COUNT(*) FILTER (WHERE event = $2)
+         FROM event
+         WHERE created_at >= $3::timestamptz AND created_at <= $4::timestamptz
+           AND event IN ($1, $2)
+           AND payload->>'moderator_id' IS NOT NULL
+         GROUP BY payload->>'moderator_id'`,
+        contract.EventProductApproved,
+        contract.EventProductRejected,
+        dateFrom,
+        dateTo,
+    )
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    for rows.Next() {
+        var stat contract.ModeratorStat
+
+        if err := rows.Scan(&stat.ModeratorID, &stat.TotalApproved, &stat.TotalRejected); err != nil {
+            return contract.ModerationStats{}, err
+        }
+
+        stats.ByModerator = append(stats.ByModerator, stat)
+    }
+
+    return stats, rows.Err()
 }
 
 func (r *ProductRepository) Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error) {
