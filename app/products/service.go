@@ -290,7 +290,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 		return nil, contract.ErrInvalidProductID
 	}
 
-	history, err := s.repository.History(ctx, params.ProductID)
+	history, err := s.repository.History(ctx, params.ProductID, domain.ProductEvent(params.EventType))
 	if err != nil {
 		return nil, mapDomainError(err)
 	}
