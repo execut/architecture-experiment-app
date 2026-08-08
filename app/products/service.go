@@ -715,9 +715,17 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
+    condition := "name ILIKE $1"
+    switch params.SearchIn {
+    case "description":
+        condition = "description ILIKE $1"
+    case "all":
+        condition = "(name ILIKE $1 OR description ILIKE $1)"
+    }
+
     rows, err := s.pool.Query(ctx,
         `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
-         FROM product WHERE name ILIKE $1`,
+         FROM product WHERE `+condition,
         "%"+params.Query+"%",
     )
     if err != nil {
