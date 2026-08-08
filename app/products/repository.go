@@ -493,13 +493,21 @@ func eventName(payload interface{}) string {
 	}
 }
 
-func (r *ProductRepository) History(ctx context.Context, productID string, eventType domain.ProductEvent) ([]domain.HistoryRow, error) {
+func (r *ProductRepository) History(ctx context.Context, productID string, eventType domain.ProductEvent, dateFrom string, dateTo string) ([]domain.HistoryRow, error) {
 	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
 	var args []interface{} = []interface{}{productID}
 
 	if eventType != "" {
 		args = append(args, string(eventType))
 		query += fmt.Sprintf(" AND event = $%d", len(args))
+	}
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		query += fmt.Sprintf(" AND created_at >= $%d::date", len(args))
+	}
+	if dateTo != "" {
+		args = append(args, dateTo)
+		query += fmt.Sprintf(" AND created_at <= $%d::date + interval '1 day'", len(args))
 	}
 
 	query += ` ORDER BY created_at`
