@@ -247,7 +247,7 @@ func (s *Service) listProductsByStatus(ctx context.Context, status string) ([]co
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+	return s.listProductsByStatus(ctx, "rejected")
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
