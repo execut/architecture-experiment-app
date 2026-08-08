@@ -1,0 +1,124 @@
+package products_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/stretchr/testify/require"
+
+	"architecture-bricks/app/products"
+	"architecture-bricks/contract"
+)
+
+const testDatabaseURL = "postgres://postgres@localhost:15433/products?sslmode=disable"
+
+func TestProductLifecycle(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	t.Run("when_create_product_then_created", func(t *testing.T) {
+		err := service.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Coffee",
+		})
+
+		require.NoError(t, err)
+	})
+}
+
+func TestCreateProductAlreadyExists(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Coffee",
+	})
+	require.NoError(t, err)
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Tea",
+	})
+
+	require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+}
+
+func TestServiceStubMethods(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	userID := uuid.NewString()
+	productID := uuid.NewString()
+
+	t.Run("when_call_stub_mutating_methods_then_no_error", func(t *testing.T) {
+		require.NoError(t, service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "x"}))
+		require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID}))
+		require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID}))
+		require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: userID}))
+		require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: userID}))
+		require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
+		require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID}))
+		require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: userID}))
+		require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID}))
+	})
+
+	t.Run("when_call_stub_query_methods_then_no_error", func(t *testing.T) {
+		_, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+
+		_, err = service.PendingProducts(ctx, contract.PendingProducts{})
+		require.NoError(t, err)
+
+		_, err = service.RejectedProducts(ctx, contract.RejectedProducts{})
+		require.NoError(t, err)
+
+		_, err = service.ListProducts(ctx, contract.ListProducts{})
+		require.NoError(t, err)
+
+		_, err = service.SearchProducts(ctx, contract.SearchProducts{})
+		require.NoError(t, err)
+
+		_, err = service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+		require.NoError(t, err)
+
+		_, err = service.ModerationStatistics(ctx, contract.ModerationStatistics{})
+		require.NoError(t, err)
+	})
+}
+
+func cleanupProduct(ctx context.Context, productID string) {
+	conn, err := pgx.Connect(ctx, testDatabaseURL)
+	if err != nil {
+		return
+	}
+	defer conn.Close(ctx)
+
+	_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+}

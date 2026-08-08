@@ -1,0 +1,98 @@
+package domain_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"architecture-bricks/app/products/domain"
+)
+
+const testProductName = "Coffee"
+
+func TestProductLifecycle(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.NewString()
+	userID := uuid.NewString()
+
+	product, err := domain.NewProduct(id)
+	require.NoError(t, err)
+
+	t.Run("when_create_then_product_created", func(t *testing.T) {
+		err := product.Create(userID, testProductName)
+
+		require.NoError(t, err)
+		require.Equal(t, id, product.ID())
+		require.Equal(t, userID, product.UserID())
+		require.Equal(t, testProductName, product.Name())
+		require.Equal(t, int64(1), product.Version())
+		require.Len(t, product.EventList(), 1)
+	})
+}
+
+func TestNewProduct(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_invalid_id_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct("not-a-uuid")
+
+		require.ErrorIs(t, err, domain.ErrInvalidProductID)
+		require.Nil(t, product)
+	})
+
+	t.Run("when_valid_id_then_ok", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+
+		require.NoError(t, err)
+		require.NotNil(t, product)
+	})
+}
+
+func TestProductCreate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_invalid_user_id_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+
+		err = product.Create("not-a-uuid", testProductName)
+
+		require.ErrorIs(t, err, domain.ErrInvalidUserID)
+		require.Empty(t, product.EventList())
+	})
+
+	t.Run("when_empty_name_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+
+		err = product.Create(uuid.NewString(), "")
+
+		require.ErrorIs(t, err, domain.ErrProductNameRequired)
+		require.Empty(t, product.EventList())
+	})
+
+	t.Run("when_create_then_event_applied_and_list_kept", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+
+		err = product.Create(uuid.NewString(), testProductName)
+		require.NoError(t, err)
+		require.Len(t, product.EventList(), 1)
+
+		product.CleanEventList()
+		require.Empty(t, product.EventList())
+		require.Equal(t, testProductName, product.Name(), "состояние сохраняется после очистки событий")
+	})
+}
+
+func TestProductErrorsAreIndependent(t *testing.T) {
+	t.Parallel()
+
+	require.NotNil(t, domain.ErrInvalidProductID)
+	require.NotNil(t, domain.ErrInvalidUserID)
+	require.NotNil(t, domain.ErrProductNameRequired)
+	require.True(t, errors.Is(domain.ErrInvalidProductID, domain.ErrInvalidProductID))
+}

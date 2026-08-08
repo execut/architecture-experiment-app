@@ -1,0 +1,91 @@
+package domain
+
+import (
+	"errors"
+
+	"github.com/google/uuid"
+
+	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+)
+
+var _ pkgdomain.Entity = (*Product)(nil)
+
+var (
+	ErrInvalidProductID     = errors.New("invalid product id")
+	ErrInvalidUserID        = errors.New("invalid user id")
+	ErrProductNameRequired  = errors.New("product name is required")
+	ErrProductAlreadyExists = errors.New("product already exists")
+	ErrProductNotFound      = errors.New("product not found")
+)
+
+// Product — агрегат товара. Создание и изменение состояния производится
+// только через события (бизнес-события).
+type Product struct {
+	id      string
+	name    string
+	userID  string
+	version int64
+	events  []pkgdomain.Event
+}
+
+// NewProduct создаёт агрегат по идентификатору. Валидация идентификатора
+// выполняется здесь, чтобы гарантировать целостность агрегата.
+func NewProduct(id string) (*Product, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return nil, ErrInvalidProductID
+	}
+
+	return &Product{id: id, version: 0}, nil
+}
+
+// Create создаёт товар: валидирует данные и порождает событие ProductCreated.
+func (p *Product) Create(userID, name string) error {
+	if _, err := uuid.Parse(userID); err != nil {
+		return ErrInvalidUserID
+	}
+	if name == "" {
+		return ErrProductNameRequired
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
+		UserID: userID,
+		Name:   name,
+	}))
+
+	return nil
+}
+
+func (p *Product) ID() string {
+	return p.id
+}
+
+func (p *Product) Name() string {
+	return p.name
+}
+
+func (p *Product) UserID() string {
+	return p.userID
+}
+
+func (p *Product) Version() int64 {
+	return p.version
+}
+
+func (p *Product) EventList() []pkgdomain.Event {
+	return p.events
+}
+
+func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
+	p.version = event.Version()
+	p.events = append(p.events, event)
+
+	switch payload := event.Payload().(type) {
+	case ProductCreated:
+		p.userID = payload.UserID
+		p.name = payload.Name
+	}
+}
+
+func (p *Product) CleanEventList() {
+	p.events = nil
+}

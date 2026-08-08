@@ -1,0 +1,56 @@
+package products_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"architecture-bricks/app/products"
+	"architecture-bricks/app/products/domain"
+	"architecture-bricks/contract"
+)
+
+func TestMapper(t *testing.T) {
+	t.Parallel()
+
+	mapper := products.NewMapper()
+
+	t.Run("when_invalid_product_id_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrInvalidProductID)
+
+		require.ErrorIs(t, err, contract.ErrInvalidProductID)
+	})
+
+	t.Run("when_invalid_user_id_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrInvalidUserID)
+
+		require.ErrorIs(t, err, contract.ErrInvalidUserID)
+	})
+
+	t.Run("when_name_required_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrProductNameRequired)
+
+		require.ErrorIs(t, err, contract.ErrProductNameRequired)
+	})
+
+	t.Run("when_already_exists_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrProductAlreadyExists)
+
+		require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+	})
+
+	t.Run("when_not_found_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrProductNotFound)
+
+		require.ErrorIs(t, err, contract.ErrProductNotFound)
+	})
+
+	t.Run("when_unknown_error_then_returned_as_is", func(t *testing.T) {
+		unknown := errors.New("unknown")
+
+		err := mapper.Map(unknown)
+
+		require.ErrorIs(t, err, unknown)
+	})
+}
