@@ -78,6 +78,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     if product.ShouldAutoApprove() {
         product.AutoApprove(domain.ApproveReasonAuto)
+    } else if product.HasForbiddenKeyword() {
+        product.AutoReject()
     }
 
     if err := s.repository.Save(ctx, product); err != nil {
@@ -114,16 +116,19 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return s.mapErr(err)
     }
 
-    if err := product.UpdateName(name); err != nil {
-        return s.mapErr(err)
+    changed := false
+    if product.Name().String() != name.String() {
+        product.UpdateName(name)
+        changed = true
     }
 
     if params.NewCategory != nil {
         category, err := domain.NewCategory(*params.NewCategory)
         if err != nil {
-            return err
+            return s.mapErr(err)
         }
         product.UpdateCategory(category)
+        changed = true
     }
 
     if params.NewPrice != nil {
@@ -132,22 +137,34 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
             return s.mapErr(err)
         }
         product.UpdatePrice(price)
+        changed = true
     }
 
     if params.NewQuantity != nil {
         quantity, err := domain.NewQuantity(*params.NewQuantity)
         if err != nil {
-            return err
+            return s.mapErr(err)
         }
         product.UpdateQuantity(quantity)
+        changed = true
     }
 
     if params.NewDescription != nil {
         description, err := domain.NewDescription(*params.NewDescription)
         if err != nil {
-            return err
+            return s.mapErr(err)
         }
         product.UpdateDescription(description)
+        changed = true
+    }
+
+    if product.HasForbiddenKeyword() {
+        product.AutoReject()
+        changed = true
+    }
+
+    if !changed {
+        return contract.ErrProductNameNotChanged
     }
 
     if err := s.repository.Save(ctx, product); err != nil {
@@ -479,6 +496,8 @@ func (s *Service) mapErr(err error) error {
         return contract.ErrProductPriceExceeded
     case errors.Is(err, domain.ErrSelfModeration):
         return contract.ErrSelfModeration
+    case errors.Is(err, domain.ErrProductCannotBeApproved):
+        return contract.ErrProductCannotBeApproved
     default:
         return err
     }

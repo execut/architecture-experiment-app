@@ -2,6 +2,7 @@ package domain
 
 import (
     "errors"
+    "strings"
 
     "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
     versiondomain "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
@@ -21,12 +22,15 @@ var (
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrSelfModeration         = errors.New("cannot moderate own product")
+    ErrProductCannotBeApproved = errors.New("product cannot be approved")
 )
 
 const (
     autoApprovableCat = "Кот"
     autoApprovableDog = "Собака"
 )
+
+var forbiddenKeywords = []string{"бесплатно", "гарантия 100%"}
 
 type Product struct {
     id              ProductID
@@ -110,6 +114,10 @@ func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
         return ErrSelfModeration
     }
 
+    if p.rejectionReason == RejectionReasonAuto {
+        return ErrProductCannotBeApproved
+    }
+
     if p.status != ProductStatusPending {
         return ErrProductAlreadyApproved
     }
@@ -130,6 +138,21 @@ func (p *Product) ShouldAutoApprove() bool {
     default:
         return false
     }
+}
+
+func (p *Product) HasForbiddenKeyword() bool {
+    desc := strings.ToLower(p.description.String())
+    for _, keyword := range forbiddenKeywords {
+        if strings.Contains(desc, strings.ToLower(keyword)) {
+            return true
+        }
+    }
+
+    return false
+}
+
+func (p *Product) AutoReject() {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductRejected{Name: p.name, Reason: RejectionReasonAuto}))
 }
 
 func (p *Product) AutoApprove(reason ApproveReason) {
