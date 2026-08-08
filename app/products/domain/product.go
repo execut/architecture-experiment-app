@@ -190,6 +190,19 @@ func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
+func isBigPriceChange(oldPrice, newPrice uint64) bool {
+	if oldPrice == 0 {
+		return false
+	}
+	if newPrice > uint64(float64(oldPrice)*1.3) {
+		return true
+	}
+	if newPrice < uint64(float64(oldPrice)*0.7) {
+		return true
+	}
+	return false
+}
+
 func (p *Product) Approve(moderatorID, reason string) error {
 	if p.status == StatusApproved {
 		return ErrProductAlreadyApproved
@@ -387,6 +400,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.version = event.Version()
 	case ProductPriceUpdated:
 		updated := event.Payload().(ProductPriceUpdated)
+		if isBigPriceChange(p.price, updated.Price) {
+			p.status = StatusPending
+			p.approveReason = ""
+			p.rejectionReason = ""
+		}
 		p.price = updated.Price
 		p.version = event.Version()
 	case ProductQuantityUpdated:
