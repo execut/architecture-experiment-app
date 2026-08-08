@@ -19,9 +19,9 @@ import (
 var _ productRepositoryContract = (*ProductRepository)(nil)
 
 type productRepositoryContract interface {
-	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
+	Create(ctx context.Context, params contract.CreateProduct, status contract.ProductStatus, approveReason contract.ProductApproveReason, rejectionReason contract.ProductRejectionReason) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
-	Update(ctx context.Context, params contract.UpdateProduct, version int, resetModeration bool) error
+	Update(ctx context.Context, params contract.UpdateProduct, version int, resetModeration bool, autoReject bool) error
 	UpdatePrice(ctx context.Context, productID string, price uint64, version int, resetModeration bool) error
 	UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error
 	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
@@ -56,7 +56,7 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
 	return &ProductRepository{pool: pool}
 }
 
-func (r *ProductRepository) Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error {
+func (r *ProductRepository) Create(ctx context.Context, params contract.CreateProduct, status contract.ProductStatus, approveReason contract.ProductApproveReason, rejectionReason contract.ProductRejectionReason) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -65,20 +65,13 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 		_ = tx.Rollback(ctx)
 	}()
 
-	status := contract.ProductStatusPending
-	approveReason := ""
-	if autoApprove {
-		status = contract.ProductStatusApproved
-		approveReason = string(contract.ProductApproveReasonAuto)
-	}
-
 	var idempotencyKey any
 	if params.IdempotencyKey != "" {
 		idempotencyKey = params.IdempotencyKey
 	}
 
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, idempotency_key, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description, idempotencyKey, 1)
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, idempotency_key, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		params.ProductID, params.Name, params.UserID, status, approveReason, rejectionReason, params.Category, params.Price, params.Quantity, params.Description, idempotencyKey, 1)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -102,7 +95,7 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 		return err
 	}
 
-	if autoApprove {
+	if status == contract.ProductStatusApproved {
 		autoPayload, err := json.Marshal(eventPayload{Name: params.Name, ApproveReason: string(contract.ProductApproveReasonAuto)})
 		if err != nil {
 			return err
@@ -110,6 +103,18 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 
 		if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
 			uuid.NewString(), params.ProductID, contract.EventProductAutoApproved, autoPayload); err != nil {
+			return err
+		}
+	}
+
+	if status == contract.ProductStatusRejected {
+		rejectPayload, err := json.Marshal(eventPayload{Name: params.Name, RejectionReason: string(contract.ProductRejectionReasonAuto)})
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+			uuid.NewString(), params.ProductID, contract.EventProductRejected, rejectPayload); err != nil {
 			return err
 		}
 	}
@@ -153,7 +158,7 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
 	return product, version, nil
 }
 
-func (r *ProductRepository) Update(ctx context.Context, params contract.UpdateProduct, version int, resetModeration bool) error {
+func (r *ProductRepository) Update(ctx context.Context, params contract.UpdateProduct, version int, resetModeration bool, autoReject bool) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -190,7 +195,13 @@ func (r *ProductRepository) Update(ctx context.Context, params contract.UpdatePr
 		sets = append(sets, fmt.Sprintf("description = $%d", len(args)))
 	}
 
-	if resetModeration {
+	if autoReject {
+		args = append(args, contract.ProductStatusRejected)
+		sets = append(sets, fmt.Sprintf("status = $%d", len(args)))
+		args = append(args, contract.ProductRejectionReasonAuto)
+		sets = append(sets, fmt.Sprintf("rejection_reason = $%d", len(args)))
+		sets = append(sets, "approve_reason = NULL")
+	} else if resetModeration {
 		args = append(args, contract.ProductStatusPending)
 		sets = append(sets, fmt.Sprintf("status = $%d", len(args)))
 		sets = append(sets, "approve_reason = NULL", "rejection_reason = NULL")

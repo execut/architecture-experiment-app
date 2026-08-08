@@ -62,9 +62,25 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return contract.ErrProductPriceExceeded
 	}
 
-	autoApprove := (params.Name == "Кот" || params.Name == "Собака") && params.Price <= 5000
+	status := contract.ProductStatusPending
+	var approveReason contract.ProductApproveReason
+	var rejectionReason contract.ProductRejectionReason
 
-	return s.productRepository.Create(ctx, params, autoApprove)
+	if containsFraudKeyword(params.Description) {
+		status = contract.ProductStatusRejected
+		rejectionReason = contract.ProductRejectionReasonAuto
+	} else if (params.Name == "Кот" || params.Name == "Собака") && params.Price <= 5000 {
+		status = contract.ProductStatusApproved
+		approveReason = contract.ProductApproveReasonAuto
+	}
+
+	return s.productRepository.Create(ctx, params, status, approveReason, rejectionReason)
+}
+
+func containsFraudKeyword(description string) bool {
+	lower := strings.ToLower(description)
+
+	return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -98,9 +114,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return contract.ErrProductPriceExceeded
 	}
 
-	resetModeration := (product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected) && nameChanged
+	autoReject := params.NewDescription != nil && containsFraudKeyword(*params.NewDescription)
 
-	return s.productRepository.Update(ctx, params, version, resetModeration)
+	resetModeration := !autoReject && (product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected) && nameChanged
+
+	return s.productRepository.Update(ctx, params, version, resetModeration, autoReject)
 }
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
 	if _, err := uuid.Parse(params.ProductID); err != nil {
@@ -165,6 +183,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
 	if params.ModeratorID == product.UserID {
 		return contract.ErrSelfModeration
+	}
+
+	if product.RejectionReason == contract.ProductRejectionReasonAuto {
+		return contract.ErrProductCannotBeApproved
 	}
 
 	if product.Status == contract.ProductStatusApproved {
