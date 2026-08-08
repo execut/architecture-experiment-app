@@ -123,6 +123,12 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 		return mapProductError(err)
 	}
 
+	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
+		domain.EventProductPriceChanged, "", "", "", "",
+	).WithPrice(product.Price())); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -331,10 +337,15 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 			Name:            event.Name(),
 			ApproveReason:   contract.ProductApproveReason(event.ApproveReason()),
 			RejectionReason: contract.ProductRejectionReason(event.RejectionReason()),
+			Price:           event.Price(),
 			Quantity:        event.Quantity(),
 		}
 
 		if event.EventType() == domain.EventProductQuantityChanged {
+			row.ID = ""
+		}
+
+		if event.EventType() == domain.EventProductPriceChanged {
 			row.ID = ""
 		}
 

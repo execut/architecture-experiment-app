@@ -17,6 +17,7 @@ type eventPayload struct {
 	Name            string `json:"name"`
 	ApproveReason   string `json:"approve_reason"`
 	RejectionReason string `json:"rejection_reason"`
+	Price           uint64 `json:"price"`
 	Quantity        uint64 `json:"quantity"`
 }
 
@@ -165,6 +166,7 @@ func (r *ProductRepository) SaveEvent(ctx context.Context, productID string, eve
 		Name:            event.Name(),
 		ApproveReason:   event.ApproveReason(),
 		RejectionReason: event.RejectionReason(),
+		Price:           event.Price(),
 		Quantity:        event.Quantity(),
 	})
 	if err != nil {
@@ -205,7 +207,7 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 			return nil, err
 		}
 
-		events = append(events, domain.RestoreEvent(id, eventType, p.ModeratorID, p.Name, p.ApproveReason, p.RejectionReason, p.Quantity))
+		events = append(events, domain.RestoreEvent(id, eventType, p.ModeratorID, p.Name, p.ApproveReason, p.RejectionReason, p.Price, p.Quantity))
 	}
 
 	return events, rows.Err()
