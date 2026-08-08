@@ -34,6 +34,7 @@ type productRepositoryContract interface {
 	Restore(ctx context.Context, productID string, version int) error
 	Block(ctx context.Context, productID string, version int) error
 	Unblock(ctx context.Context, productID string, version int) error
+	ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error)
 }
 
 type ProductRepository struct {
@@ -575,4 +576,58 @@ func (r *ProductRepository) Unblock(ctx context.Context, productID string, versi
 	}
 
 	return tx.Commit(ctx)
+}
+
+func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error) {
+	stats := contract.ModerationStats{
+		PeriodStart: dateFrom,
+		PeriodEnd:   dateTo,
+	}
+
+	args := []any{}
+	conditions := ""
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		conditions += fmt.Sprintf(" AND created_at >= $%d", len(args))
+	}
+	if dateTo != "" {
+		args = append(args, dateTo)
+		conditions += fmt.Sprintf(" AND created_at <= $%d", len(args))
+	}
+
+	if err := r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM product WHERE TRUE`+conditions, args...).Scan(&stats.TotalCreated); err != nil {
+		return contract.ModerationStats{}, err
+	}
+
+	approveArgs := []any{contract.EventProductApproved}
+	approveConditions := ""
+	if dateFrom != "" {
+		approveArgs = append(approveArgs, dateFrom)
+		approveConditions += fmt.Sprintf(" AND created_at >= $%d", len(approveArgs))
+	}
+	if dateTo != "" {
+		approveArgs = append(approveArgs, dateTo)
+		approveConditions += fmt.Sprintf(" AND created_at <= $%d", len(approveArgs))
+	}
+
+	if err := r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM event WHERE event = $1`+approveConditions, approveArgs...).Scan(&stats.TotalApproved); err != nil {
+		return contract.ModerationStats{}, err
+	}
+
+	rejectArgs := []any{contract.EventProductRejected}
+	rejectConditions := ""
+	if dateFrom != "" {
+		rejectArgs = append(rejectArgs, dateFrom)
+		rejectConditions += fmt.Sprintf(" AND created_at >= $%d", len(rejectArgs))
+	}
+	if dateTo != "" {
+		rejectArgs = append(rejectArgs, dateTo)
+		rejectConditions += fmt.Sprintf(" AND created_at <= $%d", len(rejectArgs))
+	}
+
+	if err := r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM event WHERE event = $1`+rejectConditions, rejectArgs...).Scan(&stats.TotalRejected); err != nil {
+		return contract.ModerationStats{}, err
+	}
+
+	return stats, nil
 }
