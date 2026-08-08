@@ -234,6 +234,9 @@ func (p *Product) AutoApprove() error {
 	if p.name != "Кот" && p.name != "Собака" {
 		return nil
 	}
+	if p.price > 5000 {
+		return nil
+	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductAutoApproved{ApproveReason: ApproveReasonAuto}))
 
