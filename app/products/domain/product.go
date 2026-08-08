@@ -35,6 +35,11 @@ type Product struct {
 	version         int
 }
 
+// normalizeName убирает лишние пробелы в названии.
+func normalizeName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
+}
+
 func NewProduct(id, userID, name string) (*Product, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return nil, ErrInvalidProductID
@@ -44,7 +49,8 @@ func NewProduct(id, userID, name string) (*Product, error) {
 		return nil, ErrInvalidUserID
 	}
 
-	if strings.TrimSpace(name) == "" {
+	name = normalizeName(name)
+	if name == "" {
 		return nil, ErrProductNameRequired
 	}
 
@@ -88,11 +94,13 @@ func (p *Product) Version() int {
 // Rename обновляет название товара с проверкой изменения и инкрементом версии.
 // Если товар был одобрен, он возвращается на повторную модерацию.
 func (p *Product) Rename(newName string) error {
+	newName = normalizeName(newName)
+
 	if p.name == newName {
 		return ErrProductNameNotChanged
 	}
 
-	if strings.TrimSpace(newName) == "" {
+	if newName == "" {
 		return ErrProductNameRequired
 	}
 
