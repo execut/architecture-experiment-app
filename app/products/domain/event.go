@@ -16,6 +16,7 @@ type ProductCreated struct {
 	ProductID string
 	Name      string
 	Category  string
+	Price     uint64
 }
 
 type ProductUpdated struct {
