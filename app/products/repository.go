@@ -22,6 +22,7 @@ type productRepositoryContract interface {
 	Approve(ctx context.Context, productID string, name string, moderatorID string, version int) error
 	Reject(ctx context.Context, productID string, name string, moderatorID string, version int) error
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
+	Pending(ctx context.Context) ([]contract.Product, error)
 }
 
 type ProductRepository struct {
@@ -261,4 +262,25 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
 	}
 
 	return history, rows.Err()
+}
+
+func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at`, contract.ProductStatusPending)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []contract.Product
+	for rows.Next() {
+		var product contract.Product
+
+		if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status); err != nil {
+			return nil, err
+		}
+
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
 }
