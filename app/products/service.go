@@ -308,16 +308,12 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	if params.Status == "" {
-		products, err := s.products.ListAll(ctx)
-		if err != nil {
-			return nil, mapProductError(err)
-		}
-
-		return s.toContractProducts(products), nil
+	products, err := s.products.ListFiltered(ctx, string(params.Status), params.Category)
+	if err != nil {
+		return nil, mapProductError(err)
 	}
 
-	return s.listProductsByStatus(ctx, string(params.Status))
+	return s.toContractProducts(products), nil
 }
 
 func (s *Service) toContractProducts(products []*domain.Product) []contract.Product {

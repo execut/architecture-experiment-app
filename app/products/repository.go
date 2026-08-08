@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -85,6 +86,29 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product`,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return scanProducts(rows)
+}
+
+func (r *ProductRepository) ListFiltered(ctx context.Context, status, category string) ([]*domain.Product, error) {
+	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version FROM product WHERE 1 = 1`
+	args := make([]any, 0)
+
+	if status != "" {
+		args = append(args, status)
+		query += fmt.Sprintf(` AND status = $%d`, len(args))
+	}
+
+	if category != "" {
+		args = append(args, category)
+		query += fmt.Sprintf(` AND category = $%d`, len(args))
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
