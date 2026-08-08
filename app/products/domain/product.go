@@ -215,6 +215,12 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 	return nil
 }
 
+func (p *Product) Block() error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductBlocked{}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
 }
@@ -292,6 +298,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 	case ProductQuantityUpdated:
 		updated := event.Payload().(ProductQuantityUpdated)
 		p.quantity = updated.Quantity
+		p.version = event.Version()
+	case ProductBlocked:
+		p.status = StatusBlocked
 		p.version = event.Version()
 	}
 }
