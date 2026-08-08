@@ -9,6 +9,7 @@ const (
 	EventProductDeleted = "product_deleted"
 	EventProductRestored = "product_restored"
 	EventProductPriceChanged = "product_price_changed"
+	EventProductQuantityChanged = "product_quantity_changed"
 )
 
 type ProductCreated struct {
@@ -56,4 +57,8 @@ type ProductRestored struct{}
 
 type ProductPriceUpdated struct {
 	Price uint64
+}
+
+type ProductQuantityUpdated struct {
+	Quantity uint64
 }

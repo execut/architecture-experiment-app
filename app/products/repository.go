@@ -141,6 +141,12 @@ func (r *postgresRepository) Load(ctx context.Context, product *domain.Product) 
 				return err
 			}
 			product.AddAndApplyEvent(pkgdomain.NewEvent(version, updated))
+		case domain.EventProductQuantityChanged:
+			var updated domain.ProductQuantityUpdated
+			if err := json.Unmarshal(payload, &updated); err != nil {
+				return err
+			}
+			product.AddAndApplyEvent(pkgdomain.NewEvent(version, updated))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -344,6 +350,8 @@ func eventName(payload interface{}) string {
 		return domain.EventProductRestored
 	case domain.ProductPriceUpdated:
 		return domain.EventProductPriceChanged
+	case domain.ProductQuantityUpdated:
+		return domain.EventProductQuantityChanged
 	}
 
 	return ""
