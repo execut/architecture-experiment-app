@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"architecture-bricks/app/products/domain"
 	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
@@ -462,6 +463,16 @@ func (r *postgresRepository) Statistics(ctx context.Context, dateFrom, dateTo st
 	}
 
 	return stats, nil
+}
+
+func (r *postgresRepository) LoadTimestamps(ctx context.Context, productID string) (string, string, error) {
+	var createdAt, updatedAt time.Time
+	err := r.pool.QueryRow(ctx, `SELECT MIN(created_at), MAX(created_at) FROM event WHERE entry_id = $1`, productID).Scan(&createdAt, &updatedAt)
+	if err != nil {
+		return "", "", err
+	}
+
+	return createdAt.Format(time.RFC3339), updatedAt.Format(time.RFC3339), nil
 }
 
 func eventName(payload interface{}) string {

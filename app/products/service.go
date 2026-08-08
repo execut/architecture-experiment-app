@@ -268,6 +268,14 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		return contract.Product{}, mapDomainError(err)
 	}
 
+	if params.IncludeTimestamps {
+		createdAt, updatedAt, err := s.repository.LoadTimestamps(ctx, params.ProductID)
+		if err != nil {
+			return contract.Product{}, err
+		}
+		product.SetTimestamps(createdAt, updatedAt)
+	}
+
 	return toContractProduct(product), nil
 }
 
@@ -298,6 +306,8 @@ func toContractProduct(product *domain.Product) contract.Product {
 		Quantity:        product.Quantity(),
 		LowStockThreshold: product.LowStockThreshold(),
 		Description:     product.Description(),
+		CreatedAt:       product.CreatedAt(),
+		UpdatedAt:       product.UpdatedAt(),
 	}
 }
 

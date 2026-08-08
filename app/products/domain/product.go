@@ -55,6 +55,8 @@ type Product struct {
 	version         int64
 	events          []pkgdomain.Event
 	persisted       bool
+	createdAt       string
+	updatedAt       string
 }
 
 var _ pkgdomain.Entity = (*Product)(nil)
@@ -126,6 +128,19 @@ func (p *Product) LowStockThreshold() uint64 {
 
 func (p *Product) Description() string {
 	return p.description
+}
+
+func (p *Product) SetTimestamps(createdAt, updatedAt string) {
+	p.createdAt = createdAt
+	p.updatedAt = updatedAt
+}
+
+func (p *Product) CreatedAt() string {
+	return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+	return p.updatedAt
 }
 
 func (p *Product) Persisted() bool {
