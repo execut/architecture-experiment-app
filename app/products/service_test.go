@@ -186,6 +186,114 @@ func TestServiceGetProduct(t *testing.T) {
     })
 }
 
+func TestServiceUpdateProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_update_product_name_then_name_updated", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   "Tea",
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("when_update_product_same_name_then_name_not_changed", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+        require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+    })
+
+    t.Run("when_update_missing_product_then_not_found", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+            Name:      "NewName",
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
+func TestServiceUpdateProductConcurrent(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    const goroutines = 10
+    var wg sync.WaitGroup
+    var mu sync.Mutex
+    successCount := 0
+    conflictCount := 0
+
+    for i := range goroutines {
+        wg.Add(1)
+        go func(idx int) {
+            defer wg.Done()
+
+            err := service.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      "Name-" + uuid.NewString(),
+            })
+
+            mu.Lock()
+            switch {
+            case err == nil:
+                successCount++
+            case assert.ErrorIs(t, err, contract.ErrProductAlreadyChanged):
+                conflictCount++
+            }
+            mu.Unlock()
+        }(i)
+    }
+
+    wg.Wait()
+
+    assert.GreaterOrEqual(t, successCount, 1)
+    assert.GreaterOrEqual(t, conflictCount, 1)
+    assert.Equal(t, goroutines, successCount+conflictCount)
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -193,7 +301,6 @@ func TestServiceStubMethods(t *testing.T) {
     service := newTestService(t, ctx)
 
     t.Run("when_call_stub_methods_then_no_error", func(t *testing.T) {
-        require.NoError(t, service.UpdateProduct(ctx, contract.UpdateProduct{}))
         require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{}))
         require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{}))
         require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{}))
