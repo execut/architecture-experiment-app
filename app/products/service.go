@@ -80,6 +80,20 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if params.IdempotencyKey != "" {
+        var keyExists bool
+        err := s.pool.QueryRow(ctx,
+            "SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)",
+            params.IdempotencyKey,
+        ).Scan(&keyExists)
+        if err != nil {
+            return err
+        }
+        if keyExists {
+            return nil
+        }
+    }
+
     var exists bool
     err := s.pool.QueryRow(ctx,
         "SELECT EXISTS(SELECT 1 FROM product WHERE id = $1)",
@@ -101,8 +115,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     _, err = s.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, created_at, updated_at, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         params.ProductID,
         params.Name,
         params.UserID,
@@ -115,6 +129,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         params.Description,
         time.Now(),
         time.Now(),
+        params.IdempotencyKey,
     )
     if err != nil {
         var pgErr *pgconn.PgError
