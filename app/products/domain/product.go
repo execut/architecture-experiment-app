@@ -13,6 +13,8 @@ var (
 	ErrProductNameRequired   = errors.New("product name is required")
 	ErrProductAlreadyExists  = errors.New("product already exists")
 	ErrProductNotFound       = errors.New("product not found")
+	ErrProductNameNotChanged = errors.New("product name has not changed")
+	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 // Product — агрегат товара.
@@ -64,6 +66,22 @@ func (p *Product) Status() string {
 
 func (p *Product) Version() int {
 	return p.version
+}
+
+// Rename обновляет название товара с проверкой изменения и инкрементом версии.
+func (p *Product) Rename(newName string) error {
+	if p.name == newName {
+		return ErrProductNameNotChanged
+	}
+
+	if strings.TrimSpace(newName) == "" {
+		return ErrProductNameRequired
+	}
+
+	p.name = newName
+	p.version++
+
+	return nil
 }
 
 // RestoreProduct восстанавливает товар из сохранённого состояния.

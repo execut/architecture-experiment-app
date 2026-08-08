@@ -48,13 +48,30 @@ func mapProductError(err error) error {
 		return contract.ErrProductAlreadyExists
 	case errors.Is(err, domain.ErrProductNotFound):
 		return contract.ErrProductNotFound
+	case errors.Is(err, domain.ErrProductNameNotChanged):
+		return contract.ErrProductNameNotChanged
+	case errors.Is(err, domain.ErrProductAlreadyChanged):
+		return contract.ErrProductAlreadyChanged
 	default:
         return err
     }
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
-    return nil
+	product, err := s.products.FindByID(ctx, params.ProductID)
+	if err != nil {
+		return mapProductError(err)
+	}
+
+	if err := product.Rename(params.Name); err != nil {
+		return mapProductError(err)
+	}
+
+	if err := s.products.Update(ctx, product); err != nil {
+		return mapProductError(err)
+	}
+
+	return nil
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
