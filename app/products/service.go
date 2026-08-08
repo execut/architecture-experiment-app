@@ -1,9 +1,10 @@
 package products
 
 import (
-    "context"
+	"context"
+	"strings"
 
-    "architecture-bricks/contract"
+	"architecture-bricks/contract"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,6 +38,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return contract.ErrInvalidUserID
 	}
 
+	params.Name = normalizeName(params.Name)
+
 	if params.Name == "" {
 		return contract.ErrProductNameRequired
 	}
@@ -54,6 +57,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 	if _, err := uuid.Parse(params.UserID); err != nil {
 		return contract.ErrInvalidUserID
 	}
+
+	params.Name = normalizeName(params.Name)
 
 	if params.Name == "" {
 		return contract.ErrProductNameRequired
@@ -174,4 +179,8 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
     return contract.ModerationStats{}, nil
+}
+
+func normalizeName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
 }
