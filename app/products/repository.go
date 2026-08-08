@@ -332,6 +332,10 @@ func (r *ProductRepository) History(ctx context.Context, productID string) ([]co
 		row.Price = p.Price
 		row.Quantity = p.Quantity
 
+		if row.Event == contract.EventProductPriceChanged || row.Event == contract.EventProductQuantityChanged {
+			row.ID = ""
+		}
+
 		history = append(history, row)
 	}
 
