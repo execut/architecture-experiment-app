@@ -41,8 +41,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    category, err := domain.NewCategory(params.Category)
+    if err != nil {
+        return err
+    }
+
     product := domain.NewProduct(productID)
-    product.Create(name, userID)
+    product.Create(name, userID, category)
 
     if product.ShouldAutoApprove() {
         product.AutoApprove(domain.ApproveReasonAuto)
@@ -238,9 +243,10 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     return contract.Product{
-        ID:            product.ID().String(),
-        Name:          product.Name().String(),
-        UserID:        product.UserID().String(),
+        ID:              product.ID().String(),
+        Name:            product.Name().String(),
+        UserID:          product.UserID().String(),
+        Category:        product.Category().String(),
         Status:          contract.ProductStatus(product.Status()),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -282,6 +288,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
             ID:              product.ID().String(),
             Name:            product.Name().String(),
             UserID:          product.UserID().String(),
+            Category:        product.Category().String(),
             Status:          contract.ProductStatus(product.Status()),
             ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -303,6 +310,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
             ID:              product.ID().String(),
             Name:            product.Name().String(),
             UserID:          product.UserID().String(),
+            Category:        product.Category().String(),
             Status:          contract.ProductStatus(product.Status()),
             ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -324,6 +332,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
             ID:              product.ID().String(),
             Name:            product.Name().String(),
             UserID:          product.UserID().String(),
+            Category:        product.Category().String(),
             Status:          contract.ProductStatus(product.Status()),
             ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),

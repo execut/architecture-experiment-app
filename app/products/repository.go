@@ -98,16 +98,16 @@ func rejectionReasonValue(product *domain.Product) *string {
 }
 
 func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*domain.Product, error) {
-    var name, userID, status string
+    var name, userID, category, status string
     var approveReason *string
     var rejectionReason *string
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, status, approve_reason, rejection_reason, version
+        SELECT name, user_id, category, status, approve_reason, rejection_reason, version
         FROM product
         WHERE id = $1`,
-        productID.String()).Scan(&name, &userID, &status, &approveReason, &rejectionReason, &version)
+        productID.String()).Scan(&name, &userID, &category, &status, &approveReason, &rejectionReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -115,7 +115,7 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
         return nil, err
     }
 
-    return r.buildProduct(productID.String(), name, userID, status, approveReason, rejectionReason, version)
+    return r.buildProduct(productID.String(), name, userID, category, status, approveReason, rejectionReason, version)
 }
 
 func (r *repository) List(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
@@ -132,7 +132,7 @@ func (r *repository) ListRejected(ctx context.Context) ([]*domain.Product, error
 
 func (r *repository) listByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     query := `
-        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
+        SELECT id, name, user_id, category, status, approve_reason, rejection_reason, version
         FROM product`
     args := []interface{}{}
     if status != "" {
@@ -148,16 +148,16 @@ func (r *repository) listByStatus(ctx context.Context, status domain.ProductStat
 
     var products []*domain.Product
     for rows.Next() {
-        var id, name, userID, rowStatus string
+        var id, name, userID, category, rowStatus string
         var approveReason *string
         var rejectionReason *string
         var version int
 
-        if err := rows.Scan(&id, &name, &userID, &rowStatus, &approveReason, &rejectionReason, &version); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &rowStatus, &approveReason, &rejectionReason, &version); err != nil {
             return nil, err
         }
 
-        product, err := r.buildProduct(id, name, userID, rowStatus, approveReason, rejectionReason, version)
+        product, err := r.buildProduct(id, name, userID, category, rowStatus, approveReason, rejectionReason, version)
         if err != nil {
             return nil, err
         }
@@ -168,7 +168,7 @@ func (r *repository) listByStatus(ctx context.Context, status domain.ProductStat
     return products, rows.Err()
 }
 
-func (r *repository) buildProduct(id, name, userID, status string, approveReason, rejectionReason *string, version int) (*domain.Product, error) {
+func (r *repository) buildProduct(id, name, userID, category, status string, approveReason, rejectionReason *string, version int) (*domain.Product, error) {
     productID, err := domain.NewProductID(id)
     if err != nil {
         return nil, err
@@ -191,7 +191,12 @@ func (r *repository) buildProduct(id, name, userID, status string, approveReason
         return nil, err
     }
 
-    product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductCreated{Name: domainName, UserID: domainUserID}))
+    domainCategory, err := domain.NewCategory(category)
+    if err != nil {
+        return nil, err
+    }
+
+    product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductCreated{Name: domainName, UserID: domainUserID, Category: domainCategory}))
 
     if approveReason != nil {
         reason, err := domain.NewApproveReason(*approveReason)
@@ -222,9 +227,9 @@ func (r *repository) buildProduct(id, name, userID, status string, approveReason
 
 func (r *repository) insertProduct(ctx context.Context, tx pgx.Tx, product *domain.Product, event eventdomain.Event) error {
     _, err := tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, version)
-        VALUES ($1, $2, $3, 'pending', $4)`,
-        product.ID().String(), product.Name().String(), product.UserID().String(), event.Version().Value())
+        INSERT INTO product (id, name, user_id, category, status, version)
+        VALUES ($1, $2, $3, $4, 'pending', $5)`,
+        product.ID().String(), product.Name().String(), product.UserID().String(), product.Category().String(), event.Version().Value())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
