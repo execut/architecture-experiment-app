@@ -72,7 +72,25 @@ func (p *Product) UpdateName(name Name) error {
 }
 
 func (p *Product) UpdatePrice(price Price) {
+    if priceJumpOver30Percent(p.price.Value(), price.Value()) {
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
+    }
+
     p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductPriceChanged{Price: price}))
+}
+
+func priceJumpOver30Percent(oldPrice, newPrice uint64) bool {
+    if oldPrice == 0 {
+        return newPrice > 0
+    }
+
+    if newPrice > oldPrice {
+        return float64(newPrice-oldPrice)/float64(oldPrice) > 0.3
+    }
+
+    return float64(oldPrice-newPrice)/float64(oldPrice) > 0.3
 }
 
 func (p *Product) UpdateCategory(category Category) {
