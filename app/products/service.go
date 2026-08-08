@@ -273,7 +273,11 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     reason := domain.RejectionReasonModerator
     if params.Reason != "" {
-        if len([]rune(params.Reason)) < 10 {
+        isRepeat := s.isRepeatRejection(ctx, productID)
+        if isRepeat && len([]rune(params.Reason)) < 50 {
+            return contract.ErrSecondRejectReasonTooShort
+        }
+        if !isRepeat && len([]rune(params.Reason)) < 10 {
             return contract.ErrRejectReasonTooShort
         }
         reason = domain.RejectionReason(params.Reason)
@@ -424,6 +428,21 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     return result, nil
+}
+
+func (s *Service) isRepeatRejection(ctx context.Context, productID domain.ProductID) bool {
+    records, err := s.repository.History(ctx, productID, "", "", "")
+    if err != nil {
+        return false
+    }
+
+    for _, record := range records {
+        if record.Event == "product_rejected" {
+            return true
+        }
+    }
+
+    return false
 }
 
 func (s *Service) mapErr(err error) error {
