@@ -33,14 +33,6 @@ func TestService_StubMethods(t *testing.T) {
         require.NoError(t, err)
     })
 
-    t.Run("when_delete_product_then_no_error", func(t *testing.T) {
-        t.Parallel()
-
-        err := s.DeleteProduct(ctx, contract.DeleteProduct{})
-
-        require.NoError(t, err)
-    })
-
     t.Run("when_restore_product_then_no_error", func(t *testing.T) {
         t.Parallel()
 

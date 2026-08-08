@@ -25,6 +25,7 @@ type ProductRepository interface {
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
     History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
     Pending(ctx context.Context) ([]contract.Product, error)
+    Delete(ctx context.Context, productID string, version int) error
 }
 
 var _ ProductRepository = (*postgresProductRepository)(nil)
@@ -208,7 +209,25 @@ func (r *postgresProductRepository) History(ctx context.Context, productID strin
     return result, rows.Err()
 }
 
-// Pending возвращает список товаров, ожидающих модерации (статус pending).
+// Delete переводит товар в статус deleted (мягкое удаление). Обновление
+// выполняется с проверкой версии (оптимистичная блокировка).
+func (r *postgresProductRepository) Delete(ctx context.Context, productID string, version int) error {
+    tag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET status = $1, deleted_at = NOW(), version = version + 1, updated_at = NOW()
+        WHERE id = $2 AND version = $3`,
+        contract.ProductStatusDeleted, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
 func (r *postgresProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, status,

@@ -729,3 +729,115 @@ func TestService_ProductNameNormalization(t *testing.T) {
         require.Equal(t, "Green Tea", updatedName)
     })
 }
+
+func TestService_DeleteProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_invalid_product_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: "not-a-uuid",
+            UserID:    uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
+    t.Run("when_invalid_user_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: uuid.NewString(),
+            UserID:    "not-a-uuid",
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidUserID)
+    })
+
+    t.Run("when_product_not_found_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+        err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_already_deleted_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusDeleted}, 1, nil)
+
+        err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+    })
+
+    t.Run("when_delete_conflict_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Delete(gomock.Any(), productID, 1).Return(contract.ErrProductAlreadyChanged)
+
+        err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
+    })
+
+    t.Run("when_product_deleted_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Delete(gomock.Any(), productID, 1).Return(nil)
+
+        err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+    })
+}
