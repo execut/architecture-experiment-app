@@ -373,6 +373,21 @@ func TestServiceRejectProduct(t *testing.T) {
         require.Equal(t, contract.ProductStatusRejected, product.Status)
         require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
     })
+
+    t.Run("when_reject_already_rejected_product_then_error_and_history_unchanged", func(t *testing.T) {
+        historyBefore, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+
+        historyAfter, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, historyBefore, historyAfter)
+    })
 }
 
 func TestServiceAutoApproveProduct(t *testing.T) {
