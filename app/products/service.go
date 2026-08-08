@@ -61,8 +61,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
+    description, err := domain.NewDescription(params.Description)
+    if err != nil {
+        return err
+    }
+
     product := domain.NewProduct(productID)
-    product.Create(name, userID, category, price, quantity, lowStockThreshold)
+    product.Create(name, userID, category, price, quantity, lowStockThreshold, description)
 
     if params.RequirePriceQuantity {
         if err := product.ValidatePriceQuantity(); err != nil {
@@ -365,6 +370,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         Price:            product.Price().Value(),
         Quantity:         product.Quantity().Value(),
         LowStockThreshold: product.LowStockThreshold().Value(),
+        Description:       product.Description().String(),
         Status:          contract.ProductStatus(product.Status()),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -422,6 +428,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
             Price:           product.Price().Value(),
             Quantity:        product.Quantity().Value(),
             LowStockThreshold: product.LowStockThreshold().Value(),
+            Description:       product.Description().String(),
             Status:          contract.ProductStatus(product.Status()),
             ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -447,6 +454,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
             Price:           product.Price().Value(),
             Quantity:        product.Quantity().Value(),
             LowStockThreshold: product.LowStockThreshold().Value(),
+            Description:       product.Description().String(),
             Status:          contract.ProductStatus(product.Status()),
             ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -480,6 +488,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
             Price:           product.Price().Value(),
             Quantity:        product.Quantity().Value(),
             LowStockThreshold: product.LowStockThreshold().Value(),
+            Description:       product.Description().String(),
             Status:          contract.ProductStatus(product.Status()),
             ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
@@ -505,6 +514,7 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
             Price:           product.Price().Value(),
             Quantity:        product.Quantity().Value(),
             LowStockThreshold: product.LowStockThreshold().Value(),
+            Description:       product.Description().String(),
             Status:          contract.ProductStatus(product.Status()),
             ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),

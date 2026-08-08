@@ -35,6 +35,7 @@ type Product struct {
     price           Price
     quantity        Quantity
     lowStockThreshold LowStockThreshold
+    description     Description
     status          ProductStatus
     approveReason   ApproveReason
     rejectionReason RejectionReason
@@ -52,8 +53,8 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(name Name, userID UserID, category Category, price Price, quantity Quantity, lowStockThreshold LowStockThreshold) {
-    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold}))
+func (p *Product) Create(name Name, userID UserID, category Category, price Price, quantity Quantity, lowStockThreshold LowStockThreshold, description Description) {
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold, Description: description}))
 }
 
 func (p *Product) UpdateName(name Name) error {
@@ -168,6 +169,7 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.price = payload.Price
         p.quantity = payload.Quantity
         p.lowStockThreshold = payload.LowStockThreshold
+        p.description = payload.Description
         p.version = event.Version()
     case ProductUpdated:
         p.name = payload.Name
@@ -247,6 +249,10 @@ func (p *Product) Quantity() Quantity {
 
 func (p *Product) LowStockThreshold() LowStockThreshold {
     return p.lowStockThreshold
+}
+
+func (p *Product) Description() Description {
+    return p.description
 }
 
 func (p *Product) Status() ProductStatus {
