@@ -370,3 +370,115 @@ func TestService_ApproveProduct(t *testing.T) {
     })
 }
 
+func TestService_RejectProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_invalid_product_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   "not-a-uuid",
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
+    t.Run("when_invalid_moderator_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   uuid.NewString(),
+            ModeratorID: "not-a-uuid",
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidUserID)
+    })
+
+    t.Run("when_product_not_found_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_already_rejected_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusRejected}, 2, nil)
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+    })
+
+    t.Run("when_reject_conflict_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Reject(gomock.Any(), productID, 1).Return(contract.ErrProductAlreadyChanged)
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
+    })
+
+    t.Run("when_product_rejected_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Reject(gomock.Any(), productID, 1).Return(nil)
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+    })
+}
+

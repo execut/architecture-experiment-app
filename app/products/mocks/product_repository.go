@@ -100,6 +100,20 @@ func (mr *MockProductRepositoryMockRecorder) GetWithVersion(ctx, productID any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWithVersion", reflect.TypeOf((*MockProductRepository)(nil).GetWithVersion), ctx, productID)
 }
 
+// Reject mocks base method.
+func (m *MockProductRepository) Reject(ctx context.Context, productID string, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Reject", ctx, productID, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Reject indicates an expected call of Reject.
+func (mr *MockProductRepositoryMockRecorder) Reject(ctx, productID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reject", reflect.TypeOf((*MockProductRepository)(nil).Reject), ctx, productID, version)
+}
+
 // UpdateName mocks base method.
 func (m *MockProductRepository) UpdateName(ctx context.Context, productID string, version int, name string) error {
 	m.ctrl.T.Helper()

@@ -175,4 +175,25 @@ func TestService_CreateProduct_Integration(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductAlreadyApproved)
     })
+
+    t.Run("when_reject_product_then_rejected", func(t *testing.T) {
+        err := service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+    })
+
+    t.Run("when_reject_already_rejected_then_error", func(t *testing.T) {
+        err := service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+        require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+    })
 }

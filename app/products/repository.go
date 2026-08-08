@@ -19,6 +19,7 @@ type ProductRepository interface {
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID string, version int, name string) error
     Approve(ctx context.Context, productID string, version int) error
+    Reject(ctx context.Context, productID string, version int) error
 }
 
 var _ ProductRepository = (*postgresProductRepository)(nil)
@@ -111,6 +112,26 @@ func (r *postgresProductRepository) UpdateName(ctx context.Context, productID st
         UPDATE product
         SET name = $1, version = version + 1, updated_at = NOW()
         WHERE id = $2 AND version = $3`, name, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
+// Reject переводит товар в статус rejected с причиной отклонения Moderator.
+// Обновление выполняется с проверкой версии (оптимистичная блокировка).
+func (r *postgresProductRepository) Reject(ctx context.Context, productID string, version int) error {
+    tag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET status = $1, rejection_reason = $2, version = version + 1, updated_at = NOW()
+        WHERE id = $3 AND version = $4`,
+        contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, productID, version)
 
     if err != nil {
         return err
