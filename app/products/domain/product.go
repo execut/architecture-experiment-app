@@ -69,6 +69,8 @@ type Product struct {
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
+	createdAt       string
+	updatedAt       string
 	version         int64
 	events          []pkgdomain.Event
 }
@@ -91,7 +93,7 @@ func NewProduct(productID string, userID string) (*Product, error) {
 	}, nil
 }
 
-func LoadProduct(productID string, name string, userID string, category string, description string, price uint64, quantity uint64, lowStock uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int64) (*Product, error) {
+func LoadProduct(productID string, name string, userID string, category string, description string, price uint64, quantity uint64, lowStock uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, createdAt string, updatedAt string, version int64) (*Product, error) {
 	id, err := uuid.Parse(productID)
 	if err != nil {
 		return nil, ErrInvalidProductID
@@ -114,6 +116,8 @@ func LoadProduct(productID string, name string, userID string, category string, 
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
+		createdAt:       createdAt,
+		updatedAt:       updatedAt,
 		version:         version,
 	}, nil
 }
@@ -438,6 +442,14 @@ func (p *Product) Quantity() uint64 {
 
 func (p *Product) LowStockThreshold() uint64 {
 	return p.lowStock
+}
+
+func (p *Product) CreatedAt() string {
+	return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+	return p.updatedAt
 }
 
 func (p *Product) Status() ProductStatus {
