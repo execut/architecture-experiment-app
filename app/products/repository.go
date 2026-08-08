@@ -44,16 +44,17 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Product, error) {
 	var (
-		name    string
-		userID  string
-		status  string
-		version int
+		name          string
+		userID        string
+		status        string
+		approveReason *string
+		version       int
 	)
 
 	err := r.pool.QueryRow(ctx,
-		`SELECT name, user_id, status, version FROM product WHERE id = $1`,
+		`SELECT name, user_id, status, approve_reason, version FROM product WHERE id = $1`,
 		id,
-	).Scan(&name, &userID, &status, &version)
+	).Scan(&name, &userID, &status, &approveReason, &version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrProductNotFound
@@ -62,13 +63,18 @@ func (r *ProductRepository) FindByID(ctx context.Context, id string) (*domain.Pr
 		return nil, err
 	}
 
-	return domain.RestoreProduct(id, userID, name, status, version)
+	reason := ""
+	if approveReason != nil {
+		reason = *approveReason
+	}
+
+	return domain.RestoreProduct(id, userID, name, status, reason, version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-		product.Name(), product.ID(), product.Version()-1,
+		`UPDATE product SET name = $1, status = $2, approve_reason = $3, version = version + 1 WHERE id = $4 AND version = $5`,
+		product.Name(), product.Status(), product.ApproveReason(), product.ID(), product.Version()-1,
 	)
 	if err != nil {
 		return err

@@ -19,11 +19,12 @@ var (
 
 // Product — агрегат товара.
 type Product struct {
-	id      string
-	userID  string
-	name    string
-	status  string
-	version int
+	id             string
+	userID         string
+	name           string
+	status         string
+	approveReason  string
+	version        int
 }
 
 func NewProduct(id, userID, name string) (*Product, error) {
@@ -64,6 +65,10 @@ func (p *Product) Status() string {
 	return p.status
 }
 
+func (p *Product) ApproveReason() string {
+	return p.approveReason
+}
+
 func (p *Product) Version() int {
 	return p.version
 }
@@ -84,13 +89,23 @@ func (p *Product) Rename(newName string) error {
 	return nil
 }
 
+// Approve одобряет товар модератором.
+func (p *Product) Approve(moderatorID string) error {
+	p.status = "approved"
+	p.approveReason = "Moderator"
+	p.version++
+
+	return nil
+}
+
 // RestoreProduct восстанавливает товар из сохранённого состояния.
-func RestoreProduct(id, userID, name, status string, version int) (*Product, error) {
+func RestoreProduct(id, userID, name, status, approveReason string, version int) (*Product, error) {
 	return &Product{
-		id:      id,
-		userID:  userID,
-		name:    name,
-		status:  status,
-		version: version,
+		id:            id,
+		userID:        userID,
+		name:          name,
+		status:        status,
+		approveReason: approveReason,
+		version:       version,
 	}, nil
 }
