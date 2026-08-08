@@ -218,7 +218,7 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 		return contract.ErrProductAlreadyDeleted
 	}
 
-	return s.productRepository.Delete(ctx, params.ProductID, version)
+	return s.productRepository.Delete(ctx, params.ProductID, params.Reason, version)
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {

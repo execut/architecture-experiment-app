@@ -31,7 +31,7 @@ type productRepositoryContract interface {
 	Rejected(ctx context.Context) ([]contract.Product, error)
 	List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
 	Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error)
-	Delete(ctx context.Context, productID string, version int) error
+	Delete(ctx context.Context, productID string, reason string, version int) error
 	Restore(ctx context.Context, productID string, version int) error
 	Block(ctx context.Context, productID string, reason string, version int) error
 	Unblock(ctx context.Context, productID string, version int) error
@@ -593,8 +593,16 @@ func (r *ProductRepository) Search(ctx context.Context, query string, searchIn s
 	return products, rows.Err()
 }
 
-func (r *ProductRepository) Delete(ctx context.Context, productID string, version int) error {
-	tag, err := r.pool.Exec(ctx, `UPDATE product SET status = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+func (r *ProductRepository) Delete(ctx context.Context, productID string, reason string, version int) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	tag, err := tx.Exec(ctx, `UPDATE product SET status = $1, version = version + 1 WHERE id = $2 AND version = $3`,
 		contract.ProductStatusDeleted, productID, version)
 	if err != nil {
 		return err
@@ -604,7 +612,17 @@ func (r *ProductRepository) Delete(ctx context.Context, productID string, versio
 		return contract.ErrProductAlreadyChanged
 	}
 
-	return nil
+	payload, err := json.Marshal(eventPayload{Reason: reason})
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(), productID, contract.EventProductDeleted, payload); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (r *ProductRepository) Restore(ctx context.Context, productID string, version int) error {
