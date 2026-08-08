@@ -325,6 +325,21 @@ func TestServiceApproveProduct(t *testing.T) {
         require.Equal(t, contract.ProductStatusApproved, product.Status)
         require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
     })
+
+    t.Run("when_approve_already_approved_product_then_error_and_history_unchanged", func(t *testing.T) {
+        historyBefore, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductAlreadyApproved)
+
+        historyAfter, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, historyBefore, historyAfter)
+    })
 }
 
 func TestServiceRejectProduct(t *testing.T) {

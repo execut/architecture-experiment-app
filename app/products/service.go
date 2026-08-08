@@ -163,15 +163,20 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     }()
 
     var name string
+    var status contract.ProductStatus
     err = tx.QueryRow(ctx,
-        `SELECT name FROM product WHERE id = $1`,
+        `SELECT name, status FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&name)
+    ).Scan(&name, &status)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
     if err != nil {
         return err
+    }
+
+    if status == contract.ProductStatusApproved {
+        return contract.ErrProductAlreadyApproved
     }
 
     tag, err := tx.Exec(ctx,
