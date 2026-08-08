@@ -232,12 +232,17 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
+    approveReason := contract.ProductApproveReasonModerator
+    if params.Reason != "" {
+        approveReason = contract.ProductApproveReason(params.Reason)
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product
          SET status = $1, approve_reason = $2, updated_at = $3
          WHERE id = $4`,
         contract.ProductStatusApproved,
-        contract.ProductApproveReasonModerator,
+        approveReason,
         time.Now(),
         params.ProductID,
     )
@@ -251,7 +256,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     if err := s.recordEvent(ctx, params.ProductID, contract.EventProductApproved, map[string]any{
         "name":           name,
         "moderator_id":   params.ModeratorID,
-        "approve_reason": contract.ProductApproveReasonModerator,
+        "approve_reason": approveReason,
     }); err != nil {
         return err
     }
