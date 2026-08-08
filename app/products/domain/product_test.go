@@ -121,6 +121,42 @@ func TestProductApproveAlreadyApproved(t *testing.T) {
     })
 }
 
+func TestProductNameNormalization(t *testing.T) {
+    t.Parallel()
+
+    userID := uuid.NewString()
+
+    t.Run("when_create_with_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "  Coffee  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Coffee", product.Name)
+    })
+
+    t.Run("when_update_with_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.UpdateName("  Green   Tea  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Green Tea", product.Name)
+    })
+
+    t.Run("when_create_all_spaces_then_name_required", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "   ")
+
+        require.Nil(t, product)
+        require.ErrorIs(t, err, domain.ErrProductNameRequired)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

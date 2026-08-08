@@ -1,6 +1,8 @@
 package domain
 
 import (
+    "strings"
+
     "github.com/google/uuid"
 )
 
@@ -44,6 +46,7 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
         return nil, ErrInvalidUserID
     }
 
+    name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
     }
@@ -57,7 +60,12 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
     }, nil
 }
 
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
+}
+
 func (p *Product) UpdateName(name string) error {
+    name = normalizeName(name)
     if name == "" {
         return ErrProductNameRequired
     }
