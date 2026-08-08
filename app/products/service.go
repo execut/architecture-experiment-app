@@ -794,9 +794,21 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
     query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
     args := []any{params.ProductID}
+    argIdx := 1
     if params.EventType != "" {
-        query += ` AND event = $2`
+        argIdx++
+        query += ` AND event = $` + fmt.Sprint(argIdx)
         args = append(args, params.EventType)
+    }
+    if params.DateFrom != "" {
+        argIdx++
+        query += ` AND created_at >= $` + fmt.Sprint(argIdx) + `::date`
+        args = append(args, params.DateFrom)
+    }
+    if params.DateTo != "" {
+        argIdx++
+        query += ` AND created_at <= $` + fmt.Sprint(argIdx) + `::date`
+        args = append(args, params.DateTo)
     }
     query += ` ORDER BY created_at ASC`
 
