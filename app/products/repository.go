@@ -565,6 +565,13 @@ func parseHistoryRow(eventType string, payload []byte) (domain.HistoryRow, error
 			return row, err
 		}
 		row.Price = p.Price
+	case domain.EventProductBlocked:
+		var p domain.ProductBlocked
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return row, err
+		}
+		row.ModeratorID = p.ModeratorID
+		row.Reason = p.Reason
 	}
 
 	return row, nil

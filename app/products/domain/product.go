@@ -322,7 +322,7 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 	return nil
 }
 
-func (p *Product) Block(moderatorID string) error {
+func (p *Product) Block(moderatorID string, reason string) error {
 	if p.status == ProductStatusBlocked {
 		return ErrProductAlreadyBlocked
 	}
@@ -332,8 +332,11 @@ func (p *Product) Block(moderatorID string) error {
 		return ErrInvalidModeratorID
 	}
 
+	reason = strings.TrimSpace(reason)
+
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductBlocked{
 		ModeratorID: moderator.String(),
+		Reason:      reason,
 	}))
 
 	return nil

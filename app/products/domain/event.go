@@ -72,6 +72,7 @@ type ProductQuantityChanged struct {
 
 type ProductBlocked struct {
 	ModeratorID string
+	Reason      string
 }
 
 type ProductUnblocked struct {
@@ -87,4 +88,5 @@ type HistoryRow struct {
 	RejectionReason ProductRejectionReason
 	Quantity        uint64
 	Price           uint64
+	Reason          string
 }

@@ -170,7 +170,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 		return mapDomainError(err)
 	}
 
-	if err := product.Block(params.ModeratorID); err != nil {
+	if err := product.Block(params.ModeratorID, params.Reason); err != nil {
 		return mapDomainError(err)
 	}
 
@@ -306,6 +306,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
 			Quantity:        row.Quantity,
 			Price:           row.Price,
+			Reason:          row.Reason,
 		})
 	}
 
