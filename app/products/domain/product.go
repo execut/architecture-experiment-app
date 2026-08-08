@@ -22,6 +22,7 @@ var (
 	ErrProductNotBlocked       = errors.New("product not blocked")
 	ErrProductPriceRequired    = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
+	ErrProductNameTooLong      = errors.New("product name too long")
 )
 
 const (
@@ -61,6 +62,10 @@ func NewProduct(id, userID, name, category string, price, quantity, lowStock uin
 	name = normalizeName(name)
 	if name == "" {
 		return nil, ErrProductNameRequired
+	}
+
+	if len(name) > 200 {
+		return nil, ErrProductNameTooLong
 	}
 
 	if requirePriceQuantity {
