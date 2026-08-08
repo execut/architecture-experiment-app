@@ -136,9 +136,13 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 		return contract.ErrInvalidUserID
 	}
 
-	_, version, err := s.productRepository.Get(ctx, params.ProductID)
+	product, version, err := s.productRepository.Get(ctx, params.ProductID)
 	if err != nil {
 		return err
+	}
+
+	if product.Status == contract.ProductStatusDeleted {
+		return contract.ErrProductAlreadyDeleted
 	}
 
 	return s.productRepository.Delete(ctx, params.ProductID, version)
