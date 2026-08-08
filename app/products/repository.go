@@ -115,6 +115,47 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
         return nil, err
     }
 
+    return r.buildProduct(productID.String(), name, userID, status, approveReason, rejectionReason, version)
+}
+
+func (r *repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason, version
+        FROM product
+        WHERE status = 'pending'`)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []*domain.Product
+    for rows.Next() {
+        var id, name, userID, status string
+        var approveReason *string
+        var rejectionReason *string
+        var version int
+
+        if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
+            return nil, err
+        }
+
+        product, err := r.buildProduct(id, name, userID, status, approveReason, rejectionReason, version)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
+func (r *repository) buildProduct(id, name, userID, status string, approveReason, rejectionReason *string, version int) (*domain.Product, error) {
+    productID, err := domain.NewProductID(id)
+    if err != nil {
+        return nil, err
+    }
+
     product := domain.NewProduct(productID)
 
     ver, err := versiondomain.NewVersion(version)
@@ -140,7 +181,7 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
             return nil, err
         }
 
-        product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductApproved{Reason: reason}))
+        product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductApproved{Name: domainName, Reason: reason}))
     }
 
     if rejectionReason != nil {
@@ -149,7 +190,7 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
             return nil, err
         }
 
-        product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductRejected{Reason: reason}))
+        product.AddAndApplyEvent(eventdomain.NewEvent(ver, domain.ProductRejected{Name: domainName, Reason: reason}))
     }
 
     product.CleanEventList()

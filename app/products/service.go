@@ -213,7 +213,24 @@ func (s *Service) mapErr(err error) error {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.repository.ListPending(ctx)
+    if err != nil {
+        return nil, err
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, contract.Product{
+            ID:              product.ID().String(),
+            Name:            product.Name().String(),
+            UserID:          product.UserID().String(),
+            Status:          contract.ProductStatus(product.Status()),
+            ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
+            RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+        })
+    }
+
+    return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
