@@ -357,7 +357,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return s.productRepository.Pending(ctx)
+    return s.productRepository.Pending(ctx, params.Page, params.Limit)
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

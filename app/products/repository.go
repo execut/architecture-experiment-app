@@ -546,11 +546,22 @@ func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom s
     return stats, nil
 }
 
-func (r *ProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
-    rows, err := r.pool.Query(ctx,
-        `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at ASC`,
-        contract.ProductStatusPending,
-    )
+func (r *ProductRepository) Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error) {
+    query := `SELECT id, name, user_id, status FROM product WHERE status = $1 ORDER BY created_at ASC`
+
+    var args []interface{}
+    args = append(args, contract.ProductStatusPending)
+
+    if limit > 0 {
+        args = append(args, limit)
+        query += ` LIMIT $` + strconv.Itoa(len(args))
+
+        offset := (page - 1) * limit
+        args = append(args, offset)
+        query += ` OFFSET $` + strconv.Itoa(len(args))
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
