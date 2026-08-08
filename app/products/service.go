@@ -618,12 +618,12 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         query += " WHERE " + strings.Join(conditions, " AND ")
     }
 
-    if params.SortBy == "price" {
+    if params.SortBy == "price" || params.SortBy == "created_at" {
         order := "ASC"
         if strings.ToLower(params.SortOrder) == "desc" {
             order = "DESC"
         }
-        query += " ORDER BY price " + order
+        query += " ORDER BY " + params.SortBy + " " + order
     }
 
     rows, err := s.pool.Query(ctx, query, args...)
