@@ -249,3 +249,49 @@ func TestService_CreateProduct_AutoApproveIntegration(t *testing.T) {
         })
     }
 }
+
+func TestService_ProductHistory_Integration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "Coffee"})
+    require.NoError(t, err)
+    err = service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "Tea"})
+    require.NoError(t, err)
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+    err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Len(t, history, 4)
+    for i := range history {
+        require.NotEmpty(t, history[i].ID)
+        history[i].ID = ""
+    }
+    require.Equal(t, []contract.ProductHistoryRow{
+        {Event: contract.EventProductCreated, Name: "Coffee"},
+        {Event: contract.EventProductUpdated, Name: "Tea"},
+        {Event: contract.EventProductApproved, ModeratorID: moderatorID, Name: "Tea", ApproveReason: contract.ProductApproveReasonModerator},
+        {Event: contract.EventProductRejected, ModeratorID: moderatorID, Name: "Tea", RejectionReason: contract.ProductRejectionReasonModerator},
+    }, history)
+}

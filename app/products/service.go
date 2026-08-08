@@ -106,7 +106,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    return s.productRepository.UpdateName(ctx, params.ProductID, version, params.Name)
+    err = s.productRepository.UpdateName(ctx, params.ProductID, version, params.Name)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+        Type:    contract.EventProductUpdated,
+        Payload: contract.ProductEventPayload{Name: params.Name},
+    })
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
@@ -127,7 +135,19 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
-    return s.productRepository.Approve(ctx, params.ProductID, version, contract.ProductApproveReasonModerator)
+    err = s.productRepository.Approve(ctx, params.ProductID, version, contract.ProductApproveReasonModerator)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+        Type: contract.EventProductApproved,
+        Payload: contract.ProductEventPayload{
+            Name:          product.Name,
+            ModeratorID:   params.ModeratorID,
+            ApproveReason: contract.ProductApproveReasonModerator,
+        },
+    })
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
@@ -148,7 +168,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
-    return s.productRepository.Reject(ctx, params.ProductID, version)
+    err = s.productRepository.Reject(ctx, params.ProductID, version)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+        Type: contract.EventProductRejected,
+        Payload: contract.ProductEventPayload{
+            Name:            product.Name,
+            ModeratorID:     params.ModeratorID,
+            RejectionReason: contract.ProductRejectionReasonModerator,
+        },
+    })
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {

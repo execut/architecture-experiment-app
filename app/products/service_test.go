@@ -300,6 +300,7 @@ func TestService_UpdateProduct(t *testing.T) {
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Name: "Coffee"}, 1, nil)
         repo.EXPECT().UpdateName(gomock.Any(), productID, 1, "Tea").Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
             ProductID: productID,
@@ -413,6 +414,7 @@ func TestService_ApproveProduct(t *testing.T) {
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
         repo.EXPECT().Approve(gomock.Any(), productID, 1, contract.ProductApproveReasonModerator).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.ApproveProduct(context.Background(), contract.ApproveProduct{
             ProductID:   productID,
@@ -525,6 +527,7 @@ func TestService_RejectProduct(t *testing.T) {
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
         repo.EXPECT().Reject(gomock.Any(), productID, 1).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.RejectProduct(context.Background(), contract.RejectProduct{
             ProductID:   productID,
