@@ -25,3 +25,5 @@ type ProductRejected struct {
     ModeratorID ModeratorID
     Reason      RejectionReason
 }
+
+type ProductDeleted struct{}
