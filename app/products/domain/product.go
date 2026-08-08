@@ -18,8 +18,9 @@ var (
 	ErrProductAlreadyApproved  = errors.New("product already approved")
 	ErrProductAlreadyRejected  = errors.New("product already rejected")
 	ErrProductAlreadyDeleted   = errors.New("product already deleted")
-	ErrProductNotDeleted       = errors.New("product not deleted")
-	ErrProductNotBlocked       = errors.New("product not blocked")
+	ErrProductNotDeleted      = errors.New("product not deleted")
+	ErrProductNotBlocked      = errors.New("product not blocked")
+	ErrProductBlocked         = errors.New("product blocked")
 	ErrProductPriceRequired    = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong     = errors.New("product name too long")
@@ -305,6 +306,10 @@ func (p *Product) Unblock() error {
 func (p *Product) Delete() error {
 	if p.status == "deleted" {
 		return ErrProductAlreadyDeleted
+	}
+
+	if p.status == "blocked" {
+		return ErrProductBlocked
 	}
 
 	p.status = "deleted"
