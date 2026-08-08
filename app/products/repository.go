@@ -209,12 +209,20 @@ func (r *ProductRepository) AddEvent(
     return err
 }
 
-func (r *ProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
-    rows, err := r.pool.Query(ctx,
-        `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity', payload->>'price'
-         FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
-        productID,
-    )
+func (r *ProductRepository) History(ctx context.Context, productID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
+    query := `SELECT id, event, payload->>'name', payload->>'moderator_id', payload->>'approve_reason', payload->>'rejection_reason', payload->>'quantity', payload->>'price'
+         FROM event WHERE entry_id = $1`
+
+    args := []interface{}{productID}
+
+    if eventType != "" {
+        args = append(args, eventType)
+        query += ` AND event = $` + strconv.Itoa(len(args))
+    }
+
+    query += ` ORDER BY created_at ASC`
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
