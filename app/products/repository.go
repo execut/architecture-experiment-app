@@ -146,11 +146,19 @@ func (r *repository) ListRejected(ctx context.Context) ([]*domain.Product, error
     return r.listByStatus(ctx, domain.ListFilter{Status: domain.ProductStatusRejected})
 }
 
-func (r *repository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
+func (r *repository) Search(ctx context.Context, query, searchIn string) ([]*domain.Product, error) {
+    where := `name ILIKE '%' || $1 || '%'`
+    switch searchIn {
+    case "description":
+        where = `description ILIKE '%' || $1 || '%'`
+    case "all":
+        where = `(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')`
+    }
+
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, approve_reason, rejection_reason, version
         FROM product
-        WHERE name ILIKE '%' || $1 || '%'`,
+        WHERE `+where,
         query)
     if err != nil {
         return nil, err

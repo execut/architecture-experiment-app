@@ -9,7 +9,7 @@ type Repository interface {
     List(ctx context.Context, filter ListFilter) ([]*Product, error)
     ListPending(ctx context.Context) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)
-    Search(ctx context.Context, query string) ([]*Product, error)
+    Search(ctx context.Context, query, searchIn string) ([]*Product, error)
     ModerationStats(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
 }
 
