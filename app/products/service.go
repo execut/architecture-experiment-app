@@ -77,6 +77,8 @@ func mapProductError(err error) error {
 		return contract.ErrProductAlreadyApproved
 	case errors.Is(err, domain.ErrProductAlreadyRejected):
 		return contract.ErrProductAlreadyRejected
+	case errors.Is(err, domain.ErrProductAlreadyDeleted):
+		return contract.ErrProductAlreadyDeleted
 	default:
         return err
     }
@@ -165,7 +167,9 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 		return mapProductError(err)
 	}
 
-	product.Delete()
+	if err := product.Delete(); err != nil {
+		return mapProductError(err)
+	}
 
 	if err := s.products.Update(ctx, product); err != nil {
 		return mapProductError(err)

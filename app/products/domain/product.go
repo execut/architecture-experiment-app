@@ -17,6 +17,7 @@ var (
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
+	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 const (
@@ -160,9 +161,15 @@ func (p *Product) AutoApprove() {
 }
 
 // Delete удаляет товар.
-func (p *Product) Delete() {
+func (p *Product) Delete() error {
+	if p.status == "deleted" {
+		return ErrProductAlreadyDeleted
+	}
+
 	p.status = "deleted"
 	p.version++
+
+	return nil
 }
 
 // RestoreProduct восстанавливает товар из сохранённого состояния.
