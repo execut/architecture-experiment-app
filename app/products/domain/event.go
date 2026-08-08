@@ -12,6 +12,8 @@ const (
 	EventProductQuantityChanged = "product_quantity_changed"
 	EventProductBlocked = "product_blocked"
 	EventProductUnblocked = "product_unblocked"
+	EventProductCategoryChanged = "product_category_changed"
+	EventProductDescriptionChanged = "product_description_changed"
 )
 
 type ProductCreated struct {
@@ -70,3 +72,11 @@ type ProductQuantityUpdated struct {
 type ProductBlocked struct{}
 
 type ProductUnblocked struct{}
+
+type ProductCategoryUpdated struct {
+	Category string
+}
+
+type ProductDescriptionUpdated struct {
+	Description string
+}
