@@ -17,6 +17,7 @@ var (
 	ErrProductNameNotChanged = errors.New("product name has not changed")
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
+	ErrProductAlreadyRejected = errors.New("product already rejected")
 )
 
 type ProductStatus string
@@ -112,6 +113,10 @@ func (p *Product) Approve(moderatorID string) error {
 }
 
 func (p *Product) Reject(moderatorID string) error {
+	if p.status == StatusRejected {
+		return ErrProductAlreadyRejected
+	}
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
 		ModeratorID:     moderatorID,
 		RejectionReason: RejectionReasonModerator,
