@@ -76,6 +76,26 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 	}
 	defer rows.Close()
 
+	return scanProducts(rows)
+}
+
+func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, status, approve_reason, rejection_reason, version FROM product`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return scanProducts(rows)
+}
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
 	products := make([]*domain.Product, 0)
 	for rows.Next() {
 		product, err := scanProduct(rows)
@@ -87,10 +107,6 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 	}
 
 	return products, rows.Err()
-}
-
-type rowScanner interface {
-	Scan(dest ...any) error
 }
 
 func scanProduct(scanner rowScanner) (*domain.Product, error) {

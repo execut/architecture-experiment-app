@@ -231,6 +231,27 @@ func (s *Service) listProductsByStatus(ctx context.Context, status string) ([]co
 		return nil, mapProductError(err)
 	}
 
+	return s.toContractProducts(products), nil
+}
+
+func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
+	return s.listProductsByStatus(ctx, "rejected")
+}
+
+func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
+	if params.Status == "" {
+		products, err := s.products.ListAll(ctx)
+		if err != nil {
+			return nil, mapProductError(err)
+		}
+
+		return s.toContractProducts(products), nil
+	}
+
+	return s.listProductsByStatus(ctx, string(params.Status))
+}
+
+func (s *Service) toContractProducts(products []*domain.Product) []contract.Product {
 	result := make([]contract.Product, 0, len(products))
 	for _, product := range products {
 		result = append(result, contract.Product{
@@ -243,15 +264,7 @@ func (s *Service) listProductsByStatus(ctx context.Context, status string) ([]co
 		})
 	}
 
-	return result, nil
-}
-
-func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-	return s.listProductsByStatus(ctx, "rejected")
-}
-
-func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+	return result
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
