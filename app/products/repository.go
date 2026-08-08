@@ -273,6 +273,50 @@ func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, er
 	return products, nil
 }
 
+func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus) ([]domain.Product, error) {
+	query := `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product`
+	args := []interface{}{}
+	if status != "" {
+		query += ` WHERE status = $1`
+		args = append(args, string(status))
+	}
+	query += ` ORDER BY created_at`
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []domain.Product
+	for rows.Next() {
+		var id, name, userID, statusStr string
+		var approveReason, rejectionReason *string
+		if err := rows.Scan(&id, &name, &userID, &statusStr, &approveReason, &rejectionReason); err != nil {
+			return nil, err
+		}
+
+		product, err := domain.NewProduct(id)
+		if err != nil {
+			return nil, err
+		}
+		product.RestoreState(name, userID, domain.ProductStatus(statusStr), domain.ProductApproveReason(deref(approveReason)), domain.ProductRejectionReason(deref(rejectionReason)), 1)
+		products = append(products, *product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
+func deref(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
 func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.ProductCreated:

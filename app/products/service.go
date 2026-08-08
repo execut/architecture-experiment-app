@@ -222,7 +222,17 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+	products, err := s.repository.List(ctx, domain.ProductStatus(params.Status))
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]contract.Product, 0, len(products))
+	for i := range products {
+		result = append(result, toContractProduct(&products[i]))
+	}
+
+	return result, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
