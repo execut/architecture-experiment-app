@@ -478,6 +478,22 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
+    var status contract.ProductStatus
+    err := s.pool.QueryRow(ctx,
+        `SELECT status FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&status)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    if status == contract.ProductStatusDeleted {
+        return contract.ErrProductAlreadyDeleted
+    }
+
     tag, err := s.pool.Exec(ctx,
         `UPDATE product
          SET status = $1, blocked_at = $2, updated_at = $2
