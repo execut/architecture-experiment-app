@@ -43,14 +43,14 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
         return err
     }
 
-    if err := r.addEvent(ctx, product.ID, domain.EventProductCreated, eventPayload{Name: product.Name}); err != nil {
+    if err := r.AddEvent(ctx, product.ID, domain.EventProductCreated, map[string]string{"name": product.Name}); err != nil {
         return err
     }
 
     if product.ApproveReason == domain.ProductApproveReasonAuto {
-        if err := r.addEvent(ctx, product.ID, domain.EventProductAutoApproved, eventPayload{
-            Name:          product.Name,
-            ApproveReason: string(product.ApproveReason),
+        if err := r.AddEvent(ctx, product.ID, domain.EventProductAutoApproved, map[string]string{
+            "name":           product.Name,
+            "approve_reason": string(product.ApproveReason),
         }); err != nil {
             return err
         }
@@ -59,12 +59,7 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
     return nil
 }
 
-type eventPayload struct {
-    Name          string `json:"name"`
-    ApproveReason string `json:"approve_reason"`
-}
-
-func (r *ProductRepository) addEvent(ctx context.Context, productID string, event domain.ProductEventType, payload eventPayload) error {
+func (r *ProductRepository) AddEvent(ctx context.Context, productID string, event domain.ProductEventType, payload map[string]string) error {
     payloadJSON, err := json.Marshal(payload)
     if err != nil {
         return err
@@ -126,7 +121,7 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
 func (r *ProductRepository) LoadEvents(ctx context.Context, productID string) ([]domain.ProductEvent, error) {
     rows, err := r.pool.Query(
         ctx,
-        `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`,
+        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`,
         productID,
     )
     if err != nil {
@@ -136,21 +131,25 @@ func (r *ProductRepository) LoadEvents(ctx context.Context, productID string) ([
 
     var events []domain.ProductEvent
     for rows.Next() {
+        var eventID string
         var eventType domain.ProductEventType
         var payloadJSON []byte
-        if err := rows.Scan(&eventType, &payloadJSON); err != nil {
+        if err := rows.Scan(&eventID, &eventType, &payloadJSON); err != nil {
             return nil, err
         }
 
-        var payload eventPayload
+        var payload map[string]string
         if err := json.Unmarshal(payloadJSON, &payload); err != nil {
             return nil, err
         }
 
         events = append(events, domain.ProductEvent{
-            Event:         eventType,
-            Name:          payload.Name,
-            ApproveReason: domain.ProductApproveReason(payload.ApproveReason),
+            ID:              eventID,
+            Event:           eventType,
+            Name:            payload["name"],
+            ApproveReason:   domain.ProductApproveReason(payload["approve_reason"]),
+            RejectionReason: domain.ProductRejectionReason(payload["rejection_reason"]),
+            ModeratorID:     payload["moderator_id"],
         })
     }
 
