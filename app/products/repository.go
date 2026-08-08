@@ -276,6 +276,24 @@ func (r *ProductRepository) Block(ctx context.Context, productID string, version
     return nil
 }
 
+func (r *ProductRepository) Unblock(ctx context.Context, productID string, version int) error {
+    tag, err := r.pool.Exec(ctx,
+        `UPDATE product SET status = $1, blocked_at = NULL, version = version + 1 WHERE id = $2 AND version = $3`,
+        contract.ProductStatusPending,
+        productID,
+        version,
+    )
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func (r *ProductRepository) Delete(ctx context.Context, productID string, version int) error {
     tag, err := r.pool.Exec(ctx,
         `UPDATE product SET status = $1, deleted_at = NOW(), version = version + 1 WHERE id = $2 AND version = $3`,
