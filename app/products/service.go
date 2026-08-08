@@ -109,7 +109,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return s.mapErr(err)
     }
 
-    if err := product.Approve(domain.ApproveReasonModerator); err != nil {
+    moderatorID, err := domain.NewModeratorID(params.ModeratorID)
+    if err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if err := product.Approve(moderatorID, domain.ApproveReasonModerator); err != nil {
         return s.mapErr(err)
     }
 
@@ -135,7 +140,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return s.mapErr(err)
     }
 
-    if err := product.Reject(domain.RejectionReasonModerator); err != nil {
+    moderatorID, err := domain.NewModeratorID(params.ModeratorID)
+    if err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if err := product.Reject(moderatorID, domain.RejectionReasonModerator); err != nil {
         return s.mapErr(err)
     }
 
@@ -232,7 +242,9 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     rows := make([]contract.ProductHistoryRow, 0, len(records))
     for _, record := range records {
         rows = append(rows, contract.ProductHistoryRow{
+            ID:              record.ID,
             Event:           contract.ProductEvent(record.Event),
+            ModeratorID:     record.ModeratorID.String(),
             Name:            record.Name.String(),
             ApproveReason:   contract.ProductApproveReason(record.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(record.RejectionReason),

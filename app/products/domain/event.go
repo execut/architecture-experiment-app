@@ -10,7 +10,9 @@ type ProductUpdated struct {
 }
 
 type ProductApproved struct {
-    Reason ApproveReason
+    Name        Name
+    ModeratorID ModeratorID
+    Reason      ApproveReason
 }
 
 type ProductAutoApproved struct {
@@ -19,5 +21,7 @@ type ProductAutoApproved struct {
 }
 
 type ProductRejected struct {
-    Reason RejectionReason
+    Name        Name
+    ModeratorID ModeratorID
+    Reason      RejectionReason
 }

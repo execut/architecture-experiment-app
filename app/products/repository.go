@@ -210,7 +210,7 @@ func eventName(event eventdomain.Event) string {
 
 func (r *repository) History(ctx context.Context, productID domain.ProductID) ([]domain.HistoryRecord, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT event, payload
+        SELECT id, event, payload
         FROM event
         WHERE entry_id = $1
         ORDER BY created_at, id`,
@@ -222,13 +222,14 @@ func (r *repository) History(ctx context.Context, productID domain.ProductID) ([
 
     var records []domain.HistoryRecord
     for rows.Next() {
+        var eventID string
         var eventName string
         var payload []byte
-        if err := rows.Scan(&eventName, &payload); err != nil {
+        if err := rows.Scan(&eventID, &eventName, &payload); err != nil {
             return nil, err
         }
 
-        record, err := r.mapHistoryRecord(eventName, payload)
+        record, err := r.mapHistoryRecord(eventID, eventName, payload)
         if err != nil {
             return nil, err
         }
@@ -239,20 +240,54 @@ func (r *repository) History(ctx context.Context, productID domain.ProductID) ([
     return records, rows.Err()
 }
 
-func (r *repository) mapHistoryRecord(eventName string, payload []byte) (domain.HistoryRecord, error) {
-    record := domain.HistoryRecord{Event: eventName}
+func (r *repository) mapHistoryRecord(eventID string, eventName string, payload []byte) (domain.HistoryRecord, error) {
+    record := domain.HistoryRecord{ID: eventID, Event: eventName}
 
     switch eventName {
     case "product_created":
         var data struct {
-            Name   string
-            UserID string
+            Name string
         }
         if err := json.Unmarshal(payload, &data); err != nil {
             return record, err
         }
 
         record.Name, _ = domain.NewName(data.Name)
+    case "product_updated":
+        var data struct {
+            Name string
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Name, _ = domain.NewName(data.Name)
+    case "product_approved":
+        var data struct {
+            Name        string
+            ModeratorID string
+            Reason      string
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Name, _ = domain.NewName(data.Name)
+        record.ModeratorID, _ = domain.NewModeratorID(data.ModeratorID)
+        record.ApproveReason, _ = domain.NewApproveReason(data.Reason)
+    case "product_rejected":
+        var data struct {
+            Name        string
+            ModeratorID string
+            Reason      string
+        }
+        if err := json.Unmarshal(payload, &data); err != nil {
+            return record, err
+        }
+
+        record.Name, _ = domain.NewName(data.Name)
+        record.ModeratorID, _ = domain.NewModeratorID(data.ModeratorID)
+        record.RejectionReason, _ = domain.NewRejectionReason(data.Reason)
     case "product_auto_approved":
         var data struct {
             Name   string

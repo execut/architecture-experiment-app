@@ -1,6 +1,7 @@
 package domain
 
 import (
+    "encoding/json"
     "errors"
 
     "github.com/google/uuid"
@@ -22,4 +23,8 @@ func NewModeratorID(value string) (ModeratorID, error) {
 
 func (m ModeratorID) String() string {
     return m.value
+}
+
+func (m ModeratorID) MarshalJSON() ([]byte, error) {
+    return json.Marshal(m.value)
 }

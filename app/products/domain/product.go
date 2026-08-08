@@ -56,12 +56,12 @@ func (p *Product) UpdateName(name Name) error {
     return nil
 }
 
-func (p *Product) Approve(reason ApproveReason) error {
+func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
     if p.status != ProductStatusPending {
         return ErrProductAlreadyApproved
     }
 
-    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductApproved{Reason: reason}))
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductApproved{Name: p.name, ModeratorID: moderatorID, Reason: reason}))
 
     return nil
 }
@@ -79,12 +79,12 @@ func (p *Product) AutoApprove(reason ApproveReason) {
     p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductAutoApproved{Name: p.name, Reason: reason}))
 }
 
-func (p *Product) Reject(reason RejectionReason) error {
+func (p *Product) Reject(moderatorID ModeratorID, reason RejectionReason) error {
     if p.status == ProductStatusRejected {
         return ErrProductAlreadyRejected
     }
 
-    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductRejected{Reason: reason}))
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductRejected{Name: p.name, ModeratorID: moderatorID, Reason: reason}))
 
     return nil
 }

@@ -9,8 +9,10 @@ type Repository interface {
 }
 
 type HistoryRecord struct {
+    ID              string
     Event           string
     Name            Name
+    ModeratorID     ModeratorID
     ApproveReason   ApproveReason
     RejectionReason RejectionReason
 }
