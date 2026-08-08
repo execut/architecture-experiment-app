@@ -163,6 +163,50 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 	return product, nil
 }
 
+// Pending возвращает товары, ожидающие модерации.
+func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`, string(domain.StatusPending))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []domain.ProductID
+
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+
+		productID, err := domain.NewProductID(id)
+		if err != nil {
+			return nil, err
+		}
+
+		ids = append(ids, productID)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	products := make([]*domain.Product, 0, len(ids))
+	for _, id := range ids {
+		product, err := r.Load(ctx, id)
+		if errors.Is(err, domain.ErrProductNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		products = append(products, product)
+	}
+
+	return products, nil
+}
+
 // Events возвращает все бизнес-события товара в порядке возникновения.
 func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]domain.EventRecord, error) {
 	rows, err := r.pool.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC, id ASC`, id.String())

@@ -175,6 +175,10 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		return contract.Product{}, s.mapper.Map(err)
 	}
 
+	return mapProduct(product), nil
+}
+
+func mapProduct(product *domain.Product) contract.Product {
 	return contract.Product{
 		ID:              product.ID().String(),
 		Name:            product.Name().String(),
@@ -182,11 +186,21 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		Status:          contract.ProductStatus(product.Status()),
 		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
-	}, nil
+	}
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	return nil, nil
+	products, err := s.repository.Pending(ctx)
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	result := make([]contract.Product, 0, len(products))
+	for _, product := range products {
+		result = append(result, mapProduct(product))
+	}
+
+	return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

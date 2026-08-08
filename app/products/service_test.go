@@ -334,6 +334,45 @@ func TestProductServiceUpdateRejectedResetsToPending(t *testing.T) {
 	})
 }
 
+func TestProductServicePendingProducts(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pendingID := uuid.NewString()
+	approvedID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, []string{pendingID, approvedID})
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, []string{pendingID, approvedID})
+	})
+
+	t.Run("when_get_pending_then_only_pending_returned", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingID, UserID: userID, Name: "Pending"})
+		require.NoError(t, err)
+
+		err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "Approved"})
+		require.NoError(t, err)
+
+		err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+		require.NoError(t, err)
+
+		products, err := application.PendingProducts(ctx, contract.PendingProducts{})
+
+		require.NoError(t, err)
+		require.Contains(t, products, contract.Product{ID: pendingID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
+		require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Approved", UserID: userID, Status: contract.ProductStatusApproved})
+	})
+}
+
 func TestProductServiceAutoApprove(t *testing.T) {
 	t.Parallel()
 

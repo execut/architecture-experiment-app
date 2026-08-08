@@ -22,4 +22,5 @@ type Repository interface {
 	Load(ctx context.Context, id ProductID) (*Product, error)
 	Save(ctx context.Context, product *Product) error
 	Events(ctx context.Context, id ProductID) ([]EventRecord, error)
+	Pending(ctx context.Context) ([]*Product, error)
 }
