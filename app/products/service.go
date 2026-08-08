@@ -29,19 +29,21 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-    if _, err := uuid.Parse(params.ProductID); err != nil {
-        return contract.ErrInvalidProductID
-    }
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return contract.ErrInvalidProductID
+	}
 
-    if _, err := uuid.Parse(params.UserID); err != nil {
-        return contract.ErrInvalidUserID
-    }
+	if _, err := uuid.Parse(params.UserID); err != nil {
+		return contract.ErrInvalidUserID
+	}
 
-    if params.Name == "" {
-        return contract.ErrProductNameRequired
-    }
+	if params.Name == "" {
+		return contract.ErrProductNameRequired
+	}
 
-    return s.productRepository.Create(ctx, params)
+	autoApprove := params.Name == "Кот" || params.Name == "Собака"
+
+	return s.productRepository.Create(ctx, params, autoApprove)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -154,7 +156,11 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return nil, contract.ErrInvalidProductID
+	}
+
+	return s.productRepository.History(ctx, params.ProductID)
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

@@ -2,10 +2,12 @@ package products
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"architecture-bricks/contract"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,24 +16,47 @@ import (
 var _ productRepositoryContract = (*ProductRepository)(nil)
 
 type productRepositoryContract interface {
-	Create(ctx context.Context, params contract.CreateProduct) error
+	Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	UpdateName(ctx context.Context, productID string, name string, version int) error
 	Approve(ctx context.Context, productID string, version int) error
 	Reject(ctx context.Context, productID string, version int) error
+	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 }
 
 type ProductRepository struct {
 	pool *pgxpool.Pool
 }
 
+type eventPayload struct {
+	Name            string `json:"name,omitempty"`
+	ModeratorID     string `json:"moderator_id,omitempty"`
+	ApproveReason   string `json:"approve_reason,omitempty"`
+	RejectionReason string `json:"rejection_reason,omitempty"`
+}
+
 func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
 	return &ProductRepository{pool: pool}
 }
 
-func (r *ProductRepository) Create(ctx context.Context, params contract.CreateProduct) error {
-	_, err := r.pool.Exec(ctx, `INSERT INTO product (id, name, user_id, status, version) VALUES ($1, $2, $3, $4, $5)`,
-		params.ProductID, params.Name, params.UserID, contract.ProductStatusPending, 1)
+func (r *ProductRepository) Create(ctx context.Context, params contract.CreateProduct, autoApprove bool) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	status := contract.ProductStatusPending
+	approveReason := ""
+	if autoApprove {
+		status = contract.ProductStatusApproved
+		approveReason = string(contract.ProductApproveReasonAuto)
+	}
+
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, version) VALUES ($1, $2, $3, $4, $5, $6)`,
+		params.ProductID, params.Name, params.UserID, status, approveReason, 1)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -41,7 +66,29 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 		return err
 	}
 
-	return nil
+	createdPayload, err := json.Marshal(eventPayload{Name: params.Name})
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+		uuid.NewString(), params.ProductID, contract.EventProductCreated, createdPayload); err != nil {
+		return err
+	}
+
+	if autoApprove {
+		autoPayload, err := json.Marshal(eventPayload{Name: params.Name, ApproveReason: string(contract.ProductApproveReasonAuto)})
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+			uuid.NewString(), params.ProductID, contract.EventProductAutoApproved, autoPayload); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (r *ProductRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {
@@ -111,4 +158,36 @@ func (r *ProductRepository) Reject(ctx context.Context, productID string, versio
 	}
 
 	return nil
+}
+
+func (r *ProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var history []contract.ProductHistoryRow
+	for rows.Next() {
+		var row contract.ProductHistoryRow
+		var payload []byte
+
+		if err := rows.Scan(&row.ID, &row.Event, &payload); err != nil {
+			return nil, err
+		}
+
+		var p eventPayload
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, err
+		}
+
+		row.Name = p.Name
+		row.ModeratorID = p.ModeratorID
+		row.ApproveReason = contract.ProductApproveReason(p.ApproveReason)
+		row.RejectionReason = contract.ProductRejectionReason(p.RejectionReason)
+
+		history = append(history, row)
+	}
+
+	return history, rows.Err()
 }
