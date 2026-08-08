@@ -144,6 +144,28 @@ func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     })
 }
 
+func TestProductUpdateRejectedReturnsToPending(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_update_rejected_then_status_pending_and_rejection_reason_cleared", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Old rejected")
+        require.NoError(t, err)
+
+        err = product.Reject()
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status)
+
+        err = product.UpdateName("New rejected")
+
+        require.NoError(t, err)
+        require.Equal(t, "New rejected", product.Name)
+        require.Equal(t, domain.ProductStatusPending, product.Status)
+        require.Empty(t, product.RejectionReason)
+    })
+}
+
 func TestProductRejectAlreadyRejected(t *testing.T) {
     t.Parallel()
 
