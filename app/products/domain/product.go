@@ -20,6 +20,7 @@ var (
 	ErrProductAlreadyRejected = errors.New("product already rejected")
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 	ErrProductNotDeleted      = errors.New("product not deleted")
+	ErrProductAlreadyBlocked  = errors.New("product already blocked")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -32,6 +33,7 @@ const (
 	ProductStatusApproved ProductStatus = "approved"
 	ProductStatusRejected ProductStatus = "rejected"
 	ProductStatusDeleted  ProductStatus = "deleted"
+	ProductStatusBlocked  ProductStatus = "blocked"
 )
 
 type ProductApproveReason string
@@ -246,6 +248,23 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 	return nil
 }
 
+func (p *Product) Block(moderatorID string) error {
+	if p.status == ProductStatusBlocked {
+		return ErrProductAlreadyBlocked
+	}
+
+	moderator, err := uuid.Parse(moderatorID)
+	if err != nil {
+		return ErrInvalidModeratorID
+	}
+
+	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductBlocked{
+		ModeratorID: moderator.String(),
+	}))
+
+	return nil
+}
+
 func (p *Product) addAndApplyEvent(event pkgdomain.Event) {
 	p.version = event.Version()
 	p.events = append(p.events, event)
@@ -285,6 +304,8 @@ func (p *Product) applyEvent(event pkgdomain.Event) {
 		p.price = payload.Price
 	case ProductQuantityChanged:
 		p.quantity = payload.Quantity
+	case ProductBlocked:
+		p.status = ProductStatusBlocked
 	}
 }
 

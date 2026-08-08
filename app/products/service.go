@@ -165,6 +165,19 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
+	product, err := s.repository.GetByID(ctx, params.ProductID)
+	if err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := product.Block(params.ModeratorID); err != nil {
+		return mapDomainError(err)
+	}
+
+	if err := s.repository.Update(ctx, product); err != nil {
+		return mapDomainError(err)
+	}
+
 	return nil
 }
 
@@ -297,6 +310,8 @@ func mapDomainError(err error) error {
 		return contract.ErrProductAlreadyDeleted
 	case errors.Is(err, domain.ErrProductNotDeleted):
 		return contract.ErrProductNotDeleted
+	case errors.Is(err, domain.ErrProductAlreadyBlocked):
+		return contract.ErrProductBlocked
 	case errors.Is(err, domain.ErrInvalidModeratorID):
 		return contract.ErrInvalidUserID
 	default:
