@@ -226,7 +226,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 		return mapDomainError(err)
 	}
 
-	if err := product.Block(); err != nil {
+	if err := product.Block(params.Reason); err != nil {
 		return mapDomainError(err)
 	}
 

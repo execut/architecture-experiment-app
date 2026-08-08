@@ -69,7 +69,9 @@ type ProductQuantityUpdated struct {
 	Quantity uint64
 }
 
-type ProductBlocked struct{}
+type ProductBlocked struct {
+	Reason string
+}
 
 type ProductUnblocked struct{}
 
