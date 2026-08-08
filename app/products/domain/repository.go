@@ -9,6 +9,7 @@ type Repository interface {
     List(ctx context.Context, status ProductStatus) ([]*Product, error)
     ListPending(ctx context.Context) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)
+    Search(ctx context.Context, query string) ([]*Product, error)
 }
 
 type HistoryRecord struct {

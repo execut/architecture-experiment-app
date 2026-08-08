@@ -131,6 +131,40 @@ func (r *repository) ListRejected(ctx context.Context) ([]*domain.Product, error
     return r.listByStatus(ctx, domain.ProductStatusRejected)
 }
 
+func (r *repository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version
+        FROM product
+        WHERE name ILIKE '%' || $1 || '%'`,
+        query)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []*domain.Product
+    for rows.Next() {
+        var id, name, userID, category, rowStatus string
+        var price, quantity, lowStockThreshold uint64
+        var approveReason *string
+        var rejectionReason *string
+        var version int
+
+        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &rowStatus, &approveReason, &rejectionReason, &version); err != nil {
+            return nil, err
+        }
+
+        product, err := r.buildProduct(id, name, userID, category, price, quantity, lowStockThreshold, rowStatus, approveReason, rejectionReason, version)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 func (r *repository) listByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     query := `
         SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version
