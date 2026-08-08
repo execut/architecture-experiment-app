@@ -5,7 +5,10 @@ import "encoding/json"
 // Status — VO статуса товара.
 type Status string
 
-const StatusPending Status = "pending"
+const (
+	StatusPending  Status = "pending"
+	StatusApproved Status = "approved"
+)
 
 func (s Status) String() string {
 	return string(s)

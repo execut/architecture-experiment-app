@@ -71,6 +71,8 @@ func eventName(payload interface{}) string {
 		return domain.EventTypeProductCreated
 	case domain.EventProductUpdated:
 		return domain.EventTypeProductUpdated
+	case domain.EventProductApproved:
+		return domain.EventTypeProductApproved
 	default:
 		return ""
 	}
@@ -85,8 +87,8 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	oldVersion := product.Version().Value() - 1
-	tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, version=version+1 WHERE id=$2 AND version=$3`,
-		product.Name().String(), product.ID().String(), oldVersion)
+	tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, version=version+1 WHERE id=$4 AND version=$5`,
+		product.Name().String(), product.Status().String(), product.ApproveReason().String(), product.ID().String(), oldVersion)
 	if err != nil {
 		return err
 	}
@@ -168,6 +170,13 @@ func (r *ProductRepository) decodeEvent(eventType string, payload []byte, versio
 		return businessevents.NewEvent(version.Next(), event), nil
 	case domain.EventTypeProductUpdated:
 		var event domain.EventProductUpdated
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return businessevents.Event{}, err
+		}
+
+		return businessevents.NewEvent(version.Next(), event), nil
+	case domain.EventTypeProductApproved:
+		var event domain.EventProductApproved
 		if err := json.Unmarshal(payload, &event); err != nil {
 			return businessevents.Event{}, err
 		}

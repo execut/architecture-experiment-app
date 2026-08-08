@@ -13,12 +13,13 @@ var ErrProductNameNotChanged = errors.New("product name has not changed")
 
 // Product — агрегат товара.
 type Product struct {
-	id      ProductID
-	userID  UserID
-	name    Name
-	status  Status
-	version version.Version
-	events  []businessevents.Event
+	id            ProductID
+	userID        UserID
+	name          Name
+	status        Status
+	approveReason ApproveReason
+	version       version.Version
+	events        []businessevents.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -51,6 +52,14 @@ func (p *Product) UpdateName(name Name) error {
 	return nil
 }
 
+// Approve одобряет товар модератором и порождает событие одобрения.
+func (p *Product) Approve(moderatorID UserID) {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductApproved{
+		ModeratorID: moderatorID,
+		Reason:      ApproveReasonModerator,
+	}))
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -65,6 +74,10 @@ func (p *Product) UserID() UserID {
 
 func (p *Product) Status() Status {
 	return p.status
+}
+
+func (p *Product) ApproveReason() ApproveReason {
+	return p.approveReason
 }
 
 func (p *Product) Version() version.Version {
@@ -87,6 +100,9 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.status = payload.Status
 	case EventProductUpdated:
 		p.name = payload.Name
+	case EventProductApproved:
+		p.status = StatusApproved
+		p.approveReason = payload.Reason
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)

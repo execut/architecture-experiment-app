@@ -95,6 +95,21 @@ func TestProductServiceLifecycle(t *testing.T) {
 		require.ErrorIs(t, err, contract.ErrProductNotFound)
 	})
 
+	t.Run("when_approve_product_then_approved", func(t *testing.T) {
+		err := application.ApproveProduct(ctx, contract.ApproveProduct{
+			ProductID:   productID,
+			ModeratorID: uuid.NewString(),
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusApproved, product.Status)
+		require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+	})
+
 	t.Run("when_create_duplicate_then_already_exists", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,
