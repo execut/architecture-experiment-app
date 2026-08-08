@@ -9,6 +9,8 @@ import (
     "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
+
+    "github.com/google/uuid"
 )
 
 type ProductRepository struct {
@@ -123,6 +125,53 @@ func (r *ProductRepository) Reject(
     }
 
     return nil
+}
+
+func (r *ProductRepository) AddEvent(
+    ctx context.Context,
+    entryID string,
+    eventType contract.ProductEvent,
+    payload map[string]interface{},
+) error {
+    _, err := r.pool.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(),
+        entryID,
+        eventType,
+        payload,
+    )
+
+    return err
+}
+
+func (r *ProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT event, payload->>'name', payload->>'approve_reason' FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
+        productID,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var history []contract.ProductHistoryRow
+
+    for rows.Next() {
+        var row contract.ProductHistoryRow
+        var approveReason *string
+
+        if err := rows.Scan(&row.Event, &row.Name, &approveReason); err != nil {
+            return nil, err
+        }
+
+        if approveReason != nil {
+            row.ApproveReason = contract.ProductApproveReason(*approveReason)
+        }
+
+        history = append(history, row)
+    }
+
+    return history, rows.Err()
 }
 
 func (r *ProductRepository) Approve(

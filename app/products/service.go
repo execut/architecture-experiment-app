@@ -36,11 +36,39 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
-    return s.productRepository.Create(ctx, CreateParams{
+    if err := s.productRepository.Create(ctx, CreateParams{
         ProductID: params.ProductID,
         UserID:    params.UserID,
         Name:      params.Name,
-    })
+    }); err != nil {
+        return err
+    }
+
+    if err := s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductCreated, map[string]interface{}{
+        "name": params.Name,
+    }); err != nil {
+        return err
+    }
+
+    if params.Name == "Кот" || params.Name == "Собака" {
+        _, version, err := s.productRepository.Get(ctx, params.ProductID)
+        if err != nil {
+            return err
+        }
+
+        if err := s.productRepository.Approve(ctx, params.ProductID, version, contract.ProductStatusApproved, contract.ProductApproveReasonAuto); err != nil {
+            return err
+        }
+
+        if err := s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductAutoApproved, map[string]interface{}{
+            "name":           params.Name,
+            "approve_reason": contract.ProductApproveReasonAuto,
+        }); err != nil {
+            return err
+        }
+    }
+
+    return nil
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -145,7 +173,7 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    return s.productRepository.History(ctx, params.ProductID)
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
