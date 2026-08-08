@@ -355,6 +355,8 @@ func mapDomainError(err error) error {
 		return contract.ErrProductQuantityRequired
 	case errors.Is(err, domain.ErrProductNameTooLong):
 		return contract.ErrProductNameTooLong
+	case errors.Is(err, domain.ErrProductPriceExceeded):
+		return contract.ErrProductPriceExceeded
 	case errors.Is(err, domain.ErrInvalidModeratorID):
 		return contract.ErrInvalidUserID
 	default:

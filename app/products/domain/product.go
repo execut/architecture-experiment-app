@@ -26,6 +26,7 @@ var (
 	ErrProductPriceRequired   = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong     = errors.New("product name too long")
+	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -290,6 +291,10 @@ func (p *Product) Restore() error {
 }
 
 func (p *Product) UpdatePrice(price uint64) error {
+	if price > 10_000_000 {
+		return ErrProductPriceExceeded
+	}
+
 	p.addAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductPriceChanged{
 		Price: price,
 	}))
