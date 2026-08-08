@@ -323,6 +323,9 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 }
 
 func (p *Product) Block(moderatorID string, reason string) error {
+	if p.status == ProductStatusDeleted {
+		return ErrProductAlreadyDeleted
+	}
 	if p.status == ProductStatusBlocked {
 		return ErrProductAlreadyBlocked
 	}
