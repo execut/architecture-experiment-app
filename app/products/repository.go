@@ -20,7 +20,7 @@ type productRepositoryContract interface {
 	Get(ctx context.Context, productID string) (contract.Product, int, error)
 	UpdateName(ctx context.Context, productID string, name string, version int, resetModeration bool) error
 	Approve(ctx context.Context, productID string, name string, moderatorID string, approveReason contract.ProductApproveReason, version int) error
-	Reject(ctx context.Context, productID string, name string, moderatorID string, version int) error
+	Reject(ctx context.Context, productID string, name string, moderatorID string, rejectionReason contract.ProductRejectionReason, version int) error
 	History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
 	Pending(ctx context.Context) ([]contract.Product, error)
 	Rejected(ctx context.Context) ([]contract.Product, error)
@@ -200,7 +200,7 @@ func (r *ProductRepository) Approve(ctx context.Context, productID string, name 
 	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) Reject(ctx context.Context, productID string, name string, moderatorID string, version int) error {
+func (r *ProductRepository) Reject(ctx context.Context, productID string, name string, moderatorID string, rejectionReason contract.ProductRejectionReason, version int) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -210,7 +210,7 @@ func (r *ProductRepository) Reject(ctx context.Context, productID string, name s
 	}()
 
 	tag, err := tx.Exec(ctx, `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
-		contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, productID, version)
+		contract.ProductStatusRejected, rejectionReason, productID, version)
 	if err != nil {
 		return err
 	}
@@ -222,7 +222,7 @@ func (r *ProductRepository) Reject(ctx context.Context, productID string, name s
 	payload, err := json.Marshal(eventPayload{
 		Name:            name,
 		ModeratorID:     moderatorID,
-		RejectionReason: string(contract.ProductRejectionReasonModerator),
+		RejectionReason: string(rejectionReason),
 	})
 	if err != nil {
 		return err

@@ -129,7 +129,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return contract.ErrProductAlreadyRejected
 	}
 
-	return s.productRepository.Reject(ctx, params.ProductID, product.Name, params.ModeratorID, version)
+	rejectionReason := contract.ProductRejectionReasonModerator
+	if params.Reason != "" {
+		rejectionReason = contract.ProductRejectionReason(params.Reason)
+	}
+
+	return s.productRepository.Reject(ctx, params.ProductID, product.Name, params.ModeratorID, rejectionReason, version)
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
