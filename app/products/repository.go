@@ -72,11 +72,20 @@ func (r *ProductRepository) Create(ctx context.Context, params contract.CreatePr
 		approveReason = string(contract.ProductApproveReasonAuto)
 	}
 
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description, 1)
+	var idempotencyKey any
+	if params.IdempotencyKey != "" {
+		idempotencyKey = params.IdempotencyKey
+	}
+
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, idempotency_key, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.Description, idempotencyKey, 1)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if params.IdempotencyKey != "" {
+				return nil
+			}
+
 			return contract.ErrProductAlreadyExists
 		}
 
