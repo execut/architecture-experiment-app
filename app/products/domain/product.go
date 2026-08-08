@@ -16,6 +16,7 @@ var (
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
     ErrProductNotDeleted      = errors.New("product not deleted")
+    ErrProductAlreadyBlocked  = errors.New("product already blocked")
 )
 
 const (
@@ -123,6 +124,16 @@ func (p *Product) Restore() error {
     return nil
 }
 
+func (p *Product) Block() error {
+    if p.status == ProductStatusBlocked {
+        return ErrProductAlreadyBlocked
+    }
+
+    p.AddAndApplyEvent(domain.NewEvent(p.version.Next(), ProductBlocked{}))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event domain.Event) {
     switch payload := event.Payload().(type) {
     case ProductCreated:
@@ -165,6 +176,9 @@ func (p *Product) AddAndApplyEvent(event domain.Event) {
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
+        p.version = event.Version()
+    case ProductBlocked:
+        p.status = ProductStatusBlocked
         p.version = event.Version()
     }
 

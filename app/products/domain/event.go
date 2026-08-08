@@ -41,3 +41,5 @@ type ProductRejected struct {
 type ProductDeleted struct{}
 
 type ProductRestored struct{}
+
+type ProductBlocked struct{}
