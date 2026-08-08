@@ -221,6 +221,12 @@ func (p *Product) Block() error {
 	return nil
 }
 
+func (p *Product) Unblock() error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductUnblocked{}))
+
+	return nil
+}
+
 func (p *Product) Status() ProductStatus {
 	return p.status
 }
@@ -301,6 +307,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.version = event.Version()
 	case ProductBlocked:
 		p.status = StatusBlocked
+		p.version = event.Version()
+	case ProductUnblocked:
+		p.status = StatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
 		p.version = event.Version()
 	}
 }
