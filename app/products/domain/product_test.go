@@ -174,6 +174,25 @@ func TestProductDelete(t *testing.T) {
     })
 }
 
+func TestProductDeleteAlreadyDeleted(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_delete_deleted_then_already_deleted_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Delete()
+        require.NoError(t, err)
+
+        err = product.Delete()
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
+        require.Equal(t, 2, product.Version)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

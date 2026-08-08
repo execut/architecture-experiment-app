@@ -454,6 +454,9 @@ func TestServiceProductDelete(t *testing.T) {
     product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
     require.NoError(t, err)
     require.Equal(t, contract.ProductStatusDeleted, product.Status)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+    require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
 }
 
 func cleanupProduct(ctx context.Context, productID string) {

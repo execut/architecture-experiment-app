@@ -121,6 +121,10 @@ func (p *Product) AutoApprove() error {
 }
 
 func (p *Product) Delete() error {
+    if p.Status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.Status = ProductStatusDeleted
     p.Version++
 
