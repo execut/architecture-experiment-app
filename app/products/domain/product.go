@@ -57,6 +57,7 @@ func (p *Product) UpdateName(name Name) error {
 func (p *Product) Approve(moderatorID UserID) {
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductApproved{
 		ModeratorID: moderatorID,
+		Name:        p.name,
 		Reason:      ApproveReasonModerator,
 	}))
 }
@@ -65,6 +66,7 @@ func (p *Product) Approve(moderatorID UserID) {
 func (p *Product) Reject(moderatorID UserID) {
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductRejected{
 		ModeratorID: moderatorID,
+		Name:        p.name,
 		Reason:      RejectionReasonModerator,
 	}))
 }

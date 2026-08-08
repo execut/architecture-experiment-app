@@ -30,12 +30,14 @@ type EventProductUpdated struct {
 // EventProductApproved — бизнес-событие одобрения товара.
 type EventProductApproved struct {
 	ModeratorID UserID
+	Name        Name
 	Reason      ApproveReason
 }
 
 // EventProductRejected — бизнес-событие отклонения товара.
 type EventProductRejected struct {
 	ModeratorID UserID
+	Name        Name
 	Reason      RejectionReason
 }
 

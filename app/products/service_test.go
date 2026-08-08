@@ -125,6 +125,20 @@ func TestProductServiceLifecycle(t *testing.T) {
 		require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
 	})
 
+	t.Run("when_product_history_then_full_history", func(t *testing.T) {
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Len(t, history, 4)
+		for i := range history {
+			require.NotEmpty(t, history[i].ID)
+		}
+		require.Equal(t, contract.EventProductCreated, history[0].Event)
+		require.Equal(t, contract.EventProductUpdated, history[1].Event)
+		require.Equal(t, contract.EventProductApproved, history[2].Event)
+		require.Equal(t, contract.EventProductRejected, history[3].Event)
+	})
+
 	t.Run("when_create_duplicate_then_already_exists", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

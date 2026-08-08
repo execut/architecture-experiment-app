@@ -164,20 +164,21 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 }
 
 // Events возвращает все бизнес-события товара в порядке возникновения.
-func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]businessevents.Event, error) {
-	rows, err := r.pool.Query(ctx, `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC, id ASC`, id.String())
+func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]domain.EventRecord, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC, id ASC`, id.String())
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var events []businessevents.Event
+	var records []domain.EventRecord
 	current := version.NewInitialVersion()
 
 	for rows.Next() {
+		var recordID string
 		var eventType string
 		var payload []byte
-		if err := rows.Scan(&eventType, &payload); err != nil {
+		if err := rows.Scan(&recordID, &eventType, &payload); err != nil {
 			return nil, err
 		}
 
@@ -186,7 +187,7 @@ func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]
 			return nil, err
 		}
 
-		events = append(events, event)
+		records = append(records, domain.EventRecord{ID: recordID, Event: event})
 		current = current.Next()
 	}
 
@@ -194,7 +195,7 @@ func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]
 		return nil, err
 	}
 
-	return events, nil
+	return records, nil
 }
 
 func (r *ProductRepository) decodeEvent(eventType string, payload []byte, version version.Version) (businessevents.Event, error) {

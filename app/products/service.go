@@ -209,8 +209,10 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 	}
 
 	rows := make([]contract.ProductHistoryRow, 0, len(events))
-	for _, event := range events {
-		rows = append(rows, mapHistoryRow(event))
+	for _, record := range events {
+		row := mapHistoryRow(record.Event)
+		row.ID = record.ID
+		rows = append(rows, row)
 	}
 
 	return rows, nil
@@ -229,10 +231,12 @@ func mapHistoryRow(event businessevents.Event) contract.ProductHistoryRow {
 	case domain.EventProductApproved:
 		row.Event = contract.EventProductApproved
 		row.ModeratorID = payload.ModeratorID.String()
+		row.Name = payload.Name.String()
 		row.ApproveReason = contract.ProductApproveReason(payload.Reason)
 	case domain.EventProductRejected:
 		row.Event = contract.EventProductRejected
 		row.ModeratorID = payload.ModeratorID.String()
+		row.Name = payload.Name.String()
 		row.RejectionReason = contract.ProductRejectionReason(payload.Reason)
 	case domain.EventProductAutoApproved:
 		row.Event = contract.EventProductAutoApproved
