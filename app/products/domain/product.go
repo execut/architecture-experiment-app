@@ -20,6 +20,7 @@ var (
 	ErrProductAlreadyChanged  = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
+	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -116,6 +117,10 @@ func (p *Product) AutoApprove(reason string) error {
 
 // Delete удаляет товар.
 func (p *Product) Delete() error {
+	if p.status == "deleted" {
+		return ErrProductAlreadyDeleted
+	}
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductDeleted{}))
 
 	return nil

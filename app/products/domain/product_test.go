@@ -144,6 +144,23 @@ func TestProductApprove(t *testing.T) {
 	})
 }
 
+func TestProductDelete(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_delete_already_deleted_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName))
+		require.NoError(t, product.Delete())
+		require.Len(t, product.EventList(), 2)
+
+		err = product.Delete()
+
+		require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
+		require.Len(t, product.EventList(), 2, "повторное удаление не должно добавлять событие")
+	})
+}
+
 func TestProductUpdateName(t *testing.T) {
 	t.Parallel()
 
