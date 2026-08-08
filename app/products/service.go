@@ -33,7 +33,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapDomainError(err)
     }
 
-	if err := product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold); err != nil {
+	if err := product.Create(params.Name, params.UserID, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity); err != nil {
 		return mapDomainError(err)
 	}
 
@@ -387,6 +387,10 @@ func mapDomainError(err error) error {
         return contract.ErrProductAlreadyRejected
     case errors.Is(err, domain.ErrProductAlreadyDeleted):
         return contract.ErrProductAlreadyDeleted
+    case errors.Is(err, domain.ErrProductPriceRequired):
+        return contract.ErrProductPriceRequired
+    case errors.Is(err, domain.ErrProductQuantityRequired):
+        return contract.ErrProductQuantityRequired
     default:
         return err
     }

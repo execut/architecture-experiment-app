@@ -20,6 +20,8 @@ var (
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
 	ErrProductAlreadyDeleted = errors.New("product already deleted")
+	ErrProductPriceRequired = errors.New("product price is required")
+	ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 type ProductStatus string
@@ -62,13 +64,21 @@ func NewProduct(id string) (*Product, error) {
 	}, nil
 }
 
-func (p *Product) Create(name, userID, category string, price, quantity, lowStockThreshold uint64) error {
+func (p *Product) Create(name, userID, category string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
 	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
+	}
+	if requirePriceQuantity {
+		if price == 0 {
+			return ErrProductPriceRequired
+		}
+		if quantity == 0 {
+			return ErrProductQuantityRequired
+		}
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(1, ProductCreated{Name: name, UserID: userID, Category: category, Price: price, Quantity: quantity, LowStockThreshold: lowStockThreshold}))
