@@ -669,6 +669,45 @@ func TestServiceNameNormalization(t *testing.T) {
     })
 }
 
+func TestServiceDeleteProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_delete_product_then_product_deleted", func(t *testing.T) {
+        err := service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusDeleted, product.Status)
+    })
+
+    t.Run("when_delete_missing_product_then_not_found", func(t *testing.T) {
+        err := service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -678,8 +717,6 @@ func TestServiceStubMethods(t *testing.T) {
     t.Run("when_call_stub_methods_then_no_error", func(t *testing.T) {
         require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{}))
         require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{}))
-        require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{}))
-        require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{}))
         require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{}))
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{}))
