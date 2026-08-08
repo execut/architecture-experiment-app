@@ -33,6 +33,12 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapError(err)
     }
 
+    if product.ShouldAutoApprove() {
+        if err := product.AutoApprove(); err != nil {
+            return mapError(err)
+        }
+    }
+
     if err := s.productRepo.Create(ctx, product); err != nil {
         return mapError(err)
     }
@@ -176,7 +182,21 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    events, err := s.productRepo.LoadEvents(ctx, params.ProductID)
+    if err != nil {
+        return nil, err
+    }
+
+    rows := make([]contract.ProductHistoryRow, 0, len(events))
+    for _, event := range events {
+        rows = append(rows, contract.ProductHistoryRow{
+            Event:         contract.ProductEvent(event.Event),
+            Name:          event.Name,
+            ApproveReason: contract.ProductApproveReason(event.ApproveReason),
+        })
+    }
+
+    return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

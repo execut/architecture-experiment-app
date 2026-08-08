@@ -16,6 +16,7 @@ type ProductApproveReason string
 
 const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
+    ProductApproveReasonAuto      ProductApproveReason = "Auto"
 )
 
 type ProductRejectionReason string
@@ -82,6 +83,18 @@ func (p *Product) Approve() error {
 func (p *Product) Reject() error {
     p.Status = ProductStatusRejected
     p.RejectionReason = ProductRejectionReasonModerator
+    p.Version++
+
+    return nil
+}
+
+func (p *Product) ShouldAutoApprove() bool {
+    return p.Name == "Кот" || p.Name == "Собака"
+}
+
+func (p *Product) AutoApprove() error {
+    p.Status = ProductStatusApproved
+    p.ApproveReason = ProductApproveReasonAuto
     p.Version++
 
     return nil

@@ -55,6 +55,53 @@ func TestProductLifecycle(t *testing.T) {
     })
 }
 
+func TestProductAutoApprove(t *testing.T) {
+    t.Parallel()
+
+    userID := uuid.NewString()
+
+    t.Run("when_cat_name_then_should_auto_approve", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "Кот")
+        require.NoError(t, err)
+
+        require.True(t, product.ShouldAutoApprove())
+    })
+
+    t.Run("when_dog_name_then_should_auto_approve", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "Собака")
+        require.NoError(t, err)
+
+        require.True(t, product.ShouldAutoApprove())
+    })
+
+    t.Run("when_other_name_then_not_auto_approve", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "Coffee")
+        require.NoError(t, err)
+
+        require.False(t, product.ShouldAutoApprove())
+    })
+
+    t.Run("when_auto_approve_then_approved_with_auto_reason", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "Собака")
+        require.NoError(t, err)
+
+        err = product.AutoApprove()
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status)
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason)
+        require.Equal(t, 2, product.Version)
+    })
+}
+
 func TestProductNewProductErrors(t *testing.T) {
     t.Parallel()
 
