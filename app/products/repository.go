@@ -206,6 +206,14 @@ func (r *repository) listByStatus(ctx context.Context, filter domain.ListFilter)
         query += ` ORDER BY price ` + order
     }
 
+    if filter.SortBy == "created_at" {
+        order := "DESC"
+        if filter.SortOrder == "asc" {
+            order = "ASC"
+        }
+        query += ` ORDER BY created_at ` + order
+    }
+
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
