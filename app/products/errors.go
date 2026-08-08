@@ -31,6 +31,8 @@ func (m *Mapper) Map(err error) error {
 		return contract.ErrProductAlreadyExists
 	case errors.Is(err, domain.ErrProductAlreadyChanged):
 		return contract.ErrProductAlreadyChanged
+	case errors.Is(err, domain.ErrProductAlreadyApproved):
+		return contract.ErrProductAlreadyApproved
 	case errors.Is(err, domain.ErrProductNotFound):
 		return contract.ErrProductNotFound
 	default:

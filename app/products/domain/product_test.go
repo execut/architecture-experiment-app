@@ -110,6 +110,18 @@ func TestProductApprove(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrInvalidUserID)
 		require.Empty(t, product.EventList())
 	})
+
+	t.Run("when_approve_already_approved_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Approve(uuid.NewString(), "Moderator"))
+		require.Len(t, product.EventList(), 1)
+
+		err = product.Approve(uuid.NewString(), "Moderator")
+
+		require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
+		require.Len(t, product.EventList(), 1, "повторное одобрение не должно добавлять событие")
+	})
 }
 
 func TestProductUpdateName(t *testing.T) {

@@ -11,13 +11,14 @@ import (
 var _ pkgdomain.Entity = (*Product)(nil)
 
 var (
-	ErrInvalidProductID      = errors.New("invalid product id")
-	ErrInvalidUserID         = errors.New("invalid user id")
-	ErrProductNameRequired   = errors.New("product name is required")
-	ErrProductNameNotChanged = errors.New("product name has not changed")
-	ErrProductAlreadyExists  = errors.New("product already exists")
-	ErrProductNotFound       = errors.New("product not found")
-	ErrProductAlreadyChanged = errors.New("product already changed by other request")
+	ErrInvalidProductID       = errors.New("invalid product id")
+	ErrInvalidUserID          = errors.New("invalid user id")
+	ErrProductNameRequired    = errors.New("product name is required")
+	ErrProductNameNotChanged  = errors.New("product name has not changed")
+	ErrProductAlreadyExists   = errors.New("product already exists")
+	ErrProductNotFound        = errors.New("product not found")
+	ErrProductAlreadyChanged  = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved = errors.New("product already approved")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -132,6 +133,9 @@ func (p *Product) Reject(moderatorID, reason string) error {
 // Approve одобряет товар модератором. Если id модератора некорректен,
 // возвращает ошибку и не порождает событие.
 func (p *Product) Approve(moderatorID, reason string) error {
+	if p.status == "approved" {
+		return ErrProductAlreadyApproved
+	}
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
