@@ -265,6 +265,9 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     reason := domain.RejectionReasonModerator
     if params.Reason != "" {
+        if len([]rune(params.Reason)) < 10 {
+            return contract.ErrRejectReasonTooShort
+        }
         reason = domain.RejectionReason(params.Reason)
     }
 
