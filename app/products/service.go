@@ -287,7 +287,8 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
     }
 
     return s.productRepository.AddEvent(ctx, params.ProductID, contract.EventProductDeleted, map[string]interface{}{
-        "name": product.Name,
+        "name":   product.Name,
+        "reason": params.Reason,
     })
 }
 
