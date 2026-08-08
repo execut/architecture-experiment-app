@@ -128,6 +128,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     })
 }
 
+const maxProductPrice = 10_000_000
+
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
@@ -147,6 +149,10 @@ func hasValidNameChars(name string) bool {
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
     if _, err := uuid.Parse(params.ProductID); err != nil {
         return contract.ErrInvalidProductID
+    }
+
+    if params.Price > maxProductPrice {
+        return contract.ErrProductPriceExceeded
     }
 
     _, version, err := s.productRepository.Get(ctx, params.ProductID)
