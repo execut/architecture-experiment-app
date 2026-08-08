@@ -102,6 +102,10 @@ func (p *Product) Approve(moderatorID ModeratorID, reason ApproveReason) error {
 }
 
 func (p *Product) ShouldAutoApprove() bool {
+    if p.price.Value() > 5000 {
+        return false
+    }
+
     switch p.name.String() {
     case autoApprovableCat, autoApprovableDog:
         return true
