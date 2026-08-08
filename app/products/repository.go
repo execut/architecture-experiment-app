@@ -6,6 +6,7 @@ import (
 
     "architecture-bricks/contract"
 
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -14,6 +15,7 @@ import (
 // работы с хранилищем от прикладного сервиса.
 type ProductRepository interface {
     Create(ctx context.Context, product contract.Product) error
+    Get(ctx context.Context, productID string) (contract.Product, error)
 }
 
 var _ ProductRepository = (*postgresProductRepository)(nil)
@@ -46,4 +48,26 @@ func (r *postgresProductRepository) Create(ctx context.Context, product contract
     }
 
     return nil
+}
+
+// Get возвращает параметры товара по идентификатору. Если запись не найдена,
+// возвращается бизнес-ошибка ErrProductNotFound.
+func (r *postgresProductRepository) Get(ctx context.Context, productID string) (contract.Product, error) {
+    var product contract.Product
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, name, user_id, status
+        FROM product
+        WHERE id = $1`, productID).Scan(
+        &product.ID, &product.Name, &product.UserID, &product.Status)
+
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.Product{}, contract.ErrProductNotFound
+        }
+
+        return contract.Product{}, err
+    }
+
+    return product, nil
 }

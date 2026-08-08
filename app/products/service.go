@@ -47,6 +47,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     })
 }
 
+func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.Product{}, contract.ErrInvalidProductID
+    }
+
+    return s.productRepository.Get(ctx, params.ProductID)
+}
+
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
     return nil
 }
@@ -81,10 +89,6 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
     return nil
-}
-
-func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    return contract.Product{}, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

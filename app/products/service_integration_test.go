@@ -64,4 +64,22 @@ func TestService_CreateProduct_Integration(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
     })
+
+    t.Run("when_get_product_then_parameters_returned", func(t *testing.T) {
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   "Coffee",
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("when_get_not_existing_product_then_not_found", func(t *testing.T) {
+        _, err := service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
 }
