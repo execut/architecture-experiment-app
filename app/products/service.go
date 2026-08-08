@@ -75,7 +75,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
-    if params.Name == "Кот" || params.Name == "Собака" {
+    if (params.Name == "Кот" || params.Name == "Собака") && params.Price <= autoApproveMaxPrice {
         _, version, err := s.productRepository.Get(ctx, params.ProductID, false)
         if err != nil {
             return err
@@ -130,6 +130,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 const maxProductPrice = 10_000_000
+const autoApproveMaxPrice = 5_000
 
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
