@@ -22,8 +22,9 @@ var (
 	ErrProductNotBlocked       = errors.New("product not blocked")
 	ErrProductPriceRequired    = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
-	ErrProductNameTooLong      = errors.New("product name too long")
-	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
+	ErrProductNameTooLong     = errors.New("product name too long")
+	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
+	ErrSelfModeration         = errors.New("cannot moderate own product")
 )
 
 const (
@@ -195,6 +196,10 @@ func (p *Product) ApplyUpdate(name string, newCategory *string, newPrice, newQua
 
 // Approve одобряет товар модератором.
 func (p *Product) Approve(moderatorID, reason string) error {
+	if moderatorID == p.userID {
+		return ErrSelfModeration
+	}
+
 	if p.status == "approved" {
 		return ErrProductAlreadyApproved
 	}
