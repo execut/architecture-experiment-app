@@ -315,7 +315,7 @@ func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, er
 	return products, nil
 }
 
-func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus, category string) ([]domain.Product, error) {
+func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64) ([]domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
 	conditions := []string{}
 	args := []interface{}{}
@@ -326,6 +326,14 @@ func (r *postgresRepository) List(ctx context.Context, status domain.ProductStat
 	if category != "" {
 		args = append(args, category)
 		conditions = append(conditions, "category = $"+strconv.Itoa(len(args)))
+	}
+	if priceFrom > 0 {
+		args = append(args, priceFrom)
+		conditions = append(conditions, "price >= $"+strconv.Itoa(len(args)))
+	}
+	if priceTo > 0 {
+		args = append(args, priceTo)
+		conditions = append(conditions, "price <= $"+strconv.Itoa(len(args)))
 	}
 	if len(conditions) > 0 {
 		query += ` WHERE ` + strings.Join(conditions, " AND ")
