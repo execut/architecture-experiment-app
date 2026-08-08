@@ -8,4 +8,5 @@ type ProductRepository interface {
     Update(ctx context.Context, product *Product, expectedVersion int) error
     AddEvent(ctx context.Context, productID string, event ProductEventType, payload map[string]string) error
     LoadEvents(ctx context.Context, productID string) ([]ProductEvent, error)
+    ListByStatus(ctx context.Context, status ProductStatus) ([]Product, error)
 }

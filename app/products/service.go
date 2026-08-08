@@ -83,6 +83,15 @@ func mapProduct(product *domain.Product) contract.Product {
     }
 }
 
+func mapProducts(products []domain.Product) []contract.Product {
+    result := make([]contract.Product, 0, len(products))
+    for i := range products {
+        result = append(result, mapProduct(&products[i]))
+    }
+
+    return result
+}
+
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
     product, err := s.productRepo.Get(ctx, params.ProductID)
     if err != nil {
@@ -193,7 +202,12 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.productRepo.ListByStatus(ctx, domain.ProductStatusPending)
+    if err != nil {
+        return nil, err
+    }
+
+    return mapProducts(products), nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
