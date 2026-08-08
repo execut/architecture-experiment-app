@@ -301,7 +301,25 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		LowStockThreshold: product.LowStockThreshold(),
 		ApproveReason:     contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason:   contract.ProductRejectionReason(product.RejectionReason()),
+		CreatedAt:         s.createdAtIfRequested(product, params.IncludeTimestamps),
+		UpdatedAt:         s.updatedAtIfRequested(product, params.IncludeTimestamps),
 	}, nil
+}
+
+func (s *Service) createdAtIfRequested(product *domain.Product, include bool) string {
+	if include {
+		return product.CreatedAt()
+	}
+
+	return ""
+}
+
+func (s *Service) updatedAtIfRequested(product *domain.Product, include bool) string {
+	if include {
+		return product.UpdatedAt()
+	}
+
+	return ""
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

@@ -49,6 +49,8 @@ type Product struct {
 	approveReason   string
 	rejectionReason string
 	version         int
+	createdAt       string
+	updatedAt       string
 }
 
 // normalizeName убирает лишние пробелы в названии.
@@ -144,6 +146,14 @@ func (p *Product) RejectionReason() string {
 
 func (p *Product) Version() int {
 	return p.version
+}
+
+func (p *Product) CreatedAt() string {
+	return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+	return p.updatedAt
 }
 
 // ApplyUpdate обновляет название, описание, категорию и цену одним вызовом.
@@ -312,7 +322,7 @@ func (p *Product) Restore() error {
 }
 
 // RestoreProduct восстанавливает товар из сохранённого состояния.
-func RestoreProduct(id, userID, name, category, description string, price, quantity, lowStock uint64, status, approveReason, rejectionReason string, version int) (*Product, error) {
+func RestoreProduct(id, userID, name, category, description string, price, quantity, lowStock uint64, status, approveReason, rejectionReason string, version int, createdAt, updatedAt string) (*Product, error) {
 	return &Product{
 		id:              id,
 		userID:          userID,
@@ -326,5 +336,7 @@ func RestoreProduct(id, userID, name, category, description string, price, quant
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
 		version:         version,
+		createdAt:       createdAt,
+		updatedAt:       updatedAt,
 	}, nil
 }
