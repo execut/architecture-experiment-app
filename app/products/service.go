@@ -87,8 +87,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     _, err = s.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         params.ProductID,
         params.Name,
         params.UserID,
@@ -97,6 +97,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         params.Category,
         params.Price,
         params.Quantity,
+        params.LowStockThreshold,
         time.Now(),
     )
     if err != nil {
