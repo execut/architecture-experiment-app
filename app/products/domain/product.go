@@ -39,3 +39,18 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
         Version: 1,
     }, nil
 }
+
+func (p *Product) UpdateName(name string) error {
+    if name == "" {
+        return ErrProductNameRequired
+    }
+
+    if name == p.Name {
+        return ErrProductNameNotChanged
+    }
+
+    p.Name = name
+    p.Version++
+
+    return nil
+}

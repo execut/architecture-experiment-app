@@ -65,11 +65,44 @@ func TestServiceProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 
+    t.Run("when_update_name_then_name_updated", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name)
+    })
+
+    t.Run("when_update_same_name_then_name_not_changed", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+    })
+
+    t.Run("when_update_unknown_then_product_not_found", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+            Name:      "NewName",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
     t.Run("when_contract_methods_called_then_no_errors", func(t *testing.T) {
         require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{
             ProductID: productID,
             UserID:    userID,
-            Name:      "Tea",
+            Name:      "Final",
         }))
         require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
             ProductID: productID,

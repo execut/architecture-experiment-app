@@ -61,3 +61,22 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 
     return &product, nil
 }
+
+func (r *ProductRepository) Update(ctx context.Context, product *domain.Product, expectedVersion int) error {
+    commandTag, err := r.pool.Exec(
+        ctx,
+        `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+        product.Name,
+        product.ID,
+        expectedVersion,
+    )
+    if err != nil {
+        return err
+    }
+
+    if commandTag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    return nil
+}

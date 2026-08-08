@@ -14,16 +14,26 @@ func TestProductLifecycle(t *testing.T) {
 
     productID := uuid.NewString()
     userID := uuid.NewString()
+    var product *domain.Product
 
     t.Run("when_create_then_product_created", func(t *testing.T) {
-        product, err := domain.NewProduct(productID, userID, "Coffee")
-
+        created, err := domain.NewProduct(productID, userID, "Coffee")
         require.NoError(t, err)
+
+        product = created
         require.Equal(t, productID, product.ID)
         require.Equal(t, userID, product.UserID)
         require.Equal(t, "Coffee", product.Name)
         require.Equal(t, domain.ProductStatusPending, product.Status)
         require.Equal(t, 1, product.Version)
+    })
+
+    t.Run("when_update_name_then_name_changed_and_version_incremented", func(t *testing.T) {
+        err := product.UpdateName("Tea")
+
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name)
+        require.Equal(t, 2, product.Version)
     })
 }
 
@@ -57,6 +67,35 @@ func TestProductNewProductErrors(t *testing.T) {
         product, err := domain.NewProduct(validID, validUserID, "")
 
         require.Nil(t, product)
+        require.ErrorIs(t, err, domain.ErrProductNameRequired)
+    })
+}
+
+func TestProductUpdateNameErrors(t *testing.T) {
+    t.Parallel()
+
+    validID := uuid.NewString()
+    validUserID := uuid.NewString()
+
+    t.Run("when_same_name_then_name_not_changed_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(validID, validUserID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.UpdateName("Coffee")
+
+        require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+    })
+
+    t.Run("when_empty_name_then_product_name_required_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(validID, validUserID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.UpdateName("")
+
         require.ErrorIs(t, err, domain.ErrProductNameRequired)
     })
 }
