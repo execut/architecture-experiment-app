@@ -1,0 +1,126 @@
+package products_test
+
+import (
+    "context"
+    "testing"
+
+    "architecture-bricks/app"
+    "architecture-bricks/contract"
+
+    "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
+    "github.com/stretchr/testify/require"
+)
+
+func TestServiceProductLifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    t.Run("when_create_then_product_created", func(t *testing.T) {
+        err := application.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Coffee",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_create_same_id_then_already_exists", func(t *testing.T) {
+        err := application.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+    })
+
+    t.Run("when_contract_methods_called_then_no_errors", func(t *testing.T) {
+        require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        }))
+        require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: productID,
+            UserID:    userID,
+            Price:     100,
+        }))
+        require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  10,
+        }))
+        require.NoError(t, application.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+            Reason:      "ok",
+        }))
+        require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+            Reason:      "not good enough",
+        }))
+        require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Reason:    "cleanup",
+        }))
+        require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{
+            ProductID: productID,
+            UserID:    userID,
+        }))
+        require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+            Reason:      "bad",
+        }))
+        require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{
+            ProductID: productID,
+        }))
+
+        _, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+
+        _, err = application.PendingProducts(ctx, contract.PendingProducts{})
+        require.NoError(t, err)
+
+        _, err = application.RejectedProducts(ctx, contract.RejectedProducts{})
+        require.NoError(t, err)
+
+        _, err = application.ListProducts(ctx, contract.ListProducts{})
+        require.NoError(t, err)
+
+        _, err = application.SearchProducts(ctx, contract.SearchProducts{Query: "Coffee"})
+        require.NoError(t, err)
+
+        _, err = application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+
+        _, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})
+        require.NoError(t, err)
+    })
+}
+
+func cleanupProduct(ctx context.Context, productID string) {
+    conn, err := pgx.Connect(ctx, app.DatabaseURL)
+    if err != nil {
+        return
+    }
+    defer func() { _ = conn.Close(ctx) }()
+
+    _, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+    _, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+}
