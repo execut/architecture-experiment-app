@@ -8,18 +8,20 @@ import (
 )
 
 var (
-	ErrInvalidProductID      = errors.New("invalid product id")
-	ErrInvalidUserID         = errors.New("invalid user id")
-	ErrProductNameRequired   = errors.New("product name is required")
-	ErrProductAlreadyExists  = errors.New("product already exists")
-	ErrProductNotFound       = errors.New("product not found")
-	ErrProductNameNotChanged = errors.New("product name has not changed")
-	ErrProductAlreadyChanged = errors.New("product already changed by other request")
-	ErrProductAlreadyApproved = errors.New("product already approved")
-	ErrProductAlreadyRejected = errors.New("product already rejected")
-	ErrProductAlreadyDeleted  = errors.New("product already deleted")
-	ErrProductNotDeleted      = errors.New("product not deleted")
-	ErrProductNotBlocked      = errors.New("product not blocked")
+	ErrInvalidProductID        = errors.New("invalid product id")
+	ErrInvalidUserID           = errors.New("invalid user id")
+	ErrProductNameRequired     = errors.New("product name is required")
+	ErrProductAlreadyExists    = errors.New("product already exists")
+	ErrProductNotFound         = errors.New("product not found")
+	ErrProductNameNotChanged   = errors.New("product name has not changed")
+	ErrProductAlreadyChanged   = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved  = errors.New("product already approved")
+	ErrProductAlreadyRejected  = errors.New("product already rejected")
+	ErrProductAlreadyDeleted   = errors.New("product already deleted")
+	ErrProductNotDeleted       = errors.New("product not deleted")
+	ErrProductNotBlocked       = errors.New("product not blocked")
+	ErrProductPriceRequired    = errors.New("product price is required")
+	ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 const (
@@ -47,7 +49,7 @@ func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
-func NewProduct(id, userID, name, category string, price, quantity, lowStock uint64) (*Product, error) {
+func NewProduct(id, userID, name, category string, price, quantity, lowStock uint64, requirePriceQuantity bool) (*Product, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -59,6 +61,16 @@ func NewProduct(id, userID, name, category string, price, quantity, lowStock uin
 	name = normalizeName(name)
 	if name == "" {
 		return nil, ErrProductNameRequired
+	}
+
+	if requirePriceQuantity {
+		if price == 0 {
+			return nil, ErrProductPriceRequired
+		}
+
+		if quantity == 0 {
+			return nil, ErrProductQuantityRequired
+		}
 	}
 
 	return &Product{
@@ -193,6 +205,7 @@ func (p *Product) AutoApprove() {
 	p.approveReason = ApproveReasonAuto
 	p.version++
 }
+
 // ChangeQuantity изменяет количество товара на складе.
 func (p *Product) ChangeQuantity(quantity uint64) error {
 	p.quantity = quantity
