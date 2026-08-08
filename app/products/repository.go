@@ -121,16 +121,16 @@ func (r *repository) Load(ctx context.Context, productID domain.ProductID) (*dom
     return r.buildProduct(productID.String(), name, userID, category, price, quantity, lowStockThreshold, status, approveReason, rejectionReason, version)
 }
 
-func (r *repository) List(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, status, category)
+func (r *repository) List(ctx context.Context, filter domain.ListFilter) ([]*domain.Product, error) {
+    return r.listByStatus(ctx, filter)
 }
 
 func (r *repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, domain.ProductStatusPending, "")
+    return r.listByStatus(ctx, domain.ListFilter{Status: domain.ProductStatusPending})
 }
 
 func (r *repository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, domain.ProductStatusRejected, "")
+    return r.listByStatus(ctx, domain.ListFilter{Status: domain.ProductStatusRejected})
 }
 
 func (r *repository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
@@ -167,21 +167,31 @@ func (r *repository) Search(ctx context.Context, query string) ([]*domain.Produc
     return products, rows.Err()
 }
 
-func (r *repository) listByStatus(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
+func (r *repository) listByStatus(ctx context.Context, filter domain.ListFilter) ([]*domain.Product, error) {
     query := `
         SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version
         FROM product`
     args := []interface{}{}
     conditions := []string{}
     argIndex := 1
-    if status != "" {
+    if filter.Status != "" {
         conditions = append(conditions, fmt.Sprintf("status = $%d", argIndex))
-        args = append(args, string(status))
+        args = append(args, string(filter.Status))
         argIndex++
     }
-    if category != "" {
+    if filter.Category != "" {
         conditions = append(conditions, fmt.Sprintf("category = $%d", argIndex))
-        args = append(args, category)
+        args = append(args, filter.Category)
+        argIndex++
+    }
+    if filter.PriceFrom > 0 {
+        conditions = append(conditions, fmt.Sprintf("price >= $%d", argIndex))
+        args = append(args, filter.PriceFrom)
+        argIndex++
+    }
+    if filter.PriceTo > 0 {
+        conditions = append(conditions, fmt.Sprintf("price <= $%d", argIndex))
+        args = append(args, filter.PriceTo)
         argIndex++
     }
     if len(conditions) > 0 {
