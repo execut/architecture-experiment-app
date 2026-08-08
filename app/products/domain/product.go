@@ -124,13 +124,17 @@ func (p *Product) Rename(newName string) error {
 }
 
 // Approve одобряет товар модератором.
-func (p *Product) Approve(moderatorID string) error {
+func (p *Product) Approve(moderatorID, reason string) error {
 	if p.status == "approved" {
 		return ErrProductAlreadyApproved
 	}
 
+	if reason == "" {
+		reason = ApproveReasonModerator
+	}
+
 	p.status = "approved"
-	p.approveReason = "Moderator"
+	p.approveReason = reason
 	p.version++
 
 	return nil

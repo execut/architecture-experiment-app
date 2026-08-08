@@ -123,7 +123,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return mapProductError(err)
 	}
 
-	if err := product.Approve(params.ModeratorID); err != nil {
+	if err := product.Approve(params.ModeratorID, params.Reason); err != nil {
 		return mapProductError(err)
 	}
 
@@ -132,7 +132,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 	}
 
 	if err := s.products.SaveEvent(ctx, product.ID(), domain.NewEvent(
-		domain.EventProductApproved, params.ModeratorID, product.Name(), domain.ApproveReasonModerator, "",
+		domain.EventProductApproved, params.ModeratorID, product.Name(), product.ApproveReason(), "",
 	)); err != nil {
 		return err
 	}
