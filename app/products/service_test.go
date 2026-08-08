@@ -281,6 +281,46 @@ func TestServiceUpdateApprovedProductReturnsToPending(t *testing.T) {
     })
 }
 
+func TestServiceUpdateRejectedProductReturnsToPending(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Old rejected",
+    })
+    require.NoError(t, err)
+
+    err = service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_update_rejected_product_name_then_returns_to_pending", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "New rejected",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.RejectionReason)
+    })
+}
+
 func TestServiceUpdateProductConcurrent(t *testing.T) {
     t.Parallel()
 
