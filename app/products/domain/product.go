@@ -141,20 +141,35 @@ func (p *Product) Version() int {
 	return p.version
 }
 
-// Rename обновляет название товара с проверкой изменения и инкрементом версии.
-// Если товар был одобрен, он возвращается на повторную модерацию.
-func (p *Product) Rename(newName string) error {
-	newName = normalizeName(newName)
+// ApplyUpdate обновляет название, описание, категорию и цену одним вызовом.
+func (p *Product) ApplyUpdate(name string, newCategory *string, newPrice, newQuantity *uint64, newDescription *string) error {
+	normalized := normalizeName(name)
 
-	if p.name == newName {
+	if p.name == normalized {
 		return ErrProductNameNotChanged
 	}
 
-	if newName == "" {
+	if normalized == "" {
 		return ErrProductNameRequired
 	}
 
-	p.name = newName
+	p.name = normalized
+
+	if newCategory != nil {
+		p.category = *newCategory
+	}
+
+	if newPrice != nil {
+		p.price = *newPrice
+	}
+
+	if newQuantity != nil {
+		p.quantity = *newQuantity
+	}
+
+	if newDescription != nil {
+		p.description = *newDescription
+	}
 
 	if p.status == "approved" {
 		p.status = "pending"
