@@ -93,6 +93,26 @@ func (r *ProductRepository) GetByID(ctx context.Context, productID string) (*dom
 	return domain.LoadProduct(id, name, userID, category, price, quantity, lowStock, domain.ProductStatus(status), domain.ProductApproveReason(approveReason), domain.ProductRejectionReason(rejectionReason), version)
 }
 
+func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []*domain.Product
+	for rows.Next() {
+		product, err := scanProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
+}
+
 func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
 	return r.listByStatus(ctx, string(domain.ProductStatusPending))
 }
