@@ -234,11 +234,11 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
-    var lowStockThreshold uint64
+    var currentQuantity uint64
     err := s.pool.QueryRow(ctx,
-        `SELECT low_stock_threshold FROM product WHERE id = $1`,
+        `SELECT quantity FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&lowStockThreshold)
+    ).Scan(&currentQuantity)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -259,7 +259,7 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         return contract.ErrProductNotFound
     }
 
-    if params.Quantity < lowStockThreshold {
+    if params.Quantity != currentQuantity {
         if err := s.recordEvent(ctx, params.ProductID, contract.EventProductQuantityChanged, map[string]any{
             "quantity": params.Quantity,
         }); err != nil {
