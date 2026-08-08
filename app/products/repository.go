@@ -23,6 +23,7 @@ type CreateParams struct {
     Name      string
     Category  string
     Price     uint64
+    Quantity  uint64
 }
 
 func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepository, error) {
@@ -36,12 +37,13 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 
 func (r *ProductRepository) Create(ctx context.Context, params CreateParams) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, category, price) VALUES ($1, $2, $3, $4, $5)`,
+        `INSERT INTO product (id, name, user_id, category, price, quantity) VALUES ($1, $2, $3, $4, $5, $6)`,
         params.ProductID,
         params.Name,
         params.UserID,
         params.Category,
         params.Price,
+        params.Quantity,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -66,9 +68,9 @@ func (r *ProductRepository) Get(ctx context.Context, productID string) (contract
     var rejectionReason *string
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, version FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, version FROM product WHERE id = $1`,
         productID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &version)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.Product{}, 0, contract.ErrProductNotFound
