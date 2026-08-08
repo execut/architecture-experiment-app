@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 	"github.com/google/uuid"
@@ -24,6 +25,7 @@ var (
 	ErrProductNotBlocked      = errors.New("product not blocked")
 	ErrProductPriceRequired   = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
+	ErrProductNameTooLong     = errors.New("product name too long")
 	ErrInvalidModeratorID    = errors.New("invalid moderator id")
 )
 
@@ -115,6 +117,9 @@ func (p *Product) Create(name string, category string, price uint64, quantity ui
 	name = normalizeName(name)
 	if name == "" {
 		return ErrProductNameRequired
+	}
+	if utf8.RuneCountInString(name) > 200 {
+		return ErrProductNameTooLong
 	}
 
 	if requirePriceQuantity && price == 0 {
