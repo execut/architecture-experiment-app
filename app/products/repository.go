@@ -358,6 +358,36 @@ func deref(value *string) string {
 	return *value
 }
 
+func (r *postgresRepository) Search(ctx context.Context, query string) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []domain.Product
+	for rows.Next() {
+		var id, name, userID, category, statusStr string
+		var price, quantity, lowStockThreshold uint64
+		var approveReason, rejectionReason *string
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &statusStr, &approveReason, &rejectionReason); err != nil {
+			return nil, err
+		}
+
+		product, err := domain.NewProduct(id)
+		if err != nil {
+			return nil, err
+		}
+		product.RestoreState(name, userID, category, price, quantity, lowStockThreshold, domain.ProductStatus(statusStr), domain.ProductApproveReason(deref(approveReason)), domain.ProductRejectionReason(deref(rejectionReason)), 1)
+		products = append(products, *product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
 func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.ProductCreated:
