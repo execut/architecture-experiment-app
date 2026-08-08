@@ -315,7 +315,7 @@ func (r *postgresRepository) Rejected(ctx context.Context) ([]domain.Product, er
 	return products, nil
 }
 
-func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64) ([]domain.Product, error) {
+func (r *postgresRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason FROM product`
 	conditions := []string{}
 	args := []interface{}{}
@@ -338,7 +338,19 @@ func (r *postgresRepository) List(ctx context.Context, status domain.ProductStat
 	if len(conditions) > 0 {
 		query += ` WHERE ` + strings.Join(conditions, " AND ")
 	}
-	query += ` ORDER BY created_at`
+
+	orderColumn := "created_at"
+	switch sortBy {
+	case "price":
+		orderColumn = "price"
+	case "created_at":
+		orderColumn = "created_at"
+	}
+	direction := "ASC"
+	if sortOrder == "desc" {
+		direction = "DESC"
+	}
+	query += ` ORDER BY ` + orderColumn + ` ` + direction
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
