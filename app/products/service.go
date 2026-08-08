@@ -323,6 +323,20 @@ func (s *Service) updatedAtIfRequested(product *domain.Product, include bool) st
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
+	if params.Limit > 0 {
+		offset := uint64(0)
+		if params.Page > 0 {
+			offset = (params.Page - 1) * params.Limit
+		}
+
+		products, err := s.products.ListByStatusPaged(ctx, "pending", params.Limit, offset)
+		if err != nil {
+			return nil, mapProductError(err)
+		}
+
+		return s.toContractProducts(products), nil
+	}
+
 	return s.listProductsByStatus(ctx, "pending")
 }
 

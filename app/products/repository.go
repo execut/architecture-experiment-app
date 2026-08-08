@@ -83,6 +83,19 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 	return scanProducts(rows)
 }
 
+func (r *ProductRepository) ListByStatusPaged(ctx context.Context, status string, limit, offset uint64) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, created_at, updated_at FROM product WHERE status = $1 ORDER BY created_at LIMIT $2 OFFSET $3`,
+		status, limit, offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return scanProducts(rows)
+}
+
 func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, created_at, updated_at FROM product`,
