@@ -12,3 +12,9 @@ type ProductHistoryItem struct {
 	Category        string
 	Reason          string
 }
+
+type ModerationStats struct {
+	TotalCreated  uint64
+	TotalApproved uint64
+	TotalRejected uint64
+}

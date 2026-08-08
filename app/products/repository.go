@@ -418,6 +418,38 @@ func (r *postgresRepository) Search(ctx context.Context, query string) ([]domain
 	return products, nil
 }
 
+func (r *postgresRepository) Statistics(ctx context.Context, dateFrom, dateTo string) (domain.ModerationStats, error) {
+	var stats domain.ModerationStats
+
+	rows, err := r.pool.Query(ctx, `SELECT event, COUNT(*) FROM event WHERE created_at >= $1::timestamptz AND created_at <= $2::timestamptz GROUP BY event`, dateFrom, dateTo)
+	if err != nil {
+		return stats, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var eventType string
+		var count uint64
+		if err := rows.Scan(&eventType, &count); err != nil {
+			return stats, err
+		}
+
+		switch eventType {
+		case domain.EventProductCreated:
+			stats.TotalCreated += count
+		case domain.EventProductApproved, domain.EventProductAutoApproved:
+			stats.TotalApproved += count
+		case domain.EventProductRejected:
+			stats.TotalRejected += count
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return stats, err
+	}
+
+	return stats, nil
+}
+
 func eventName(payload interface{}) string {
 	switch payload.(type) {
 	case domain.ProductCreated:
