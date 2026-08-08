@@ -403,6 +403,77 @@ func TestServiceAutoApproveProduct(t *testing.T) {
     }
 }
 
+func TestServiceProductHistory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    err = service.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Tea",
+    })
+    require.NoError(t, err)
+
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+    require.NoError(t, err)
+
+    err = service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_get_product_history_then_actions_returned", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Len(t, history, 4)
+        for i := range history {
+            require.NotEmpty(t, history[i].ID)
+            history[i].ID = ""
+        }
+        require.Equal(t, []contract.ProductHistoryRow{
+            {Event: contract.EventProductCreated, Name: testProductName},
+            {Event: contract.EventProductUpdated, Name: "Tea"},
+            {
+                Event:         contract.EventProductApproved,
+                ModeratorID:   moderatorID,
+                Name:          "Tea",
+                ApproveReason: contract.ProductApproveReasonModerator,
+            },
+            {
+                Event:           contract.EventProductRejected,
+                ModeratorID:     moderatorID,
+                Name:            "Tea",
+                RejectionReason: contract.ProductRejectionReasonModerator,
+            },
+        }, history)
+    })
+
+    t.Run("when_get_history_with_invalid_uuid_then_error", func(t *testing.T) {
+        _, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 

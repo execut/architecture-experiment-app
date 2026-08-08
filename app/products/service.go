@@ -97,10 +97,18 @@ func isUniqueViolation(err error) bool {
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
     var currentName string
     var version int
 
-    err := s.pool.QueryRow(ctx,
+    err = tx.QueryRow(ctx,
         `SELECT name, version FROM product WHERE id = $1`,
         params.ProductID,
     ).Scan(&currentName, &version)
@@ -115,7 +123,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    tag, err := s.pool.Exec(ctx,
+    tag, err := tx.Exec(ctx,
         `UPDATE product SET name = $1, version = version + 1, updated_at = NOW() WHERE id = $2 AND version = $3`,
         params.Name, params.ProductID, version,
     )
@@ -126,7 +134,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductAlreadyChanged
     }
 
-    return nil
+    if _, err = tx.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), params.ProductID, contract.EventProductUpdated,
+        map[string]any{"name": params.Name},
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
@@ -138,7 +154,27 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
-    tag, err := s.pool.Exec(ctx,
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    var name string
+    err = tx.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&name)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    tag, err := tx.Exec(ctx,
         `UPDATE product SET status = 'approved', approve_reason = $1 WHERE id = $2`,
         contract.ProductApproveReasonModerator, params.ProductID,
     )
@@ -149,11 +185,43 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductNotFound
     }
 
-    return nil
+    if _, err = tx.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), params.ProductID, contract.EventProductApproved,
+        map[string]any{
+            "name":           name,
+            "moderator_id":   params.ModeratorID,
+            "approve_reason": contract.ProductApproveReasonModerator,
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
-    tag, err := s.pool.Exec(ctx,
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    var name string
+    err = tx.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&name)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    tag, err := tx.Exec(ctx,
         `UPDATE product SET status = 'rejected', rejection_reason = $1 WHERE id = $2`,
         contract.ProductRejectionReasonModerator, params.ProductID,
     )
@@ -164,7 +232,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductNotFound
     }
 
-    return nil
+    if _, err = tx.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), params.ProductID, contract.EventProductRejected,
+        map[string]any{
+            "name":             name,
+            "moderator_id":     params.ModeratorID,
+            "rejection_reason": contract.ProductRejectionReasonModerator,
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
@@ -217,8 +297,17 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
     rows, err := s.pool.Query(ctx,
-        `SELECT id, event, COALESCE(payload->>'name', ''), COALESCE(payload->>'approve_reason', '') FROM event WHERE entry_id = $1 ORDER BY created_at`,
+        `SELECT id, event,
+                COALESCE(payload->>'name', ''),
+                COALESCE(payload->>'approve_reason', ''),
+                COALESCE(payload->>'rejection_reason', ''),
+                COALESCE(payload->>'moderator_id', '')
+         FROM event WHERE entry_id = $1 ORDER BY created_at, ctid`,
         params.ProductID,
     )
     if err != nil {
@@ -229,7 +318,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     history := make([]contract.ProductHistoryRow, 0)
     for rows.Next() {
         var row contract.ProductHistoryRow
-        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason, &row.RejectionReason, &row.ModeratorID); err != nil {
             return nil, err
         }
 
