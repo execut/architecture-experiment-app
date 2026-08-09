@@ -401,14 +401,14 @@ func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, 
 	}{Name: entity.Name(), UserID: entity.UserID()})
 }
 
-// Pending возвращает товары, ожидающие модерации.
-func (r *Repository) Pending(ctx context.Context) ([]domain.Product, error) {
-	return r.listByStatus(ctx, "pending")
+// Pending возвращает товары, ожидающие модерации, с пагинацией.
+func (r *Repository) Pending(ctx context.Context, page, limit uint64) ([]domain.Product, error) {
+	return r.listByStatus(ctx, "pending", page, limit)
 }
 
-// Rejected возвращает отклонённые товары.
-func (r *Repository) Rejected(ctx context.Context) ([]domain.Product, error) {
-	return r.listByStatus(ctx, "rejected")
+// Rejected возвращает отклонённые товары, с пагинацией.
+func (r *Repository) Rejected(ctx context.Context, page, limit uint64) ([]domain.Product, error) {
+	return r.listByStatus(ctx, "rejected", page, limit)
 }
 
 // List возвращает товары, опционально фильтруя по статусу, категории,
@@ -499,7 +499,7 @@ func (r *Repository) scanProducts(rows pgx.Rows) ([]domain.Product, error) {
 	return products, rows.Err()
 }
 
-func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.Product, error) {
+func (r *Repository) listByStatus(ctx context.Context, status string, page, limit uint64) ([]domain.Product, error) {
 	query := `SELECT id, name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product`
 	args := []interface{}{}
@@ -508,6 +508,14 @@ func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.
 		args = append(args, status)
 	}
 	query += ` ORDER BY created_at ASC`
+
+	if limit > 0 {
+		offset := uint64(0)
+		if page > 0 {
+			offset = (page - 1) * limit
+		}
+		query += fmt.Sprintf(` LIMIT %d OFFSET %d`, limit, offset)
+	}
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {

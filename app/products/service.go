@@ -281,7 +281,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	products, err := s.repo.Pending(ctx)
+	products, err := s.repo.Pending(ctx, params.Page, params.Limit)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}
@@ -290,7 +290,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-	products, err := s.repo.Rejected(ctx)
+	products, err := s.repo.Rejected(ctx, params.Page, params.Limit)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

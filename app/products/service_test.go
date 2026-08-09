@@ -1287,6 +1287,32 @@ func TestUpdateProductExtended(t *testing.T) {
 	require.Equal(t, uint64(2500), product.Price)
 }
 
+func TestPendingProductsPagination(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	pid1 := uuid.NewString()
+	pid2 := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, pid1)
+		cleanupProduct(ctx, pid2)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "Pagination1"})
+	require.NoError(t, err)
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "Pagination2"})
+	require.NoError(t, err)
+
+	products, err := service.PendingProducts(ctx, contract.PendingProducts{Page: 1, Limit: 1})
+	require.NoError(t, err)
+	require.Len(t, products, 1)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {
