@@ -154,6 +154,57 @@ func TestProductLifecycle(t *testing.T) {
     })
 }
 
+func TestProductAutoApproveLifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+
+    autoApprovable := []string{"Кот", "Собака"}
+    for _, productName := range autoApprovable {
+        productName := productName
+        productID := uuid.NewString()
+
+        t.Cleanup(func() {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+        })
+
+        t.Run("create_and_autoapprove_"+productName, func(t *testing.T) {
+            err := svc.CreateProduct(ctx, contract.CreateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      productName,
+            })
+            require.NoError(t, err)
+
+            product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+            require.NoError(t, err)
+            require.Equal(t, contract.ProductStatusApproved, product.Status)
+            require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+
+            history, err := svc.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+            require.NoError(t, err)
+            require.Len(t, history, 2)
+            require.Equal(t, contract.EventProductCreated, history[0].Event)
+            require.Equal(t, productName, history[0].Name)
+            require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+            require.Equal(t, productName, history[1].Name)
+            require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+        })
+    }
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

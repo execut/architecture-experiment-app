@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
     "strings"
     "time"
@@ -89,12 +90,53 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     name := strings.TrimSpace(params.Name)
 
+    autoApprove := isAutoApprovable(name)
+
+    status := string(contract.ProductStatusPending)
+    var approveReason *string
+    if autoApprove {
+        status = string(contract.ProductStatusApproved)
+        reason := string(contract.ProductApproveReasonAuto)
+        approveReason = &reason
+    }
+
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status)
-        VALUES ($1, $2, $3, $4)
-    `, parsedProductID, name, parsedUserID, string(contract.ProductStatusPending))
+        INSERT INTO product (id, name, user_id, status, approve_reason)
+        VALUES ($1, $2, $3, $4, $5)
+    `, parsedProductID, name, parsedUserID, status, approveReason)
     if err != nil {
         return mapCreateProductError(err)
+    }
+
+    createdPayload, err := json.Marshal(map[string]string{"name": name})
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductCreated, string(createdPayload))
+    if err != nil {
+        return err
+    }
+
+    if autoApprove {
+        autoPayload, err := json.Marshal(map[string]string{
+            "name":           name,
+            "approve_reason": string(contract.ProductApproveReasonAuto),
+        })
+        if err != nil {
+            return err
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4::jsonb)
+        `, uuid.NewString(), parsedProductID, contract.EventProductAutoApproved, string(autoPayload))
+        if err != nil {
+            return err
+        }
     }
 
     if err := tx.Commit(ctx); err != nil {
@@ -104,6 +146,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     committed = true
 
     return nil
+}
+
+func isAutoApprovable(name string) bool {
+    return name == "Кот" || name == "Собака"
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -361,7 +407,57 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    parsedProductID, err := parseUUID(params.ProductID, contract.ErrInvalidProductID)
+    if err != nil {
+        return nil, err
+    }
+
+    rows, err := s.pool.Query(ctx, `
+        SELECT id::text, event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at
+    `, parsedProductID)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    history := make([]contract.ProductHistoryRow, 0)
+    for rows.Next() {
+        row := contract.ProductHistoryRow{}
+        var payload []byte
+
+        if err := rows.Scan(&row.ID, &row.Event, &payload); err != nil {
+            return nil, err
+        }
+
+        var payloadData map[string]any
+        if err := json.Unmarshal(payload, &payloadData); err != nil {
+            return nil, err
+        }
+
+        if name, ok := payloadData["name"].(string); ok {
+            row.Name = name
+        }
+        if moderatorID, ok := payloadData["moderator_id"].(string); ok {
+            row.ModeratorID = moderatorID
+        }
+        if approveReason, ok := payloadData["approve_reason"].(string); ok {
+            row.ApproveReason = contract.ProductApproveReason(approveReason)
+        }
+        if rejectionReason, ok := payloadData["rejection_reason"].(string); ok {
+            row.RejectionReason = contract.ProductRejectionReason(rejectionReason)
+        }
+
+        history = append(history, row)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return history, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
