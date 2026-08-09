@@ -247,7 +247,28 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    err = s.productRepository.UpdateQuantity(ctx, params.ProductID, version, params.Quantity)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+        Type:    contract.EventProductQuantityChanged,
+        Payload: contract.ProductEventPayload{Quantity: params.Quantity},
+    })
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {

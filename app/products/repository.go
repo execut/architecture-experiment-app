@@ -22,6 +22,7 @@ type ProductRepository interface {
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error
     UpdatePrice(ctx context.Context, productID string, version int, price uint64) error
+    UpdateQuantity(ctx context.Context, productID string, version int, quantity uint64) error
     Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int, reason contract.ProductRejectionReason) error
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
@@ -142,6 +143,25 @@ func (r *postgresProductRepository) UpdatePrice(ctx context.Context, productID s
         UPDATE product
         SET price = $1, version = version + 1, updated_at = NOW()
         WHERE id = $2 AND version = $3`, price, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
+// UpdateQuantity обновляет количество товара на складе с проверкой версии
+// (оптимистичная блокировка).
+func (r *postgresProductRepository) UpdateQuantity(ctx context.Context, productID string, version int, quantity uint64) error {
+    tag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET quantity = $1, version = version + 1, updated_at = NOW()
+        WHERE id = $2 AND version = $3`, quantity, productID, version)
 
     if err != nil {
         return err

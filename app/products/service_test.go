@@ -1194,3 +1194,65 @@ func TestService_UpdateProductPrice(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_UpdateProductQuantity(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_invalid_product_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+            ProductID: "not-a-uuid",
+            UserID:    uuid.NewString(),
+            Quantity:  50,
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
+    t.Run("when_product_not_found_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+        err := s.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Quantity:  50,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_quantity_updated_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().UpdateQuantity(gomock.Any(), productID, 1, uint64(50)).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Quantity:  50,
+        })
+
+        require.NoError(t, err)
+    })
+}

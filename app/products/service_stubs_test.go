@@ -17,14 +17,6 @@ func TestService_StubMethods(t *testing.T) {
     s := &Service{}
     ctx := context.Background()
 
-    t.Run("when_update_product_quantity_then_no_error", func(t *testing.T) {
-        t.Parallel()
-
-        err := s.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{})
-
-        require.NoError(t, err)
-    })
-
     t.Run("when_block_product_then_no_error", func(t *testing.T) {
         t.Parallel()
 
