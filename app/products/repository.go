@@ -243,6 +243,37 @@ func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]*
     return products, nil
 }
 
+func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string, dateTo string) (domain.ModerationStats, error) {
+    query := `SELECT
+        COUNT(*) FILTER (WHERE event = 'product_created'),
+        COUNT(*) FILTER (WHERE event = 'product_approved'),
+        COUNT(*) FILTER (WHERE event = 'product_rejected')
+        FROM event`
+    args := make([]any, 0, 2)
+    if dateFrom != "" || dateTo != "" {
+        query += " WHERE"
+        if dateFrom != "" {
+            args = append(args, dateFrom)
+            query += fmt.Sprintf(" created_at >= $%d", len(args))
+        }
+        if dateTo != "" {
+            if dateFrom != "" {
+                query += " AND"
+            }
+            args = append(args, dateTo)
+            query += fmt.Sprintf(" created_at <= $%d", len(args))
+        }
+    }
+
+    var stats domain.ModerationStats
+    err := r.pool.QueryRow(ctx, query, args...).Scan(&stats.Created, &stats.Approved, &stats.Rejected)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    return stats, nil
+}
+
 func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id::text, user_id::text, name, category, price, quantity, status, approve_reason, rejection_reason, version

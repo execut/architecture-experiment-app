@@ -746,6 +746,35 @@ func TestListProductsSortByCreatedAt(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: newID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
 }
 
+func TestModerationStatistics(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    approvedID := uuid.NewString()
+    rejectedID := uuid.NewString()
+    cleanupProduct(t, ctx, approvedID)
+    cleanupProduct(t, ctx, rejectedID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "StatsApproved"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "StatsRejected"}))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID}))
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: moderatorID}))
+
+    stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.PeriodStart)
+    require.NotEmpty(t, stats.PeriodEnd)
+    require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+    require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+    require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -836,19 +865,6 @@ func newTestService(t *testing.T, ctx context.Context) contract.Application {
     require.NoError(t, err)
 
     return service
-}
-
-// TestServiceSmokeStubMethods — smoke-тесты ещё не реализованных (stub) методов.
-// После реализации метода его вызов из этого теста удаляется.
-func TestServiceSmokeStubMethods(t *testing.T) {
-    ctx := context.Background()
-    service := newTestService(t, ctx)
-
-    t.Run("moderation_statistics", func(t *testing.T) {
-        stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
-        require.NoError(t, err)
-        require.Zero(t, stats)
-    })
 }
 
 func cleanupProduct(t *testing.T, ctx context.Context, productID string) {

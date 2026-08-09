@@ -2,6 +2,13 @@ package domain
 
 import "context"
 
+// ModerationStats — агрегированная статистика модерации.
+type ModerationStats struct {
+    Created  int
+    Approved int
+    Rejected int
+}
+
 // ProductListParams — параметры фильтрации и сортировки списка товаров.
 type ProductListParams struct {
     Status    ProductStatus
@@ -34,4 +41,5 @@ type ProductRepository interface {
     ListRejected(ctx context.Context) ([]*Product, error)
     List(ctx context.Context, params ProductListParams) ([]*Product, error)
     SearchByName(ctx context.Context, query string) ([]*Product, error)
+    ModerationStats(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
 }

@@ -485,5 +485,16 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    stats, err := s.productRepository.ModerationStats(ctx, params.DateFrom, params.DateTo)
+    if err != nil {
+        return contract.ModerationStats{}, s.mapper.Map(err)
+    }
+
+    return contract.ModerationStats{
+        PeriodStart:   params.DateFrom,
+        PeriodEnd:     params.DateTo,
+        TotalCreated:  uint64(stats.Created),
+        TotalApproved: uint64(stats.Approved),
+        TotalRejected: uint64(stats.Rejected),
+    }, nil
 }
