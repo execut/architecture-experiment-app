@@ -1601,3 +1601,35 @@ func TestService_SearchProducts_CaseInsensitive(t *testing.T) {
     require.Len(t, products, 1)
     require.Contains(t, products[0].ID, pid1)
 }
+
+func TestService_ProductHistory_FilterByEventType(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "EventFilter"})
+    require.NoError(t, err)
+    err = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+    require.NoError(t, err)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: pid, EventType: contract.EventProductCreated})
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+}

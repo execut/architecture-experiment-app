@@ -26,7 +26,7 @@ type ProductRepository interface {
     Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int, reason contract.ProductRejectionReason) error
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
-    History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
+    History(ctx context.Context, productID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error)
     Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error)
     Rejected(ctx context.Context) ([]contract.Product, error)
     List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
@@ -251,12 +251,21 @@ func (r *postgresProductRepository) AddEvent(ctx context.Context, productID stri
 }
 
 // History возвращает события товара в хронологическом порядке.
-func (r *postgresProductRepository) History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *postgresProductRepository) History(ctx context.Context, productID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
+    query := `
         SELECT id, event, payload
         FROM event
-        WHERE entry_id = $1
-        ORDER BY created_at`, productID)
+        WHERE entry_id = $1`
+    args := []interface{}{productID}
+
+    if eventType != "" {
+        args = append(args, string(eventType))
+        query += fmt.Sprintf(` AND event = $%d`, len(args))
+    }
+
+    query += ` ORDER BY created_at`
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
