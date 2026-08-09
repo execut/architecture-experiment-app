@@ -1656,3 +1656,23 @@ func TestService_UpdateProduct_ExtendedFields(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_UpdateProductPrice_ExceedsMax(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_update_price_exceeds_max_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Price:     10_000_001,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
+}
