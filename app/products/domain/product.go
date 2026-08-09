@@ -15,6 +15,7 @@ var ErrProductAlreadyRejected = errors.New("product already rejected")
 var ErrProductAlreadyDeleted = errors.New("product already deleted")
 var ErrProductPriceRequired = errors.New("product price is required")
 var ErrProductQuantityRequired = errors.New("product quantity is required")
+var ErrSelfModeration = errors.New("cannot moderate own product")
 
 // ValidateRequiredPriceQuantity проверяет, что цена и количество заданы, когда это обязательно.
 func ValidateRequiredPriceQuantity(price Price, quantity Quantity) error {
@@ -97,6 +98,9 @@ func (p *Product) Update(name Name, newCategory *Category, newPrice *Price, newQ
 
 // Approve одобряет товар модератором с указанной причиной и порождает событие одобрения.
 func (p *Product) Approve(moderatorID UserID, reason ApproveReason) error {
+	if moderatorID == p.userID {
+		return ErrSelfModeration
+	}
 	if p.status == StatusApproved {
 		return ErrProductAlreadyApproved
 	}
