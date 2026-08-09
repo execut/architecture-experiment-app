@@ -10,3 +10,8 @@ type ProductRenamedPayload struct {
 	NewName string
 	User    string
 }
+
+type ProductApprovedPayload struct {
+	ModeratorID   string
+	ApproveReason string
+}

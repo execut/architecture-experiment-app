@@ -43,6 +43,17 @@ func TestProductLifecycle(t *testing.T) {
 		require.Len(t, product.EventList(), 2)
 	})
 
+	t.Run("approve", func(t *testing.T) {
+		moderator, err := domain.NewModerator(uuid.NewString())
+		require.NoError(t, err)
+
+		product.Approve(moderator)
+
+		require.Equal(t, domain.ProductStatusApproved, product.Status())
+		require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
+		require.Len(t, product.EventList(), 3)
+	})
+
 	t.Run("clean_event_list", func(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())

@@ -3,5 +3,6 @@ package domain
 type ProductStatus string
 
 const (
-	ProductStatusPending ProductStatus = "pending"
+	ProductStatusPending  ProductStatus = "pending"
+	ProductStatusApproved ProductStatus = "approved"
 )

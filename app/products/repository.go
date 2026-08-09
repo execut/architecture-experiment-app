@@ -39,13 +39,14 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 	var productName string
 	var userID string
 	var status string
+	var approveReason *string
 	var dbVersion int
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id::text, name, user_id::text, status, version
+		SELECT id::text, name, user_id::text, status, approve_reason, version
 		FROM product
 		WHERE id = $1
-	`, product.ID()).Scan(&productID, &productName, &userID, &status, &dbVersion)
+	`, product.ID()).Scan(&productID, &productName, &userID, &status, &approveReason, &dbVersion)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrProductNotFound
@@ -63,6 +64,13 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 		Name: productName,
 		User: userID,
 	}))
+
+	if status == string(domain.ProductStatusApproved) && approveReason != nil {
+		product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductApprovedPayload{
+			ModeratorID:   "",
+			ApproveReason: *approveReason,
+		}))
+	}
 
 	product.CleanEventList()
 
@@ -95,7 +103,7 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 				return mapCreateProductError(err)
 			}
 
-			eventPayload, marshalErr := marshalEventPayload(payload.Name)
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{"name": payload.Name})
 			if marshalErr != nil {
 				return marshalErr
 			}
@@ -122,7 +130,7 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 				return domain.ErrProductAlreadyChanged
 			}
 
-			eventPayload, marshalErr := marshalEventPayload(product.Name())
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{"name": product.Name()})
 			if marshalErr != nil {
 				return marshalErr
 			}
@@ -131,6 +139,37 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 				INSERT INTO event (id, entry_id, event, payload)
 				VALUES ($1, $2, $3, $4::jsonb)
 			`, uuid.NewString(), productID, "product_updated", string(eventPayload))
+			if err != nil {
+				return err
+			}
+
+		case domain.ProductApprovedPayload:
+			tag, err := tx.Exec(ctx, `
+				UPDATE product
+				SET status = $1, approve_reason = $2, rejection_reason = NULL, version = version + 1
+				WHERE id = $3 AND version = $4
+			`, string(product.Status()), string(product.ApproveReason()), productID, event.Version().Value()-1)
+			if err != nil {
+				return err
+			}
+
+			if tag.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{
+				"name":           product.Name(),
+				"moderator_id":   payload.ModeratorID,
+				"approve_reason": payload.ApproveReason,
+			})
+			if marshalErr != nil {
+				return marshalErr
+			}
+
+			_, err = tx.Exec(ctx, `
+				INSERT INTO event (id, entry_id, event, payload)
+				VALUES ($1, $2, $3, $4::jsonb)
+			`, uuid.NewString(), productID, "product_approved", string(eventPayload))
 			if err != nil {
 				return err
 			}
@@ -148,8 +187,8 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 	return nil
 }
 
-func marshalEventPayload(name string) ([]byte, error) {
-	return json.Marshal(map[string]any{"name": name})
+func marshalEventPayload(fields map[string]any) ([]byte, error) {
+	return json.Marshal(fields)
 }
 
 func mapCreateProductError(err error) error {
