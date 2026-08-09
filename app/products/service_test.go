@@ -1512,6 +1512,24 @@ func TestServiceBlockProduct(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("when_block_already_deleted_product_then_error", func(t *testing.T) {
+        deletedID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, deletedID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: deletedID, UserID: userID, Name: "BlockDeleted"})
+        require.NoError(t, err)
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: deletedID, UserID: userID})
+        require.NoError(t, err)
+
+        err = service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   deletedID,
+            ModeratorID: moderatorID,
+        })
+        require.Error(t, err)
+    })
 }
 
 func TestServiceBlockProductWithReason(t *testing.T) {

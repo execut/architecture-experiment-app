@@ -493,15 +493,20 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
     }()
 
     var name string
+    var status contract.ProductStatus
     err = tx.QueryRow(ctx,
-        `SELECT name FROM product WHERE id = $1`,
+        `SELECT name, status FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&name)
+    ).Scan(&name, &status)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
     if err != nil {
         return err
+    }
+
+    if status == contract.ProductStatusDeleted {
+        return contract.ErrProductAlreadyDeleted
     }
 
     tag, err := tx.Exec(ctx,
