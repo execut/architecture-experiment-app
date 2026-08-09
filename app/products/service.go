@@ -33,6 +33,7 @@ type ProductRepository interface {
     SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
     ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
+    SearchByName(ctx context.Context, query string) ([]contract.Product, error)
 }
 
 type Service struct {
@@ -343,7 +344,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    return s.productRepository.SearchByName(ctx, params.Query)
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {

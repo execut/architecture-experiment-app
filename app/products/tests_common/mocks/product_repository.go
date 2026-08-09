@@ -185,6 +185,21 @@ func (mr *MockProductRepositoryMockRecorder) SaveEvent(ctx, entryID, eventType, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveEvent", reflect.TypeOf((*MockProductRepository)(nil).SaveEvent), ctx, entryID, eventType, payload)
 }
 
+// SearchByName mocks base method.
+func (m *MockProductRepository) SearchByName(ctx context.Context, query string) ([]contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchByName", ctx, query)
+	ret0, _ := ret[0].([]contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchByName indicates an expected call of SearchByName.
+func (mr *MockProductRepositoryMockRecorder) SearchByName(ctx, query any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchByName", reflect.TypeOf((*MockProductRepository)(nil).SearchByName), ctx, query)
+}
+
 // Unblock mocks base method.
 func (m *MockProductRepository) Unblock(ctx context.Context, productID string, version int) error {
 	m.ctrl.T.Helper()

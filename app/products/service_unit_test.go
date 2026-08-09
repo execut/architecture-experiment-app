@@ -807,6 +807,29 @@ func TestServiceUnblockProduct_WhenValidParams_ThenRepositoryUnblockCalled(t *te
     require.NoError(t, err)
 }
 
+func TestServiceSearchProducts_ThenRepositorySearchByNameCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().SearchByName(gomock.Any(), "UniqueSearch").Return([]contract.Product{
+        {ID: productID, Name: "UniqueSearchName", Status: contract.ProductStatusPending},
+    }, nil)
+
+    productsList, err := service.SearchProducts(context.Background(), contract.SearchProducts{Query: "UniqueSearch"})
+
+    require.NoError(t, err)
+    require.Len(t, productsList, 1)
+    require.Equal(t, productID, productsList[0].ID)
+    require.Equal(t, "UniqueSearchName", productsList[0].Name)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

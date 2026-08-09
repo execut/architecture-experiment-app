@@ -989,6 +989,37 @@ func TestServiceUnblockProduct_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceSearchProductsByName_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "UniqueSearchName",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("search_by_name", func(t *testing.T) {
+        products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
