@@ -1632,6 +1632,47 @@ func TestProductListByCreatedDate(t *testing.T) {
     })
 }
 
+func TestProductSearchInDescription(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    productIDs := []string{pid, otherPid}
+
+    t.Cleanup(func() {
+        for _, id := range productIDs {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, id)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, id)
+        }
+    })
+
+    t.Run("setup", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description"})
+        require.NoError(t, err)
+        err = svc.CreateProduct(ctx, contract.CreateProduct{ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description"})
+        require.NoError(t, err)
+    })
+
+    t.Run("search_in_description", func(t *testing.T) {
+        products, err := svc.SearchProducts(ctx, contract.SearchProducts{Query: "unique", SearchIn: "description"})
+        require.NoError(t, err)
+        require.Len(t, products, 1)
+        require.Equal(t, pid, products[0].ID)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

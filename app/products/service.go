@@ -1161,7 +1161,16 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
     args := make([]any, 0)
 
     if params.Query != "" {
-        conditions = append(conditions, fmt.Sprintf("name ILIKE $%d", len(args)+1))
+        searchField := "name"
+        switch params.SearchIn {
+        case "description":
+            searchField = "description"
+        case "all":
+            searchField = "(name || ' ' || description)"
+        default:
+            searchField = "name"
+        }
+        conditions = append(conditions, fmt.Sprintf("%s ILIKE $%d", searchField, len(args)+1))
         args = append(args, "%"+params.Query+"%")
     }
 
