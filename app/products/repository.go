@@ -318,7 +318,16 @@ func (r *postgresProductRepository) List(ctx context.Context, params contract.Li
         query += fmt.Sprintf(` AND price <= $%d`, len(args))
     }
 
-    query += ` ORDER BY created_at`
+    switch params.SortBy {
+    case "price":
+        order := "ASC"
+        if params.SortOrder == "desc" {
+            order = "DESC"
+        }
+        query += ` ORDER BY price ` + order
+    default:
+        query += ` ORDER BY created_at`
+    }
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
