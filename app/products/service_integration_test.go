@@ -505,6 +505,26 @@ func TestProductDeleteLifecycle(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("restore", func(t *testing.T) {
+        err := svc.RestoreProduct(ctx, contract.RestoreProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
+    })
+
+    t.Run("restore_not_found", func(t *testing.T) {
+        err := svc.RestoreProduct(ctx, contract.RestoreProduct{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
 }
 
 func TestProductConcurrentUpdate(t *testing.T) {
