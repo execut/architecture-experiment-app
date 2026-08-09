@@ -17,4 +17,5 @@ type Repository interface {
 	GetHistory(ctx context.Context, id string) ([]ProductHistoryRow, error)
 	ListPending(ctx context.Context) ([]Product, error)
 	ListRejected(ctx context.Context) ([]Product, error)
+	ListByStatus(ctx context.Context, status ProductStatus) ([]Product, error)
 }

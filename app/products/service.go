@@ -307,7 +307,24 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	return nil, nil
+	products, err := s.repo.ListByStatus(ctx, domain.ProductStatus(params.Status))
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]contract.Product, len(products))
+	for i, p := range products {
+		result[i] = contract.Product{
+			ID:              p.ID(),
+			Name:            p.Name(),
+			UserID:          p.UserID(),
+			Status:          contract.ProductStatus(p.Status()),
+			ApproveReason:   contract.ProductApproveReason(p.ApproveReason()),
+			RejectionReason: contract.ProductRejectionReason(p.RejectionReason()),
+		}
+	}
+
+	return result, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {

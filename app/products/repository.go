@@ -319,6 +319,69 @@ func marshalEventPayload(fields map[string]any) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
+func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text, name, user_id::text, approve_reason, rejection_reason
+		FROM product
+		WHERE status = $1
+		ORDER BY created_at
+	`, string(status))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := make([]domain.Product, 0)
+	for rows.Next() {
+		var id, name, userID string
+		var approveReason, rejectionReason *string
+		if err := rows.Scan(&id, &name, &userID, &approveReason, &rejectionReason); err != nil {
+			return nil, err
+		}
+
+		productID, _ := domain.NewProductID(id)
+		product := domain.NewProduct(productID)
+		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
+			Name: name,
+			User: userID,
+		}))
+
+		switch status {
+		case domain.ProductStatusApproved:
+			if approveReason != nil {
+				reason := *approveReason
+				if reason == string(domain.ProductApproveReasonAuto) {
+					product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductAutoApprovedPayload{
+						ApproveReason: reason,
+					}))
+				} else {
+					product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductApprovedPayload{
+						ApproveReason: reason,
+					}))
+				}
+			}
+		case domain.ProductStatusRejected:
+			if rejectionReason != nil {
+				product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductRejectedPayload{
+					RejectionReason: *rejectionReason,
+				}))
+			}
+		case domain.ProductStatusDeleted:
+			product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductDeletedPayload{}))
+		}
+
+		product.CleanEventList()
+
+		products = append(products, *product)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
 func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id::text, name, user_id::text, COALESCE(rejection_reason, '')
