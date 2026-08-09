@@ -33,6 +33,7 @@ type Product struct {
     UserID          string
     Name            string
     Category        string
+    Price           uint64
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
@@ -70,6 +71,10 @@ func NewProduct(id string, userID string, name string, categories ...string) (*P
 
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
+}
+
+func (p *Product) SetPrice(price uint64) {
+    p.Price = price
 }
 
 func (p *Product) UpdateName(name string) error {

@@ -253,6 +253,21 @@ func TestProductCategory(t *testing.T) {
     })
 }
 
+func TestProductPrice(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_set_price_then_price_saved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        product.SetPrice(1500)
+
+        require.Equal(t, uint64(1500), product.Price)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 
