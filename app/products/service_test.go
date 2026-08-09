@@ -763,6 +763,46 @@ func TestServiceRestoreProduct(t *testing.T) {
     })
 }
 
+func TestServiceRejectedProducts(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    rejectedProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{rejectedProductID, approvedProductID})
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: rejectedProductID,
+        UserID:    userID,
+        Name:      "RejectedList",
+    })
+    require.NoError(t, err)
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: approvedProductID,
+        UserID:    userID,
+        Name:      "ApprovedList",
+    })
+    require.NoError(t, err)
+
+    err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedProductID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedProductID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    t.Run("when_get_rejected_products_then_only_rejected_returned", func(t *testing.T) {
+        products, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: rejectedProductID, Name: "RejectedList", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+        require.NotContains(t, products, contract.Product{ID: approvedProductID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -775,10 +815,6 @@ func TestServiceStubMethods(t *testing.T) {
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{}))
-
-        rejected, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
-        require.NoError(t, err)
-        require.Nil(t, rejected)
 
         list, err := service.ListProducts(ctx, contract.ListProducts{})
         require.NoError(t, err)
