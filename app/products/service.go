@@ -140,6 +140,18 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
+    product, err := s.productRepo.Get(ctx, params.ProductID)
+    if err != nil {
+        return mapError(err)
+    }
+
+    expectedVersion := product.Version
+    product.SetQuantity(params.Quantity)
+
+    if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
+        return mapError(err)
+    }
+
     return nil
 }
 

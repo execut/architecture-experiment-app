@@ -700,6 +700,31 @@ func TestServiceUpdateProductPrice(t *testing.T) {
     require.Equal(t, uint64(2500), product.Price)
 }
 
+func TestServiceUpdateProductQuantity(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "QuantityUpdate"})
+    require.NoError(t, err)
+
+    err = application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 50})
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, uint64(50), product.Quantity)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
