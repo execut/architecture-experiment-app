@@ -43,6 +43,8 @@ type Product struct {
     Version         int
 }
 
+const maxProductNameLength = 200
+
 func NewProduct(id string, userID string, name string, categories ...string) (*Product, error) {
     if err := uuid.Validate(id); err != nil {
         return nil, ErrInvalidProductID
@@ -55,6 +57,10 @@ func NewProduct(id string, userID string, name string, categories ...string) (*P
     name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
+    }
+
+    if len(name) > maxProductNameLength {
+        return nil, ErrProductNameTooLong
     }
 
     category := ""
@@ -112,6 +118,10 @@ func (p *Product) UpdateName(name string) error {
     name = normalizeName(name)
     if name == "" {
         return ErrProductNameRequired
+    }
+
+    if len(name) > maxProductNameLength {
+        return ErrProductNameTooLong
     }
 
     if name == p.Name {

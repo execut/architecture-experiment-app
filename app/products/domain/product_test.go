@@ -502,6 +502,15 @@ func TestProductNewProductErrors(t *testing.T) {
         require.Nil(t, product)
         require.ErrorIs(t, err, domain.ErrProductNameRequired)
     })
+
+    t.Run("when_too_long_name_then_name_too_long_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(validID, validUserID, "A"+string(make([]byte, 200)))
+
+        require.Nil(t, product)
+        require.ErrorIs(t, err, domain.ErrProductNameTooLong)
+    })
 }
 
 func TestProductUpdateNameErrors(t *testing.T) {

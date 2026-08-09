@@ -1008,6 +1008,22 @@ func TestServiceCreateProductRequirePriceQuantity(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrProductPriceRequired)
 }
 
+func TestServiceCreateProductTooLongName(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "A" + string(make([]byte, 200)),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
