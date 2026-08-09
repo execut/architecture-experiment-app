@@ -174,6 +174,31 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
+// UpdateDetails — обновление названия, категории, цены, количества и описания одним вызовом.
+func (p *Product) UpdateDetails(name string, newCategory *string, newPrice *uint64, newDescription *string, newQuantity *uint64) error {
+    name = normalizeName(name)
+
+    nameChanged := name != p.name
+    categoryChanged := newCategory != nil && *newCategory != p.category
+    priceChanged := newPrice != nil && *newPrice != p.price
+    descriptionChanged := newDescription != nil && *newDescription != p.description
+    quantityChanged := newQuantity != nil && *newQuantity != p.quantity
+
+    if !nameChanged && !categoryChanged && !priceChanged && !descriptionChanged && !quantityChanged {
+        return ErrProductNameNotChanged
+    }
+
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductUpdated{
+        Name:        name,
+        Category:    newCategory,
+        Price:       newPrice,
+        Quantity:    newQuantity,
+        Description: newDescription,
+    }))
+
+    return nil
+}
+
 // normalizeName — убирает лишние пробелы в названии товара.
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
@@ -287,6 +312,18 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.version = event.Version()
     case ProductUpdated:
         p.name = payload.Name
+        if payload.Category != nil {
+            p.category = *payload.Category
+        }
+        if payload.Price != nil {
+            p.price = *payload.Price
+        }
+        if payload.Quantity != nil {
+            p.quantity = *payload.Quantity
+        }
+        if payload.Description != nil {
+            p.description = *payload.Description
+        }
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""

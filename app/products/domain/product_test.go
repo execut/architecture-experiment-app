@@ -279,6 +279,32 @@ func TestProductCreateWhenNameTooLongThenError(t *testing.T) {
     require.ErrorIs(t, err, domain.ErrProductNameTooLong)
 }
 
+func TestProductUpdateDetails(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Old", "OldCat", 100, 5, false, "OldDesc")
+    require.NoError(t, err)
+
+    newCategory := "Food"
+    newPrice := uint64(2500)
+
+    err = product.UpdateDetails("Updated", &newCategory, &newPrice, nil, nil)
+
+    require.NoError(t, err)
+    require.Equal(t, "Updated", product.Name())
+    require.Equal(t, "Food", product.Category())
+    require.Equal(t, uint64(2500), product.Price())
+    require.Equal(t, "OldDesc", product.Description())
+}
+
 func TestProductUpdateNameWhenHasExtraSpacesThenNormalized(t *testing.T) {
     t.Parallel()
 

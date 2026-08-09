@@ -764,6 +764,42 @@ func TestProductServiceCreateWithDescription(t *testing.T) {
     require.Equal(t, desc, product.Description)
 }
 
+func TestProductServiceExtendedUpdate(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ExtendedUpdate"})
+    require.NoError(t, err)
+
+    newCategory := "Food"
+    newPrice := uint64(2500)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "Updated",
+        NewCategory: &newCategory,
+        NewPrice:    &newPrice,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Updated", product.Name)
+    require.Equal(t, "Food", product.Category)
+    require.Equal(t, uint64(2500), product.Price)
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 

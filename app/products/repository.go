@@ -50,11 +50,11 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
 
     tag, err := r.pool.Exec(ctx, `
         UPDATE product SET name = $2, category = $3, price = $4, quantity = $5, status = $6,
-            approve_reason = $7, rejection_reason = $8,
+            approve_reason = $7, rejection_reason = $8, description = $9,
             deleted_at = CASE WHEN $6 = 'deleted' THEN COALESCE(deleted_at, NOW()) ELSE NULL END,
             blocked_at = CASE WHEN $6 = 'blocked' THEN COALESCE(blocked_at, NOW()) ELSE NULL END,
-            version = $9
-        WHERE id = $1 AND version = $10`,
+            version = $10
+        WHERE id = $1 AND version = $11`,
         product.ID().String(),
         product.Name(),
         product.Category(),
@@ -63,6 +63,7 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
         string(product.Status()),
         string(product.ApproveReason()),
         string(product.RejectionReason()),
+        product.Description(),
         newVersion,
         newVersion-1,
     )
