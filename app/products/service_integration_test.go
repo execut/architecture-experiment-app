@@ -62,4 +62,20 @@ func TestProductLifecycle(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
     })
+
+    t.Run("get", func(t *testing.T) {
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   productName,
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("get_not_found", func(t *testing.T) {
+        _, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
 }

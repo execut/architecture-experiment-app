@@ -9,6 +9,7 @@ import (
     "architecture-bricks/contract"
 
     "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -142,7 +143,36 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    return contract.Product{}, nil
+    parsedProductID, err := parseUUID(params.ProductID, contract.ErrInvalidProductID)
+    if err != nil {
+        return contract.Product{}, err
+    }
+
+    product := contract.Product{}
+    var status string
+    var approveReason, rejectionReason *string
+    err = s.pool.QueryRow(ctx, `
+        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason
+        FROM product
+        WHERE id = $1
+    `, parsedProductID).Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason)
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.Product{}, contract.ErrProductNotFound
+        }
+
+        return contract.Product{}, err
+    }
+
+    product.Status = contract.ProductStatus(status)
+    if approveReason != nil {
+        product.ApproveReason = contract.ProductApproveReason(*approveReason)
+    }
+    if rejectionReason != nil {
+        product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+    }
+
+    return product, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

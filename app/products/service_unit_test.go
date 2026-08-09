@@ -74,10 +74,6 @@ func TestServiceStubMethods(t *testing.T) {
     require.NoError(t, svc.BlockProduct(ctx, contract.BlockProduct{ProductID: id, ModeratorID: moderatorID}))
     require.NoError(t, svc.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id, ModeratorID: moderatorID}))
 
-    product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: id})
-    require.NoError(t, err)
-    require.Equal(t, contract.Product{}, product)
-
     pending, err := svc.PendingProducts(ctx, contract.PendingProducts{})
     require.NoError(t, err)
     require.Nil(t, pending)
