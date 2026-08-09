@@ -1384,6 +1384,36 @@ func TestServiceSearchProductsInDescription_Lifecycle(t *testing.T) {
     require.Equal(t, pid, products[0].ID)
 }
 
+func TestServiceSearchCaseInsensitive_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{pid, otherPid} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid, UserID: userID, Name: "CaseSensitive",
+    }))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: otherPid, UserID: userID, Name: "OtherProduct",
+    }))
+
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "casesensitive"})
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid, products[0].ID)
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
