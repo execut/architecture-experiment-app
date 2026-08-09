@@ -24,7 +24,7 @@ func TestProductLifecycle(t *testing.T) {
 	product := domain.NewProduct(productID)
 
 	t.Run("create", func(t *testing.T) {
-		err := product.Create("Coffee", user, domain.NewProductCategory("drinks"), domain.NewProductPrice(100))
+		err := product.Create("Coffee", user, domain.NewProductCategory("drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5))
 		require.NoError(t, err)
 
 		require.Equal(t, id, product.ID())
@@ -32,6 +32,7 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "Coffee", product.Name())
 		require.Equal(t, "drinks", product.Category())
 		require.Equal(t, uint64(100), product.Price())
+		require.Equal(t, uint64(5), product.Quantity())
 		require.Equal(t, domain.ProductStatusPending, product.Status())
 		require.Len(t, product.EventList(), 1)
 	})
@@ -110,7 +111,7 @@ func TestProductDeleteWhenAlreadyDeletedThenError(t *testing.T) {
 	require.NoError(t, err)
 
 	product := domain.NewProduct(productID)
-	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0)))
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0)))
 	product.CleanEventList()
 	require.NoError(t, product.Delete())
 	product.CleanEventList()
@@ -131,7 +132,7 @@ func TestProductRenameWhenNameNotChangedThenError(t *testing.T) {
 
 	product := domain.NewProduct(productID)
 
-	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0)))
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0)))
 	product.CleanEventList()
 
 	err = product.Rename("Coffee", user)
@@ -150,7 +151,7 @@ func TestProductCreateWhenNameRequiredThenError(t *testing.T) {
 
 	product := domain.NewProduct(productID)
 
-	err = product.Create("  ", user, domain.NewProductCategory(""), domain.NewProductPrice(0))
+	err = product.Create("  ", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0))
 	require.ErrorIs(t, err, domain.ErrProductNameRequired)
 	require.Empty(t, product.EventList())
 }
@@ -168,7 +169,7 @@ func TestProductApproveWhenAlreadyApprovedThenError(t *testing.T) {
 	require.NoError(t, err)
 
 	product := domain.NewProduct(productID)
-	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0)))
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0)))
 	product.CleanEventList()
 	require.NoError(t, product.Approve(moderator, ""))
 	product.CleanEventList()
@@ -191,7 +192,7 @@ func TestProductRejectWhenAlreadyRejectedThenError(t *testing.T) {
 	require.NoError(t, err)
 
 	product := domain.NewProduct(productID)
-	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0)))
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0)))
 	product.CleanEventList()
 	require.NoError(t, product.Reject(moderator, ""))
 	product.CleanEventList()
@@ -214,7 +215,7 @@ func TestProductRenameApprovedResetsToPending(t *testing.T) {
 	require.NoError(t, err)
 
 	product := domain.NewProduct(productID)
-	require.NoError(t, product.Create("Old approved", user, domain.NewProductCategory(""), domain.NewProductPrice(0)))
+	require.NoError(t, product.Create("Old approved", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0)))
 	product.CleanEventList()
 	require.NoError(t, product.Approve(moderator, ""))
 	product.CleanEventList()
@@ -240,7 +241,7 @@ func TestProductApproveWithCustomReason(t *testing.T) {
 	require.NoError(t, err)
 
 	product := domain.NewProduct(productID)
-	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0)))
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0)))
 
 	err = product.Approve(moderator, "All looks good")
 	require.NoError(t, err)
@@ -262,7 +263,7 @@ func TestProductRejectWithCustomReason(t *testing.T) {
 	require.NoError(t, err)
 
 	product := domain.NewProduct(productID)
-	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0)))
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(0)))
 
 	err = product.Reject(moderator, "Wrong category")
 	require.NoError(t, err)
