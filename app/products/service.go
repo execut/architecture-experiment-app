@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
     "strings"
     "time"
 
@@ -667,7 +668,55 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+    query := `
+        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason
+        FROM product
+    `
+    conditions := make([]string, 0)
+    args := make([]any, 0)
+
+    if params.Status != "" {
+        conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)+1))
+        args = append(args, string(params.Status))
+    }
+
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+    query += " ORDER BY created_at"
+
+    rows, err := s.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]contract.Product, 0)
+    for rows.Next() {
+        product := contract.Product{}
+        var status string
+        var approveReason, rejectionReason *string
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason); err != nil {
+            return nil, err
+        }
+
+        product.Status = contract.ProductStatus(status)
+        if approveReason != nil {
+            product.ApproveReason = contract.ProductApproveReason(*approveReason)
+        }
+        if rejectionReason != nil {
+            product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {

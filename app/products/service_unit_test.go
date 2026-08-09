@@ -94,10 +94,6 @@ func TestServiceStubMethods(t *testing.T) {    t.Parallel()
     require.NoError(t, svc.BlockProduct(ctx, contract.BlockProduct{ProductID: id, ModeratorID: moderatorID}))
     require.NoError(t, svc.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id, ModeratorID: moderatorID}))
 
-    listed, err := svc.ListProducts(ctx, contract.ListProducts{})
-    require.NoError(t, err)
-    require.Nil(t, listed)
-
     searched, err := svc.SearchProducts(ctx, contract.SearchProducts{})
     require.NoError(t, err)
     require.Nil(t, searched)

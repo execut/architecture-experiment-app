@@ -573,6 +573,57 @@ func TestProductRejectedList(t *testing.T) {
     })
 }
 
+func TestProductListByStatus(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    pendingFilterID := uuid.NewString()
+    approvedFilterID := uuid.NewString()
+    productIDs := []string{pendingFilterID, approvedFilterID}
+
+    t.Cleanup(func() {
+        for _, id := range productIDs {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, id)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, id)
+        }
+    })
+
+    t.Run("setup", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingFilterID, UserID: userID, Name: "PendingFilter"})
+        require.NoError(t, err)
+        err = svc.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedFilterID, UserID: userID, Name: "ApprovedFilter"})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedFilterID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+    })
+
+    t.Run("filter_pending", func(t *testing.T) {
+        products, err := svc.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+        require.NotContains(t, products, contract.Product{ID: approvedFilterID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    })
+
+    t.Run("filter_approved", func(t *testing.T) {
+        products, err := svc.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: approvedFilterID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+        require.NotContains(t, products, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
