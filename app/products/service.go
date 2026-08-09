@@ -102,9 +102,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason)
-        VALUES ($1, $2, $3, $4, $5)
-    `, parsedProductID, name, parsedUserID, status, approveReason)
+        INSERT INTO product (id, name, user_id, status, approve_reason, category)
+        VALUES ($1, $2, $3, $4, $5, $6)
+    `, parsedProductID, name, parsedUserID, status, approveReason, params.Category)
     if err != nil {
         return mapCreateProductError(err)
     }
@@ -574,10 +574,10 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var status string
     var approveReason, rejectionReason *string
     err = s.pool.QueryRow(ctx, `
-        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason
+        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, category
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason)
+    `, parsedProductID).Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason, &product.Category)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.Product{}, contract.ErrProductNotFound
