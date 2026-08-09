@@ -50,6 +50,7 @@ type Product struct {
     id              ProductID
     userID          UserID
     name            string
+    category        string
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -77,6 +78,10 @@ func (p *Product) Name() string {
     return p.name
 }
 
+func (p *Product) Category() string {
+    return p.category
+}
+
 func (p *Product) Status() ProductStatus {
     return p.status
 }
@@ -93,17 +98,19 @@ func (p *Product) Version() int64 {
     return p.version
 }
 
-// Create — создание товара с указанным идентификатором пользователя и названием.
-func (p *Product) Create(userID UserID, name string) error {
+// Create — создание товара с указанным идентификатором пользователя, названием и категорией.
+func (p *Product) Create(userID UserID, name string, category string) error {
     name = normalizeName(name)
+    category = normalizeName(category)
 
     if name == "" {
         return ErrProductNameRequired
     }
 
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductCreated{
-        UserID: userID,
-        Name:   name,
+        UserID:   userID,
+        Name:     name,
+        Category: category,
     }))
 
     if name == autoApproveNameCat || name == autoApproveNameDog {
@@ -195,6 +202,7 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
     case ProductCreated:
         p.userID = payload.UserID
         p.name = payload.Name
+        p.category = payload.Category
         p.status = ProductStatusPending
         p.version = event.Version()
     case ProductUpdated:

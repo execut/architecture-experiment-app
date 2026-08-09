@@ -21,7 +21,7 @@ func TestProductLifecycle(t *testing.T) {
     product := domain.NewProduct(id)
 
     t.Run("create", func(t *testing.T) {
-        err := product.Create(userID, "Coffee")
+        err := product.Create(userID, "Coffee", "")
         require.NoError(t, err)
         require.Equal(t, id, product.ID())
         require.Equal(t, userID, product.UserID())
@@ -71,7 +71,7 @@ func TestProductUpdateNameWhenNotChangedThenError(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee")
+    err = product.Create(userID, "Coffee", "")
     require.NoError(t, err)
 
     err = product.UpdateName("Coffee")
@@ -92,7 +92,7 @@ func TestProductCreateWhenAutoApproveNameThenAutoApproved(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Кот")
+    err = product.Create(userID, "Кот", "")
 
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -114,7 +114,7 @@ func TestProductApproveWhenAlreadyApprovedThenErrorAndNoEvent(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee")
+    err = product.Create(userID, "Coffee", "")
     require.NoError(t, err)
 
     err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
@@ -141,7 +141,7 @@ func TestProductRejectWhenAlreadyRejectedThenErrorAndNoEvent(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee")
+    err = product.Create(userID, "Coffee", "")
     require.NoError(t, err)
 
     err = product.Reject(moderatorID, domain.ProductRejectionReasonModerator)
@@ -168,7 +168,7 @@ func TestProductUpdateNameWhenApprovedThenReturnsToPending(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Old")
+    err = product.Create(userID, "Old", "")
     require.NoError(t, err)
 
     err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
@@ -197,7 +197,7 @@ func TestProductUpdateNameWhenRejectedThenReturnsToPending(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Old")
+    err = product.Create(userID, "Old", "")
     require.NoError(t, err)
 
     err = product.Reject(moderatorID, domain.ProductRejectionReasonModerator)
@@ -223,7 +223,7 @@ func TestProductCreateWhenNameHasExtraSpacesThenNormalized(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "  Coffee  ")
+    err = product.Create(userID, "  Coffee  ", "")
 
     require.NoError(t, err)
     require.Equal(t, "Coffee", product.Name())
@@ -240,7 +240,7 @@ func TestProductUpdateNameWhenHasExtraSpacesThenNormalized(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee")
+    err = product.Create(userID, "Coffee", "")
     require.NoError(t, err)
 
     err = product.UpdateName("  Green   Tea  ")
@@ -260,7 +260,7 @@ func TestProductDelete(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee")
+    err = product.Create(userID, "Coffee", "")
     require.NoError(t, err)
 
     err = product.Delete()
@@ -281,7 +281,7 @@ func TestProductDeleteWhenAlreadyDeletedThenErrorAndNoEvent(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee")
+    err = product.Create(userID, "Coffee", "")
     require.NoError(t, err)
 
     err = product.Delete()
@@ -305,7 +305,7 @@ func TestProductRestore(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee")
+    err = product.Create(userID, "Coffee", "")
     require.NoError(t, err)
 
     err = product.Delete()
@@ -329,7 +329,7 @@ func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "")
+    err = product.Create(userID, "", "")
 
     require.ErrorIs(t, err, domain.ErrProductNameRequired)
     require.Empty(t, product.EventList())
