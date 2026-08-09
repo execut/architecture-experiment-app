@@ -336,6 +336,32 @@ func TestServiceApproveProduct_WhenAlreadyApproved_ThenErrProductAlreadyApproved
     require.ErrorIs(t, err, contract.ErrProductAlreadyApproved)
 }
 
+func TestServiceRejectProduct_WhenAlreadyRejected_ThenErrProductAlreadyRejected(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:              productID,
+        Name:            testhelper.TestProductName,
+        Status:          contract.ProductStatusRejected,
+        RejectionReason: contract.ProductRejectionReasonModerator,
+    }, 1, nil)
+
+    err = service.RejectProduct(context.Background(), contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+}
+
 func TestServiceCreateProduct_WhenAutoApproveName_ThenRepositoryCreateApprovedAndAutoEvent(t *testing.T) {
     t.Parallel()
 
