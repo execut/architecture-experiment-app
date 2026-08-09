@@ -656,3 +656,45 @@ func TestService_RejectedProducts_Integration(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: rejectedListID, Name: "RejectedList", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
     require.NotContains(t, products, contract.Product{ID: approvedListID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
 }
+
+func TestService_ListProducts_Integration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pendingFilterID := uuid.NewString()
+    approvedFilterID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        ids := []string{pendingFilterID, approvedFilterID}
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, ids)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, ids)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingFilterID, UserID: userID, Name: "PendingFilter"})
+    require.NoError(t, err)
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedFilterID, UserID: userID, Name: "ApprovedFilter"})
+    require.NoError(t, err)
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedFilterID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    pendingProducts, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+    require.NoError(t, err)
+    require.Contains(t, pendingProducts, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, pendingProducts, contract.Product{ID: approvedFilterID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+
+    approvedProducts, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+    require.NoError(t, err)
+    require.Contains(t, approvedProducts, contract.Product{ID: approvedFilterID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    require.NotContains(t, approvedProducts, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+}

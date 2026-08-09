@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
 
     "architecture-bricks/contract"
 
@@ -26,6 +27,7 @@ type ProductRepository interface {
     History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
     Pending(ctx context.Context) ([]contract.Product, error)
     Rejected(ctx context.Context) ([]contract.Product, error)
+    List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
     Delete(ctx context.Context, productID string, version int) error
     Restore(ctx context.Context, productID string, version int) error
 }
@@ -219,6 +221,43 @@ func (r *postgresProductRepository) Rejected(ctx context.Context) ([]contract.Pr
         FROM product
         WHERE status = $1
         ORDER BY created_at`, contract.ProductStatusRejected)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    result := make([]contract.Product, 0)
+    for rows.Next() {
+        var product contract.Product
+        if err := rows.Scan(
+            &product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.ApproveReason, &product.RejectionReason,
+        ); err != nil {
+            return nil, err
+        }
+        result = append(result, product)
+    }
+
+    return result, rows.Err()
+}
+
+// List возвращает товары с фильтрацией по статусу модерации.
+func (r *postgresProductRepository) List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
+    query := `
+        SELECT id, name, user_id, status,
+               COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        FROM product
+        WHERE 1 = 1`
+    args := make([]interface{}, 0)
+
+    if params.Status != "" {
+        args = append(args, params.Status)
+        query += fmt.Sprintf(` AND status = $%d`, len(args))
+    }
+
+    query += ` ORDER BY created_at`
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }

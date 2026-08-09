@@ -975,3 +975,26 @@ func TestService_RejectedProducts(t *testing.T) {
         require.Equal(t, expected, products)
     })
 }
+
+func TestService_ListProducts(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_list_products_then_list_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        params := contract.ListProducts{Status: contract.ProductStatusPending}
+        expected := []contract.Product{
+            {ID: uuid.NewString(), Name: "PendingFilter", UserID: uuid.NewString(), Status: contract.ProductStatusPending},
+        }
+        repo.EXPECT().List(gomock.Any(), params).Return(expected, nil)
+
+        products, err := s.ListProducts(context.Background(), params)
+
+        require.NoError(t, err)
+        require.Equal(t, expected, products)
+    })
+}
