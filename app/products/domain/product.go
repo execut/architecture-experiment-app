@@ -238,12 +238,14 @@ func validateName(name string) error {
 }
 
 // Delete — удаление товара.
-func (p *Product) Delete() error {
+func (p *Product) Delete(reason string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
     }
 
-    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductDeleted{}))
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductDeleted{
+        Reason: reason,
+    }))
 
     return nil
 }

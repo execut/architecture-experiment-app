@@ -44,7 +44,9 @@ type ProductAutoApproved struct {
 }
 
 // ProductDeleted — бизнес-событие об удалении товара.
-type ProductDeleted struct{}
+type ProductDeleted struct {
+    Reason string
+}
 
 // ProductRestored — бизнес-событие о восстановлении товара.
 type ProductRestored struct{}

@@ -269,6 +269,12 @@ func mapHistoryEvent(eventID string, eventName string, payload []byte) (domain.P
             return domain.ProductHistoryRow{}, err
         }
         row.Reason = e.Reason
+    case "product_deleted":
+        var e domain.ProductDeleted
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.Reason = e.Reason
     }
 
     if eventName != "product_quantity_changed" && eventName != "product_price_changed" {

@@ -381,7 +381,7 @@ func TestProductDelete(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Delete()
+    err = product.Delete("reason")
 
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusDeleted, product.Status())
@@ -402,11 +402,11 @@ func TestProductDeleteWhenAlreadyDeletedThenErrorAndNoEvent(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Delete()
+    err = product.Delete("reason")
     require.NoError(t, err)
     require.Len(t, product.EventList(), 2)
 
-    err = product.Delete()
+    err = product.Delete("reason")
 
     require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
     require.Len(t, product.EventList(), 2)
@@ -509,7 +509,7 @@ func TestProductBlockWhenDeletedThenError(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Delete()
+    err = product.Delete("reason")
     require.NoError(t, err)
 
     err = product.Block("reason")
@@ -556,7 +556,7 @@ func TestProductRestore(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Delete()
+    err = product.Delete("reason")
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusDeleted, product.Status())
 
