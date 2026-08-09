@@ -353,13 +353,17 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return err
     }
 
-    if status == contract.ProductStatusRejected {
-        return contract.ErrProductAlreadyRejected
-    }
-
     rejectionReason := contract.ProductRejectionReason(params.Reason)
     if rejectionReason == "" {
         rejectionReason = contract.ProductRejectionReasonModerator
+    }
+
+    if params.Reason != "" && len([]rune(params.Reason)) < 10 {
+        return contract.ErrRejectReasonTooShort
+    }
+
+    if status == contract.ProductStatusRejected {
+        return contract.ErrProductAlreadyRejected
     }
 
     tag, err := tx.Exec(ctx,

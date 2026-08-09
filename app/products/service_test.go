@@ -570,6 +570,15 @@ func TestServiceRejectProduct(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("when_reject_product_with_short_reason_then_error", func(t *testing.T) {
+        err := service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+            Reason:      "Short",
+        })
+        require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+    })
 }
 
 func TestServiceRejectProductCustomReason(t *testing.T) {
