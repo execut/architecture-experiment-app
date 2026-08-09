@@ -1124,6 +1124,41 @@ func TestProductServiceSearchCaseInsensitive(t *testing.T) {
 	})
 }
 
+func TestProductServiceHistoryFilterByEvent(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_filter_history_by_event_then_filtered", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "EventFilter"})
+		require.NoError(t, err)
+
+		err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+		require.NoError(t, err)
+
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID, EventType: contract.EventProductCreated})
+
+		require.NoError(t, err)
+		require.Len(t, history, 1)
+		require.Equal(t, contract.EventProductCreated, history[0].Event)
+	})
+}
+
 func TestProductServiceUpdateQuantity(t *testing.T) {
 	t.Parallel()
 

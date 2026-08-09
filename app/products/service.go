@@ -425,6 +425,9 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 	rows := make([]contract.ProductHistoryRow, 0, len(events))
 	for _, record := range events {
 		row := mapHistoryRow(record.Event)
+		if params.EventType != "" && row.Event != params.EventType {
+			continue
+		}
 		if hasHistoryID(record.Event.Payload()) {
 			row.ID = record.ID
 		}
