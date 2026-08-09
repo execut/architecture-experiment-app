@@ -4,6 +4,7 @@ type ProductCreatedPayload struct {
 	Name     string
 	User     string
 	Category string
+	Price    uint64
 }
 
 type ProductRenamedPayload struct {

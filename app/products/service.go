@@ -37,8 +37,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	product := domain.NewProduct(productID)
 
 	category := domain.NewProductCategory(params.Category)
+	price := domain.NewProductPrice(params.Price)
 
-	if err = product.Create(params.Name, user, category); err != nil {
+	if err = product.Create(params.Name, user, category, price); err != nil {
 		if errors.Is(err, domain.ErrProductNameRequired) {
 			return contract.ErrProductNameRequired
 		}
@@ -267,6 +268,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
 		Category:        product.Category(),
+		Price:           product.Price(),
 	}, nil
 }
 

@@ -423,6 +423,34 @@ func TestServiceCreateProductWithCategory(t *testing.T) {
 	require.Equal(t, "drinks", product.Category)
 }
 
+func TestServiceCreateProductWithPrice(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Priced",
+		Price:     250,
+	})
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, uint64(250), product.Price)
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 
