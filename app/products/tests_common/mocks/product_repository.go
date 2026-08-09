@@ -203,6 +203,21 @@ func (mr *MockProductRepositoryMockRecorder) ListEvents(ctx, entryID any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEvents", reflect.TypeOf((*MockProductRepository)(nil).ListEvents), ctx, entryID)
 }
 
+// ModerationStatistics mocks base method.
+func (m *MockProductRepository) ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (contract.ModerationStats, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ModerationStatistics", ctx, dateFrom, dateTo)
+	ret0, _ := ret[0].(contract.ModerationStats)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ModerationStatistics indicates an expected call of ModerationStatistics.
+func (mr *MockProductRepositoryMockRecorder) ModerationStatistics(ctx, dateFrom, dateTo any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ModerationStatistics", reflect.TypeOf((*MockProductRepository)(nil).ModerationStatistics), ctx, dateFrom, dateTo)
+}
+
 // Reject mocks base method.
 func (m *MockProductRepository) Reject(ctx context.Context, productID string, version int, rejectionReason contract.ProductRejectionReason) error {
 	m.ctrl.T.Helper()

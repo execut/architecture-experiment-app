@@ -66,6 +66,51 @@ func (r *productRepository) SaveEvent(
     return err
 }
 
+func (r *productRepository) ModerationStatistics(
+    ctx context.Context,
+    dateFrom, dateTo string,
+) (contract.ModerationStats, error) {
+    stats := contract.ModerationStats{
+        PeriodStart: dateFrom,
+        PeriodEnd:   dateTo,
+    }
+
+    var created, approved, rejected int
+
+    err := r.pool.QueryRow(ctx,
+        `SELECT count(*) FROM event
+         WHERE event = $1 AND created_at::date BETWEEN $2::date AND $3::date`,
+        contract.EventProductCreated, dateFrom, dateTo,
+    ).Scan(&created)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    err = r.pool.QueryRow(ctx,
+        `SELECT count(*) FROM event
+         WHERE event IN ($1, $2) AND created_at::date BETWEEN $3::date AND $4::date`,
+        contract.EventProductApproved, contract.EventProductAutoApproved, dateFrom, dateTo,
+    ).Scan(&approved)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    err = r.pool.QueryRow(ctx,
+        `SELECT count(*) FROM event
+         WHERE event = $1 AND created_at::date BETWEEN $2::date AND $3::date`,
+        contract.EventProductRejected, dateFrom, dateTo,
+    ).Scan(&rejected)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    stats.TotalCreated = uint64(created)
+    stats.TotalApproved = uint64(approved)
+    stats.TotalRejected = uint64(rejected)
+
+    return stats, nil
+}
+
 func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,

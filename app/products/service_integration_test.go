@@ -1140,6 +1140,49 @@ func TestServiceListProductsSortByCreatedAt_Lifecycle(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: newID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
 }
 
+func TestServiceModerationStatistics_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    approvedID := uuid.NewString()
+    rejectedID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{approvedID, rejectedID} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: approvedID, UserID: userID, Name: "StatsApproved",
+    }))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: rejectedID, UserID: userID, Name: "StatsRejected",
+    }))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID: approvedID, ModeratorID: moderatorID,
+    }))
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID: rejectedID, ModeratorID: moderatorID,
+    }))
+
+    stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.PeriodStart)
+    require.NotEmpty(t, stats.PeriodEnd)
+    require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+    require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+    require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

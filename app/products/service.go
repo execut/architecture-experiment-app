@@ -38,6 +38,7 @@ type ProductRepository interface {
     ListByPriceSort(ctx context.Context, order string) ([]contract.Product, error)
     ListByCreatedAtSort(ctx context.Context, order string) ([]contract.Product, error)
     SearchByName(ctx context.Context, query string) ([]contract.Product, error)
+    ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (contract.ModerationStats, error)
 }
 
 type Service struct {
@@ -376,5 +377,5 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    return s.productRepository.ModerationStatistics(ctx, params.DateFrom, params.DateTo)
 }

@@ -926,6 +926,34 @@ func TestServiceListProducts_WhenSortByCreatedAt_ThenRepositoryListByCreatedAtSo
     require.Equal(t, oldID, productsList[1].ID)
 }
 
+func TestServiceModerationStatistics_ThenRepositoryModerationStatisticsCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    repository.EXPECT().ModerationStatistics(gomock.Any(), "2024-01-01", "2030-12-31").Return(contract.ModerationStats{
+        PeriodStart:   "2024-01-01",
+        PeriodEnd:     "2030-12-31",
+        TotalCreated:  2,
+        TotalApproved: 1,
+        TotalRejected: 1,
+    }, nil)
+
+    stats, err := service.ModerationStatistics(context.Background(), contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+
+    require.NoError(t, err)
+    require.Equal(t, uint64(2), stats.TotalCreated)
+    require.Equal(t, uint64(1), stats.TotalApproved)
+    require.Equal(t, uint64(1), stats.TotalRejected)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
