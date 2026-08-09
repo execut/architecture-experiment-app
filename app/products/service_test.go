@@ -1256,3 +1256,82 @@ func TestService_UpdateProductQuantity(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_BlockProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_invalid_product_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.BlockProduct(context.Background(), contract.BlockProduct{
+            ProductID:   "not-a-uuid",
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
+    t.Run("when_product_not_found_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+        err := s.BlockProduct(context.Background(), contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_block_conflict_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Block(gomock.Any(), productID, 1).Return(contract.ErrProductAlreadyChanged)
+
+        err := s.BlockProduct(context.Background(), contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
+    })
+
+    t.Run("when_product_blocked_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Block(gomock.Any(), productID, 1).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.BlockProduct(context.Background(), contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+    })
+}
