@@ -139,6 +139,19 @@ func (p *Product) Block(moderatorID string) error {
 	return nil
 }
 
+// Unblock разблокирует товар, возвращая его в ожидание модерации.
+func (p *Product) Unblock(moderatorID string) error {
+	if _, err := uuid.Parse(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductUnblocked{
+		ModeratorID: moderatorID,
+	}))
+
+	return nil
+}
+
 func (p *Product) Status() string {
 	return p.status
 }
@@ -281,6 +294,10 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.quantity = payload.Quantity
 	case ProductBlocked:
 		p.status = "blocked"
+	case ProductUnblocked:
+		p.status = "pending"
+		p.approveReason = ""
+		p.rejectionReason = ""
 	}
 }
 

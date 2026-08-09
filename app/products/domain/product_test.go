@@ -129,6 +129,13 @@ func TestProductLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "blocked", product.Status())
 	})
+
+	t.Run("when_unblock_then_product_unblocked", func(t *testing.T) {
+		err := product.Unblock(uuid.NewString())
+
+		require.NoError(t, err)
+		require.Equal(t, "pending", product.Status())
+	})
 }
 
 func TestProductReject(t *testing.T) {

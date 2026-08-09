@@ -96,6 +96,10 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 			if err := r.blockProduct(ctx, entity, version); err != nil {
 				return err
 			}
+		case domain.ProductUnblocked:
+			if err := r.unblockProduct(ctx, entity, version); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -340,6 +344,25 @@ func (r *Repository) blockProduct(ctx context.Context, entity *domain.Product, v
 	}
 
 	return r.insertEvent(ctx, entity.ID(), "product_blocked", struct{}{})
+}
+
+func (r *Repository) unblockProduct(ctx context.Context, entity *domain.Product, version int64) error {
+	const query = `UPDATE product SET status = 'pending', approve_reason = NULL,
+		rejection_reason = NULL, blocked_at = NULL, version = version + 1
+		WHERE id = $1 AND version = $2`
+
+	cmd, err := r.pool.Exec(ctx, query,
+		entity.ID(),
+		version-1,
+	)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	return r.insertEvent(ctx, entity.ID(), "product_unblocked", struct{}{})
 }
 
 func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, version int64) error {
