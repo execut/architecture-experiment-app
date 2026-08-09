@@ -1102,3 +1102,33 @@ func TestService_CreateProduct_Price(t *testing.T) {
         require.Equal(t, uint64(1500), created.Price)
     })
 }
+
+func TestService_CreateProduct_Quantity(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_quantity_then_quantity_saved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        var created contract.Product
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p contract.Product) error {
+            created = p
+            return nil
+        })
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Stocked",
+            Quantity:  100,
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, uint64(100), created.Quantity)
+    })
+}
