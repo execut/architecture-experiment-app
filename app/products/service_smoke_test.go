@@ -50,10 +50,6 @@ func TestServiceSmoke_ReadMethods(t *testing.T) {
     ctx := context.Background()
     id := uuid.NewString()
 
-    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: id})
-    require.NoError(t, err)
-    require.Zero(t, product)
-
     productsList, err := service.PendingProducts(ctx, contract.PendingProducts{})
     require.NoError(t, err)
     require.Empty(t, productsList)
