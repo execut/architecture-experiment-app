@@ -915,6 +915,22 @@ func TestRejectProductShortReason(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
 }
 
+func TestGetProductWithTimestamps(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "Timestamps"}))
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID, IncludeTimestamps: true})
+
+    require.NoError(t, err)
+    require.NotEmpty(t, product.CreatedAt)
+    require.NotEmpty(t, product.UpdatedAt)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

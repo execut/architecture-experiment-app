@@ -47,8 +47,8 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product,
     }
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, user_id, name, category, description, price, quantity, status, approve_reason, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        INSERT INTO product (id, user_id, name, category, description, price, quantity, status, approve_reason, version, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
     `, product.ID().String(), product.UserID().String(), product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), string(product.Status()), approveReason, product.Version())
     if err != nil {
         var pgErr *pgconn.PgError
@@ -97,13 +97,15 @@ func (r *ProductRepository) Get(ctx context.Context, id domain.ProductID) (*doma
     var status string
     var approveReason *string
     var rejectionReason *string
+    var createdAt string
+    var updatedAt string
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT id::text, user_id::text, name, category, description, price, quantity, status, approve_reason, rejection_reason, version
+        SELECT id::text, user_id::text, name, category, description, price, quantity, status, approve_reason, rejection_reason, created_at::text, updated_at::text, version
         FROM product
         WHERE id = $1
-    `, id.String()).Scan(&productID, &userID, &name, &category, &description, &price, &quantity, &status, &approveReason, &rejectionReason, &version)
+    `, id.String()).Scan(&productID, &userID, &name, &category, &description, &price, &quantity, &status, &approveReason, &rejectionReason, &createdAt, &updatedAt, &version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return nil, domain.ErrProductNotFound
@@ -112,7 +114,14 @@ func (r *ProductRepository) Get(ctx context.Context, id domain.ProductID) (*doma
         return nil, err
     }
 
-    return r.buildProduct(productID, userID, name, category, description, price, quantity, status, approveReason, rejectionReason, version)
+    product, err := r.buildProduct(productID, userID, name, category, description, price, quantity, status, approveReason, rejectionReason, version)
+    if err != nil {
+        return nil, err
+    }
+
+    product.SetTimestamps(createdAt, updatedAt)
+
+    return product, nil
 }
 
 func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
