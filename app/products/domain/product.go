@@ -87,14 +87,18 @@ func (p *Product) Restore() {
 	}))
 }
 
-func (p *Product) Approve(moderator Moderator) error {
+func (p *Product) Approve(moderator Moderator, reason string) error {
 	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
 	}
 
+	if reason == "" {
+		reason = string(ProductApproveReasonModerator)
+	}
+
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductApprovedPayload{
 		ModeratorID:   moderator.Value(),
-		ApproveReason: string(ProductApproveReasonModerator),
+		ApproveReason: reason,
 	}))
 
 	return nil
