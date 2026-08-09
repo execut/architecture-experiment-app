@@ -61,4 +61,20 @@ func TestRejectionReason(t *testing.T) {
 
 		require.NoError(t, err)
 	})
+
+	t.Run("when_second_too_short_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateSecondRejectionReason("второе отклонение коротко")
+
+		require.ErrorIs(t, err, domain.ErrSecondRejectReasonTooShort)
+	})
+
+	t.Run("when_second_valid_then_no_error", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateSecondRejectionReason("причина отклонения должна содержать не менее пятидесяти символов")
+
+		require.NoError(t, err)
+	})
 }

@@ -42,6 +42,7 @@ type Product struct {
 	status          Status
 	approveReason   ApproveReason
 	rejectionReason RejectionReason
+	rejections      uint64
 	version         version.Version
 	events          []businessevents.Event
 }
@@ -136,6 +137,16 @@ func (p *Product) Approve(moderatorID UserID, reason ApproveReason) error {
 func (p *Product) Reject(moderatorID UserID, reason RejectionReason) error {
 	if p.status == StatusRejected {
 		return ErrProductAlreadyRejected
+	}
+
+	if reason != RejectionReasonModerator {
+		if p.rejections > 0 {
+			if err := ValidateSecondRejectionReason(reason); err != nil {
+				return err
+			}
+		} else if err := ValidateRejectionReason(reason); err != nil {
+			return err
+		}
 	}
 
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductRejected{
@@ -325,6 +336,7 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 	case EventProductRejected:
 		p.status = StatusRejected
 		p.rejectionReason = payload.Reason
+		p.rejections++
 	case EventProductAutoApproved:
 		p.status = StatusApproved
 		p.approveReason = payload.Reason

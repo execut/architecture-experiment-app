@@ -7,8 +7,10 @@ import (
 
 var ErrRejectReasonRequired = errors.New("reject reason is required")
 var ErrRejectReasonTooShort = errors.New("reject reason must be at least 10 characters")
+var ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 
 const minRejectionReasonLength = 10
+const minSecondRejectionReasonLength = 50
 
 // RejectionReason — VO причины отклонения товара.
 type RejectionReason string
@@ -26,6 +28,18 @@ func ValidateRejectionReason(reason RejectionReason) error {
 	}
 	if len([]rune(reason.String())) < minRejectionReasonLength {
 		return ErrRejectReasonTooShort
+	}
+
+	return nil
+}
+
+// ValidateSecondRejectionReason проверяет причину повторного отклонения (не короче 50 символов).
+func ValidateSecondRejectionReason(reason RejectionReason) error {
+	if reason == "" {
+		return ErrRejectReasonRequired
+	}
+	if len([]rune(reason.String())) < minSecondRejectionReasonLength {
+		return ErrSecondRejectReasonTooShort
 	}
 
 	return nil
