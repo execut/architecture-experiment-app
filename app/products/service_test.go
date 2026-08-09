@@ -1107,6 +1107,34 @@ func TestListProductsByPriceRange(t *testing.T) {
 	require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
 }
 
+func TestListProductsSortByPrice(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	lowID := uuid.NewString()
+	highID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, lowID)
+		cleanupProduct(ctx, highID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: lowID, UserID: userID, Name: "LowPrice", Price: 100})
+	require.NoError(t, err)
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: highID, UserID: userID, Name: "HighPrice", Price: 9999})
+	require.NoError(t, err)
+
+	productsAsc, err := service.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+	require.NoError(t, err)
+
+	require.Contains(t, productsAsc, contract.Product{ID: lowID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
+	require.Contains(t, productsAsc, contract.Product{ID: highID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

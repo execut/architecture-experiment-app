@@ -405,9 +405,9 @@ func (r *Repository) Rejected(ctx context.Context) ([]domain.Product, error) {
 	return r.listByStatus(ctx, "rejected")
 }
 
-// List возвращает товары, опционально фильтруя по статусу, категории
-// и диапазону цен.
-func (r *Repository) List(ctx context.Context, status, category string, priceFrom, priceTo uint64) ([]domain.Product, error) {
+// List возвращает товары, опционально фильтруя по статусу, категории,
+// диапазону цен и сортировке.
+func (r *Repository) List(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product`
 	args := []interface{}{}
@@ -431,7 +431,13 @@ func (r *Repository) List(ctx context.Context, status, category string, priceFro
 	if len(conditions) > 0 {
 		query += ` WHERE ` + strings.Join(conditions, " AND ")
 	}
-	query += ` ORDER BY created_at ASC`
+
+	query += ` ORDER BY `
+	if sortBy == "price" {
+		query += "price " + sortDirection(sortOrder)
+	} else {
+		query += "created_at ASC"
+	}
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -440,6 +446,13 @@ func (r *Repository) List(ctx context.Context, status, category string, priceFro
 	defer rows.Close()
 
 	return r.scanProducts(rows)
+}
+
+func sortDirection(order string) string {
+	if order == "desc" {
+		return "DESC"
+	}
+	return "ASC"
 }
 
 // Search возвращает товары, у которых название содержит query.
