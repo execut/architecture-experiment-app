@@ -56,17 +56,17 @@ func (mr *MockProductRepositoryMockRecorder) Approve(ctx, productID, version any
 }
 
 // Create mocks base method.
-func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name string, version int) error {
+func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name string, version int, status contract.ProductStatus, approveReason contract.ProductApproveReason) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", ctx, productID, userID, name, version)
+	ret := m.ctrl.Call(m, "Create", ctx, productID, userID, name, version, status, approveReason)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name, version any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name, version, status, approveReason any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, productID, userID, name, version)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, productID, userID, name, version, status, approveReason)
 }
 
 // Get mocks base method.
@@ -85,6 +85,21 @@ func (mr *MockProductRepositoryMockRecorder) Get(ctx, productID any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockProductRepository)(nil).Get), ctx, productID)
 }
 
+// ListEvents mocks base method.
+func (m *MockProductRepository) ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEvents", ctx, entryID)
+	ret0, _ := ret[0].([]contract.ProductHistoryRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEvents indicates an expected call of ListEvents.
+func (mr *MockProductRepositoryMockRecorder) ListEvents(ctx, entryID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEvents", reflect.TypeOf((*MockProductRepository)(nil).ListEvents), ctx, entryID)
+}
+
 // Reject mocks base method.
 func (m *MockProductRepository) Reject(ctx context.Context, productID string, version int) error {
 	m.ctrl.T.Helper()
@@ -97,6 +112,20 @@ func (m *MockProductRepository) Reject(ctx context.Context, productID string, ve
 func (mr *MockProductRepositoryMockRecorder) Reject(ctx, productID, version any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reject", reflect.TypeOf((*MockProductRepository)(nil).Reject), ctx, productID, version)
+}
+
+// SaveEvent mocks base method.
+func (m *MockProductRepository) SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveEvent", ctx, entryID, eventType, payload)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveEvent indicates an expected call of SaveEvent.
+func (mr *MockProductRepositoryMockRecorder) SaveEvent(ctx, entryID, eventType, payload any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveEvent", reflect.TypeOf((*MockProductRepository)(nil).SaveEvent), ctx, entryID, eventType, payload)
 }
 
 // UpdateName mocks base method.

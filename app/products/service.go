@@ -11,11 +11,19 @@ import (
 var _ contract.Application = (*Service)(nil)
 
 type ProductRepository interface {
-    Create(ctx context.Context, productID, userID, name string, version int) error
+    Create(
+        ctx context.Context,
+        productID, userID, name string,
+        version int,
+        status contract.ProductStatus,
+        approveReason contract.ProductApproveReason,
+    ) error
     Get(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID, newName string, version int) error
     Approve(ctx context.Context, productID string, version int) error
     Reject(ctx context.Context, productID string, version int) error
+    SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
+    ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
 }
 
 type Service struct {
@@ -62,7 +70,31 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
-    return s.productRepository.Create(ctx, params.ProductID, params.UserID, params.Name, 1)
+    status, approveReason := s.autoApproveStatus(params.Name)
+
+    if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, params.Name, 1, status, approveReason); err != nil {
+        return err
+    }
+
+    if err := s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductCreated,
+        map[string]any{"name": params.Name}); err != nil {
+        return err
+    }
+
+    if status == contract.ProductStatusApproved {
+        return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductAutoApproved,
+            map[string]any{"name": params.Name, "approve_reason": string(contract.ProductApproveReasonAuto)})
+    }
+
+    return nil
+}
+
+func (s *Service) autoApproveStatus(name string) (contract.ProductStatus, contract.ProductApproveReason) {
+    if name == "Кот" || name == "Собака" {
+        return contract.ProductStatusApproved, contract.ProductApproveReasonAuto
+    }
+
+    return contract.ProductStatusPending, ""
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -170,7 +202,11 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
+    return s.productRepository.ListEvents(ctx, params.ProductID)
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

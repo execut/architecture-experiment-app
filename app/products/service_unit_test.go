@@ -80,7 +80,9 @@ func TestServiceCreateProduct_WhenValidParams_ThenRepositoryCreateCalled(t *test
     productID := uuid.NewString()
     userID := uuid.NewString()
 
-    repository.EXPECT().Create(gomock.Any(), productID, userID, testhelper.TestProductName, 1).Return(nil)
+    repository.EXPECT().Create(gomock.Any(), productID, userID, testhelper.TestProductName, 1,
+        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
         ProductID: productID,
@@ -306,6 +308,71 @@ func TestServiceApproveProduct_WhenValidParams_ThenRepositoryApproveCalled(t *te
     require.NoError(t, err)
 }
 
+func TestServiceCreateProduct_WhenAutoApproveName_ThenRepositoryCreateApprovedAndAutoEvent(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    repository.EXPECT().Create(gomock.Any(), productID, userID, "Кот", 1,
+        contract.ProductStatusApproved, contract.ProductApproveReasonAuto).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductAutoApproved, gomock.Any()).Return(nil)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Кот",
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceProductHistory_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    _, err = service.ProductHistory(context.Background(), contract.ProductHistory{ProductID: "not-a-uuid"})
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestServiceProductHistory_WhenValidParams_ThenRepositoryListEventsCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().ListEvents(gomock.Any(), productID).Return([]contract.ProductHistoryRow{
+        {Event: contract.EventProductCreated, Name: "Кот"},
+        {Event: contract.EventProductAutoApproved, Name: "Кот", ApproveReason: contract.ProductApproveReasonAuto},
+    }, nil)
+
+    history, err := service.ProductHistory(context.Background(), contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Len(t, history, 2)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+    require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+    require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+}
+
 func TestServiceRejectProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
@@ -379,7 +446,7 @@ func TestServiceCreateProduct_WhenRepositoryError_ThenPropagated(t *testing.T) {
     service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
     require.NoError(t, err)
 
-    repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+    repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
         Return(contract.ErrProductAlreadyExists)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{

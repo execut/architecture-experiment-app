@@ -109,6 +109,55 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceCreateProductAutoApprove_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create_cat_auto_approved", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Кот",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("get_auto_approved", func(t *testing.T) {
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:            productID,
+            Name:          "Кот",
+            UserID:        userID,
+            Status:        contract.ProductStatusApproved,
+            ApproveReason: contract.ProductApproveReasonAuto,
+        }, product)
+    })
+
+    t.Run("history", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductCreated, history[0].Event)
+        require.Equal(t, "Кот", history[0].Name)
+        require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+        require.Equal(t, "Кот", history[1].Name)
+        require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

@@ -6,6 +6,7 @@ import (
 
     "architecture-bricks/contract"
 
+    "github.com/google/uuid"
     "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
@@ -26,10 +27,17 @@ func newProductRepository(ctx context.Context, databaseURL string) (*productRepo
     return &productRepository{pool: pool}, nil
 }
 
-func (r *productRepository) Create(ctx context.Context, productID, userID, name string, version int) error {
+func (r *productRepository) Create(
+    ctx context.Context,
+    productID, userID, name string,
+    version int,
+    status contract.ProductStatus,
+    approveReason contract.ProductApproveReason,
+) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, user_id, name, status, version) VALUES ($1, $2, $3, $4, $5)`,
-        productID, userID, name, contract.ProductStatusPending, version,
+        `INSERT INTO product (id, user_id, name, status, approve_reason, version)
+         VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6)`,
+        productID, userID, name, status, approveReason, version,
     )
     if err != nil {
         var pgErr *pgconn.PgError
@@ -41,6 +49,57 @@ func (r *productRepository) Create(ctx context.Context, productID, userID, name 
     }
 
     return nil
+}
+
+func (r *productRepository) SaveEvent(
+    ctx context.Context,
+    entryID string,
+    eventType contract.ProductEvent,
+    payload map[string]any,
+) error {
+    _, err := r.pool.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1, $2, $3, $4, NOW())`,
+        uuid.NewString(), entryID, string(eventType), payload,
+    )
+
+    return err
+}
+
+func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
+        entryID,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var history []contract.ProductHistoryRow
+
+    for rows.Next() {
+        var row contract.ProductHistoryRow
+        var event string
+        var payload map[string]any
+
+        if err := rows.Scan(&event, &payload); err != nil {
+            return nil, err
+        }
+
+        row.Event = contract.ProductEvent(event)
+
+        if name, ok := payload["name"].(string); ok {
+            row.Name = name
+        }
+
+        if reason, ok := payload["approve_reason"].(string); ok {
+            row.ApproveReason = contract.ProductApproveReason(reason)
+        }
+
+        history = append(history, row)
+    }
+
+    return history, rows.Err()
 }
 
 func (r *productRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {

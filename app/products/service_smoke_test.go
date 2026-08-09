@@ -45,7 +45,6 @@ func TestServiceSmoke_ReadMethods(t *testing.T) {
 
     service := newSmokeService(t)
     ctx := context.Background()
-    id := uuid.NewString()
 
     productsList, err := service.PendingProducts(ctx, contract.PendingProducts{})
     require.NoError(t, err)
@@ -62,10 +61,6 @@ func TestServiceSmoke_ReadMethods(t *testing.T) {
     productsList, err = service.SearchProducts(ctx, contract.SearchProducts{})
     require.NoError(t, err)
     require.Empty(t, productsList)
-
-    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: id})
-    require.NoError(t, err)
-    require.Empty(t, history)
 
     stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)
