@@ -605,6 +605,33 @@ func TestServicePriceChangeHistory(t *testing.T) {
 	})
 }
 
+func TestServiceSearchProductsByName(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "UniqueSearchName",
+	})
+	require.NoError(t, err)
+
+	products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+	require.NoError(t, err)
+	require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 

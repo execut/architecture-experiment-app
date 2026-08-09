@@ -20,4 +20,5 @@ type Repository interface {
 	ListPending(ctx context.Context) ([]Product, error)
 	ListRejected(ctx context.Context) ([]Product, error)
 	ListByStatus(ctx context.Context, status ProductStatus) ([]Product, error)
+	ListSearch(ctx context.Context, query string) ([]Product, error)
 }

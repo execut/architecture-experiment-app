@@ -435,6 +435,48 @@ func marshalEventPayload(fields map[string]any) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
+func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text, name, user_id::text, category, price, quantity
+		FROM product
+		WHERE name ILIKE '%' || $1 || '%'
+		ORDER BY created_at
+	`, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := make([]domain.Product, 0)
+	for rows.Next() {
+		var id, name, userID, category string
+		var price uint64
+		var quantity uint64
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity); err != nil {
+			return nil, err
+		}
+
+		productID, _ := domain.NewProductID(id)
+		product := domain.NewProduct(productID)
+		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
+			Name:     name,
+			User:     userID,
+			Category: category,
+			Price:    price,
+			Quantity: quantity,
+		}))
+		product.CleanEventList()
+
+		products = append(products, *product)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
 func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id::text, name, user_id::text, category, price, quantity, approve_reason, rejection_reason

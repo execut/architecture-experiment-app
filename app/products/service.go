@@ -441,7 +441,22 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-	return nil, nil
+	products, err := s.repo.ListSearch(ctx, params.Query)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]contract.Product, len(products))
+	for i, p := range products {
+		result[i] = contract.Product{
+			ID:     p.ID(),
+			Name:   p.Name(),
+			UserID: p.UserID(),
+			Status: contract.ProductStatus(p.Status()),
+		}
+	}
+
+	return result, nil
 }
 
 func (s *Service) ProductHistory(
