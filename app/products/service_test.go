@@ -832,6 +832,35 @@ func TestCreateProductWithDescription(t *testing.T) {
     require.Equal(t, "Freshly brewed coffee beans", product.Description)
 }
 
+func TestUpdateProductExtendedFields(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ExtendedUpdate"}))
+
+    newCategory := "Food"
+    newPrice := uint64(2500)
+
+    err := service.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "Updated",
+        NewCategory: &newCategory,
+        NewPrice:    &newPrice,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, "Updated", product.Name)
+    require.Equal(t, "Food", product.Category)
+    require.Equal(t, uint64(2500), product.Price)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

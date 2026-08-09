@@ -197,6 +197,14 @@ func (p *Product) ChangeQuantity(quantity uint64) {
     p.quantity = quantity
 }
 
+func (p *Product) ChangeCategory(category string) {
+    p.category = category
+}
+
+func (p *Product) ChangeDescription(description string) {
+    p.description = description
+}
+
 func (p *Product) Block(moderatorID string) {
     p.status = ProductStatusBlocked
 }

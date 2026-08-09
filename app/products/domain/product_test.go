@@ -112,6 +112,18 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, uint64(50), product.Quantity())
     })
 
+    t.Run("change_category", func(t *testing.T) {
+        product.ChangeCategory("Food")
+
+        require.Equal(t, "Food", product.Category())
+    })
+
+    t.Run("change_description", func(t *testing.T) {
+        product.ChangeDescription("desc")
+
+        require.Equal(t, "desc", product.Description())
+    })
+
     t.Run("block", func(t *testing.T) {
         product.Block("moderator-1")
 
