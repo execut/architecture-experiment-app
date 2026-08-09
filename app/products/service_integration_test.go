@@ -1715,6 +1715,54 @@ func TestProductHistoryFilterByEvent(t *testing.T) {
     })
 }
 
+func TestProductBlockWithReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "BlockWithReason",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("block_with_reason", func(t *testing.T) {
+        err := svc.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+            Reason:      "Violates policy",
+        })
+        require.NoError(t, err)
+
+        history, err := svc.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductBlocked, history[1].Event)
+        require.Equal(t, "Violates policy", history[1].Reason)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

@@ -802,12 +802,13 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return err
     }
 
+    var currentName string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT version
+        SELECT name, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentVersion)
+    `, parsedProductID).Scan(&currentName, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -838,6 +839,22 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    blockedPayload, err := json.Marshal(map[string]string{
+        "name":   currentName,
+        "reason": params.Reason,
+    })
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductBlocked, string(blockedPayload))
+    if err != nil {
+        return err
     }
 
     if err := tx.Commit(ctx); err != nil {
@@ -1272,6 +1289,9 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         }
         if price, ok := payloadData["price"].(float64); ok {
             row.Price = uint64(price)
+        }
+        if reason, ok := payloadData["reason"].(string); ok {
+            row.Reason = reason
         }
 
         history = append(history, row)
