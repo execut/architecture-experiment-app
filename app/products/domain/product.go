@@ -171,6 +171,7 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.name = payload.Name
         p.status = ProductStatusPending
         p.approveReason = ""
+        p.rejectionReason = ""
         p.version = event.Version()
     case ProductApproved:
         p.status = ProductStatusApproved

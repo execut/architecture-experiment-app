@@ -261,6 +261,47 @@ func TestProductServiceUpdateApprovedNameReturnsToPending(t *testing.T) {
     require.Equal(t, "New", product.Name)
 }
 
+func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Old",
+    })
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "New",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusPending, product.Status)
+    require.Empty(t, product.RejectionReason)
+    require.Equal(t, "New", product.Name)
+}
+
 func TestProductServiceUpdateWhenConflictThenError(t *testing.T) {
     t.Parallel()
 

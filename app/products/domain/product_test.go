@@ -183,6 +183,35 @@ func TestProductUpdateNameWhenApprovedThenReturnsToPending(t *testing.T) {
     require.Empty(t, product.ApproveReason())
 }
 
+func TestProductUpdateNameWhenRejectedThenReturnsToPending(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    moderatorID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Old")
+    require.NoError(t, err)
+
+    err = product.Reject(moderatorID, domain.ProductRejectionReasonModerator)
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusRejected, product.Status())
+
+    err = product.UpdateName("New")
+
+    require.NoError(t, err)
+    require.Equal(t, "New", product.Name())
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+    require.Empty(t, product.RejectionReason())
+}
+
 func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
     t.Parallel()
 
