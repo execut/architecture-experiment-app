@@ -83,12 +83,13 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) insert(ctx context.Context, product *domain.Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, category, status, approve_reason, rejection_reason, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        INSERT INTO product (id, name, user_id, category, price, status, approve_reason, rejection_reason, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         product.ID().String(),
         product.Name(),
         product.UserID().String(),
         product.Category(),
+        product.Price(),
         string(product.Status()),
         string(product.ApproveReason()),
         string(product.RejectionReason()),
@@ -236,14 +237,15 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
     var status string
     var approveReason string
     var rejectionReason string
+    var price uint64
     var version int64
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+        SELECT name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, version
         FROM product
         WHERE id = $1`,
         product.ID().String(),
-    ).Scan(&name, &category, &userID, &status, &approveReason, &rejectionReason, &version)
+    ).Scan(&name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -260,6 +262,7 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
         UserID:   uid,
         Name:     name,
         Category: category,
+        Price:    price,
     }))
 
     switch domain.ProductStatus(status) {
@@ -294,7 +297,7 @@ func (r *ProductRepository) ListProducts(ctx context.Context, status domain.Prod
 
 func (r *ProductRepository) queryProducts(ctx context.Context, status string) ([]*domain.Product, error) {
     query := `
-        SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+        SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, version
         FROM product`
     args := []interface{}{}
 
@@ -329,9 +332,10 @@ func (r *ProductRepository) queryProducts(ctx context.Context, status string) ([
 
 func scanProductRow(row pgx.Row) (*domain.Product, error) {
     var id, name, category, userID, status, approveReason, rejectionReason string
+    var price uint64
     var version int64
 
-    if err := row.Scan(&id, &name, &category, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
+    if err := row.Scan(&id, &name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &version); err != nil {
         return nil, err
     }
 
@@ -350,6 +354,7 @@ func scanProductRow(row pgx.Row) (*domain.Product, error) {
         UserID:   uid,
         Name:     name,
         Category: category,
+        Price:    price,
     }))
 
     switch domain.ProductStatus(status) {
