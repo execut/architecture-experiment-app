@@ -1471,3 +1471,35 @@ func TestService_PendingProducts_Pagination(t *testing.T) {
     require.NoError(t, err)
     require.Len(t, products, 1)
 }
+
+func TestService_ListProducts_FilterByCreatedDate(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "DateFilter"})
+    require.NoError(t, err)
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{
+        CreatedFrom: "2099-01-01",
+        CreatedTo:   "2099-12-31",
+    })
+    require.NoError(t, err)
+    require.Empty(t, products)
+}

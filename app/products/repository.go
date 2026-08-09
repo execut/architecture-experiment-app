@@ -356,6 +356,16 @@ func (r *postgresProductRepository) List(ctx context.Context, params contract.Li
         query += fmt.Sprintf(` AND price <= $%d`, len(args))
     }
 
+    if params.CreatedFrom != "" {
+        args = append(args, params.CreatedFrom)
+        query += fmt.Sprintf(` AND created_at >= $%d::date`, len(args))
+    }
+
+    if params.CreatedTo != "" {
+        args = append(args, params.CreatedTo)
+        query += fmt.Sprintf(` AND created_at <= $%d::date`, len(args))
+    }
+
     switch params.SortBy {
     case "price":
         order := "ASC"
