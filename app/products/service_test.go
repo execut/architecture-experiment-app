@@ -777,6 +777,58 @@ func TestProductServiceCreateWithDescription(t *testing.T) {
 	})
 }
 
+func TestProductServiceExtendedUpdate(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_extended_update_then_fields_updated", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ExtendedUpdate"})
+		require.NoError(t, err)
+
+		newCategory := "Food"
+		newPrice := uint64(2500)
+		newQuantity := uint64(50)
+		newDescription := "new desc"
+
+		err = application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID:     productID,
+			UserID:        userID,
+			Name:          "Updated",
+			NewCategory:   &newCategory,
+			NewPrice:      &newPrice,
+			NewQuantity:   &newQuantity,
+			NewDescription: &newDescription,
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, "Updated", product.Name)
+		require.Equal(t, "Food", product.Category)
+		require.Equal(t, uint64(2500), product.Price)
+		require.Equal(t, uint64(50), product.Quantity)
+		require.Equal(t, "new desc", product.Description)
+	})
+}
+
 func TestProductServiceUpdatePrice(t *testing.T) {
 	t.Parallel()
 

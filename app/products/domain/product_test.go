@@ -160,6 +160,62 @@ func TestProductUpdateNameNotChanged(t *testing.T) {
 	})
 }
 
+func TestProductExtendedUpdate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_extended_update_then_fields_updated", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Old")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID, "Drinks", domain.NewPrice(100), domain.NewQuantity(10), "old desc")
+
+		newName, err := domain.NewName("Updated")
+		require.NoError(t, err)
+		newCategory := domain.Category("Food")
+		newPrice := domain.NewPrice(2500)
+		newQuantity := domain.NewQuantity(50)
+		newDescription := domain.Description("new desc")
+
+		err = product.Update(newName, &newCategory, &newPrice, &newQuantity, &newDescription)
+
+		require.NoError(t, err)
+		require.Equal(t, "Updated", product.Name().String())
+		require.Equal(t, domain.Category("Food"), product.Category())
+		require.Equal(t, uint64(2500), product.Price().Value())
+		require.Equal(t, uint64(50), product.Quantity().Value())
+		require.Equal(t, domain.Description("new desc"), product.Description())
+	})
+
+	t.Run("when_extended_update_no_changes_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0), "")
+
+		err = product.Update(name, nil, nil, nil, nil)
+
+		require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+	})
+}
+
 func TestProductAutoApprove(t *testing.T) {
 	t.Parallel()
 

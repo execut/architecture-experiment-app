@@ -78,6 +78,23 @@ func (p *Product) UpdateName(name Name) error {
 	return nil
 }
 
+// Update применяет расширенное обновление товара.
+func (p *Product) Update(name Name, newCategory *Category, newPrice *Price, newQuantity *Quantity, newDescription *Description) error {
+	if p.name == name && newCategory == nil && newPrice == nil && newQuantity == nil && newDescription == nil {
+		return ErrProductNameNotChanged
+	}
+
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductUpdated{
+		Name:        name,
+		Category:    newCategory,
+		Price:       newPrice,
+		Quantity:    newQuantity,
+		Description: newDescription,
+	}))
+
+	return nil
+}
+
 // Approve одобряет товар модератором с указанной причиной и порождает событие одобрения.
 func (p *Product) Approve(moderatorID UserID, reason ApproveReason) error {
 	if p.status == StatusApproved {
@@ -243,6 +260,18 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.description = payload.Description
 	case EventProductUpdated:
 		p.name = payload.Name
+		if payload.Category != nil {
+			p.category = *payload.Category
+		}
+		if payload.Price != nil {
+			p.price = *payload.Price
+		}
+		if payload.Quantity != nil {
+			p.quantity = *payload.Quantity
+		}
+		if payload.Description != nil {
+			p.description = *payload.Description
+		}
 		switch p.status {
 		case StatusApproved:
 			p.status = StatusPending

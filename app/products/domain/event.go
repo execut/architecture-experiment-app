@@ -46,7 +46,11 @@ type EventProductCreated struct {
 
 // EventProductUpdated — бизнес-событие обновления товара.
 type EventProductUpdated struct {
-	Name Name
+	Name        Name
+	Category    *Category
+	Price       *Price
+	Quantity    *Quantity
+	Description *Description
 }
 
 // EventProductApproved — бизнес-событие одобрения товара.
