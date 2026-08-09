@@ -43,15 +43,16 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 	var category string
 	var price uint64
 	var quantity uint64
+	var description string
 	var status string
 	var approveReason, rejectionReason *string
 	var dbVersion int
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id::text, name, user_id::text, category, price, quantity, status, approve_reason, rejection_reason, version
+		SELECT id::text, name, user_id::text, category, price, quantity, description, status, approve_reason, rejection_reason, version
 		FROM product
 		WHERE id = $1
-	`, product.ID()).Scan(&productID, &productName, &userID, &category, &price, &quantity, &status, &approveReason, &rejectionReason, &dbVersion)
+	`, product.ID()).Scan(&productID, &productName, &userID, &category, &price, &quantity, &description, &status, &approveReason, &rejectionReason, &dbVersion)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrProductNotFound
@@ -66,11 +67,12 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 	}
 
 	product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductCreatedPayload{
-		Name:     productName,
-		User:     userID,
-		Category: category,
-		Price:    price,
-		Quantity: quantity,
+		Name:        productName,
+		User:        userID,
+		Category:    category,
+		Price:       price,
+		Quantity:    quantity,
+		Description: description,
 	}))
 
 	if status == string(domain.ProductStatusApproved) && approveReason != nil {
@@ -119,9 +121,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 		switch payload := event.Payload().(type) {
 		case domain.ProductCreatedPayload:
 			_, err = tx.Exec(ctx, `
-				INSERT INTO product (id, name, user_id, status, category, price, quantity)
-				VALUES ($1, $2, $3, $4, $5, $6, $7)
-			`, productID, product.Name(), product.UserID(), string(product.Status()), product.Category(), product.Price(), product.Quantity())
+				INSERT INTO product (id, name, user_id, status, category, price, quantity, description)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			`, productID, product.Name(), product.UserID(), string(product.Status()), product.Category(), product.Price(), product.Quantity(), product.Description())
 			if err != nil {
 				return mapCreateProductError(err)
 			}
@@ -465,7 +467,7 @@ func (r *Repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo 
 
 func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id::text, name, user_id::text, category, price, quantity
+		SELECT id::text, name, user_id::text, category, price, quantity, description
 		FROM product
 		WHERE name ILIKE '%' || $1 || '%'
 		ORDER BY created_at
@@ -477,21 +479,22 @@ func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Pro
 
 	products := make([]domain.Product, 0)
 	for rows.Next() {
-		var id, name, userID, category string
+		var id, name, userID, category, description string
 		var price uint64
 		var quantity uint64
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity); err != nil {
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &description); err != nil {
 			return nil, err
 		}
 
 		productID, _ := domain.NewProductID(id)
 		product := domain.NewProduct(productID)
 		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
-			Name:     name,
-			User:     userID,
-			Category: category,
-			Price:    price,
-			Quantity: quantity,
+			Name:        name,
+			User:        userID,
+			Category:    category,
+			Price:       price,
+			Quantity:    quantity,
+			Description: description,
 		}))
 		product.CleanEventList()
 
@@ -506,7 +509,7 @@ func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Pro
 }
 
 func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
-	query := `SELECT id::text, name, user_id::text, category, price, quantity, status, approve_reason, rejection_reason FROM product`
+	query := `SELECT id::text, name, user_id::text, category, price, quantity, description, status, approve_reason, rejection_reason FROM product`
 	var conditions []string
 	var args []any
 
@@ -548,22 +551,23 @@ func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStat
 
 	products := make([]domain.Product, 0)
 	for rows.Next() {
-		var id, name, userID, category, rowStatus string
+		var id, name, userID, category, rowStatus, description string
 		var price uint64
 		var quantity uint64
 		var approveReason, rejectionReason *string
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &rowStatus, &approveReason, &rejectionReason); err != nil {
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &description, &rowStatus, &approveReason, &rejectionReason); err != nil {
 			return nil, err
 		}
 
 		productID, _ := domain.NewProductID(id)
 		product := domain.NewProduct(productID)
 		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
-			Name:     name,
-			User:     userID,
-			Category: category,
-			Price:    price,
-			Quantity: quantity,
+			Name:        name,
+			User:        userID,
+			Category:    category,
+			Price:       price,
+			Quantity:    quantity,
+			Description: description,
 		}))
 
 		switch domain.ProductStatus(rowStatus) {
@@ -606,7 +610,7 @@ func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStat
 
 func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id::text, name, user_id::text, category, price, quantity, COALESCE(rejection_reason, '')
+		SELECT id::text, name, user_id::text, category, price, quantity, description, COALESCE(rejection_reason, '')
 		FROM product
 		WHERE status = $1
 		ORDER BY created_at
@@ -618,21 +622,22 @@ func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error)
 
 	products := make([]domain.Product, 0)
 	for rows.Next() {
-		var id, name, userID, category, rejectionReason string
+		var id, name, userID, category, rejectionReason, description string
 		var price uint64
 		var quantity uint64
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &rejectionReason); err != nil {
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &description, &rejectionReason); err != nil {
 			return nil, err
 		}
 
 		productID, _ := domain.NewProductID(id)
 		product := domain.NewProduct(productID)
 		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
-			Name:     name,
-			User:     userID,
-			Category: category,
-			Price:    price,
-			Quantity: quantity,
+			Name:        name,
+			User:        userID,
+			Category:    category,
+			Price:       price,
+			Quantity:    quantity,
+			Description: description,
 		}))
 		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductRejectedPayload{
 			RejectionReason: rejectionReason,
@@ -651,7 +656,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error)
 
 func (r *Repository) ListPending(ctx context.Context) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id::text, name, user_id::text, category, price, quantity
+		SELECT id::text, name, user_id::text, category, price, quantity, description
 		FROM product
 		WHERE status = $1
 		ORDER BY created_at
@@ -663,21 +668,22 @@ func (r *Repository) ListPending(ctx context.Context) ([]domain.Product, error) 
 
 	products := make([]domain.Product, 0)
 	for rows.Next() {
-		var id, name, userID, category string
+		var id, name, userID, category, description string
 		var price uint64
 		var quantity uint64
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity); err != nil {
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &description); err != nil {
 			return nil, err
 		}
 
 		productID, _ := domain.NewProductID(id)
 		product := domain.NewProduct(productID)
 		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
-			Name:     name,
-			User:     userID,
-			Category: category,
-			Price:    price,
-			Quantity: quantity,
+			Name:        name,
+			User:        userID,
+			Category:    category,
+			Price:       price,
+			Quantity:    quantity,
+			Description: description,
 		}))
 		product.CleanEventList()
 

@@ -14,6 +14,7 @@ type Product struct {
 	category        ProductCategory
 	price           ProductPrice
 	quantity        ProductQuantity
+	description     ProductDescription
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -25,18 +26,19 @@ func NewProduct(id ProductID) *Product {
 	return &Product{id: id, version: vo.NewInitialVersion()}
 }
 
-func (p *Product) Create(name string, user User, category ProductCategory, price ProductPrice, quantity ProductQuantity) error {
+func (p *Product) Create(name string, user User, category ProductCategory, price ProductPrice, quantity ProductQuantity, description ProductDescription) error {
 	productName, err := NewProductName(name)
 	if err != nil {
 		return err
 	}
 
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductCreatedPayload{
-		Name:     productName.Value(),
-		User:     user.Value(),
-		Category: category.Value(),
-		Price:    price.Value(),
-		Quantity: quantity.Value(),
+		Name:        productName.Value(),
+		User:        user.Value(),
+		Category:    category.Value(),
+		Price:       price.Value(),
+		Quantity:    quantity.Value(),
+		Description: description.Value(),
 	}))
 
 	p.AutoApproveIfEligible()
@@ -167,6 +169,7 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.category = NewProductCategory(payload.Category)
 		p.price = NewProductPrice(payload.Price)
 		p.quantity = NewProductQuantity(payload.Quantity)
+		p.description = NewProductDescription(payload.Description)
 		p.status = ProductStatusPending
 	case ProductRenamedPayload:
 		name, _ := NewProductName(payload.NewName)
@@ -231,6 +234,10 @@ func (p *Product) Price() uint64 {
 
 func (p *Product) Quantity() uint64 {
 	return p.quantity.Value()
+}
+
+func (p *Product) Description() string {
+	return p.description.Value()
 }
 
 func (p *Product) Status() ProductStatus {
