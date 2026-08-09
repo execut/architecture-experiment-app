@@ -13,6 +13,9 @@ var _ pkgdomain.Entity = (*Product)(nil)
 // maxProductNameLength — максимальная длина названия товара.
 const maxProductNameLength = 200
 
+// maxProductPrice — максимальная цена товара.
+const maxProductPrice = 10_000_000
+
 var (
 	ErrInvalidProductID        = errors.New("invalid product id")
 	ErrInvalidUserID           = errors.New("invalid user id")
@@ -27,6 +30,7 @@ var (
 	ErrProductPriceRequired    = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong      = errors.New("product name too long")
+	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -176,6 +180,10 @@ func (p *Product) Update(name string, category *string, price *uint64, quantity 
 
 // UpdatePrice изменяет цену товара.
 func (p *Product) UpdatePrice(price uint64) error {
+	if price > maxProductPrice {
+		return ErrProductPriceExceeded
+	}
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductPriceChanged{
 		Price: price,
 	}))

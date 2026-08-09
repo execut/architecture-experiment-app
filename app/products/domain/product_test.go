@@ -308,6 +308,16 @@ func TestProductCreate(t *testing.T) {
 		require.Empty(t, product.EventList())
 	})
 
+	t.Run("when_price_exceeds_max_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+
+		err = product.UpdatePrice(10_000_001)
+
+		require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
+		require.Empty(t, product.EventList())
+	})
+
 	t.Run("when_create_then_event_applied_and_list_kept", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
