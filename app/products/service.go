@@ -33,6 +33,7 @@ type ProductRepository interface {
     SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
     ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
+    ListByCategory(ctx context.Context, category string) ([]contract.Product, error)
     SearchByName(ctx context.Context, query string) ([]contract.Product, error)
 }
 
@@ -340,6 +341,10 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
+    if params.Category != "" {
+        return s.productRepository.ListByCategory(ctx, params.Category)
+    }
+
     return s.productRepository.ListByStatus(ctx, params.Status)
 }
 

@@ -1020,6 +1020,36 @@ func TestServiceSearchProductsByName_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceListProductsByCategory_WhenMixedCategories_ThenOnlyCategoryReturned(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    catID := uuid.NewString()
+    otherID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{catID, otherID} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: catID, UserID: userID, Name: "CategoryFilter", Category: "Drinks",
+    }))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: otherID, UserID: userID, Name: "OtherCategory", Category: "Food",
+    }))
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{Category: "Drinks"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: catID, Name: "CategoryFilter", UserID: userID, Status: contract.ProductStatusPending, Category: "Drinks"})
+    require.NotContains(t, products, contract.Product{ID: otherID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "Food"})
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

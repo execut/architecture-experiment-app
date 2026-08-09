@@ -830,6 +830,29 @@ func TestServiceSearchProducts_ThenRepositorySearchByNameCalled(t *testing.T) {
     require.Equal(t, "UniqueSearchName", productsList[0].Name)
 }
 
+func TestServiceListProducts_WhenCategoryFilter_ThenRepositoryListByCategoryCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().ListByCategory(gomock.Any(), "Drinks").Return([]contract.Product{
+        {ID: productID, Name: "CategoryFilter", Status: contract.ProductStatusPending, Category: "Drinks"},
+    }, nil)
+
+    productsList, err := service.ListProducts(context.Background(), contract.ListProducts{Category: "Drinks"})
+
+    require.NoError(t, err)
+    require.Len(t, productsList, 1)
+    require.Equal(t, productID, productsList[0].ID)
+    require.Equal(t, "Drinks", productsList[0].Category)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
