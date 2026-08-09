@@ -1011,6 +1011,26 @@ func TestSearchProductsCaseInsensitive(t *testing.T) {
     require.Equal(t, pid1, products[0].ID)
 }
 
+func TestProductHistoryFilterByEventType(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "EventFilter"}))
+    require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: productID,
+        EventType: contract.EventProductCreated,
+    })
+
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

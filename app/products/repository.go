@@ -476,13 +476,19 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
     return nil
 }
 
-func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID) ([]domain.ProductHistoryRow, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID, eventType string) ([]domain.ProductHistoryRow, error) {
+    query := `
         SELECT id::text, event, payload
         FROM event
-        WHERE entry_id = $1
-        ORDER BY created_at
-    `, id.String())
+        WHERE entry_id = $1`
+    args := []any{id.String()}
+    if eventType != "" {
+        args = append(args, eventType)
+        query += fmt.Sprintf(" AND event = $%d", len(args))
+    }
+    query += " ORDER BY created_at"
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
