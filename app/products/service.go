@@ -248,6 +248,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
+    if product.UserID == params.ModeratorID {
+        return contract.ErrSelfModeration
+    }
+
     if product.Status == contract.ProductStatusApproved {
         return contract.ErrProductAlreadyApproved
     }
@@ -277,6 +281,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     product, version, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err
+    }
+
+    if product.UserID == params.ModeratorID {
+        return contract.ErrSelfModeration
     }
 
     if product.Status == contract.ProductStatusRejected {

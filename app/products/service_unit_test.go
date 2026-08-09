@@ -1127,6 +1127,60 @@ func TestServiceCreateProduct_WhenPriceExceedsMax_ThenErrProductPriceExceeded(t 
     require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
 }
 
+func TestServiceApproveProduct_WhenSelfModeration_ThenErrSelfModeration(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    ownerID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        UserID: ownerID,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+
+    err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: ownerID,
+    })
+
+    require.ErrorIs(t, err, contract.ErrSelfModeration)
+}
+
+func TestServiceRejectProduct_WhenSelfModeration_ThenErrSelfModeration(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    ownerID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        UserID: ownerID,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+
+    err = service.RejectProduct(context.Background(), contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: ownerID,
+    })
+
+    require.ErrorIs(t, err, contract.ErrSelfModeration)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
