@@ -1088,6 +1088,42 @@ func TestProductServiceSearchDescription(t *testing.T) {
 	})
 }
 
+func TestProductServiceSearchCaseInsensitive(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pid1 := uuid.NewString()
+	pid2 := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, []string{pid1, pid2})
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, []string{pid1, pid2})
+	})
+
+	t.Run("when_search_case_insensitive_then_matching_returned", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "CaseSensitive"})
+		require.NoError(t, err)
+
+		err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "OtherProduct"})
+		require.NoError(t, err)
+
+		products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "casesensitive"})
+
+		require.NoError(t, err)
+		require.Len(t, products, 1)
+		require.Contains(t, products[0].ID, pid1)
+	})
+}
+
 func TestProductServiceUpdateQuantity(t *testing.T) {
 	t.Parallel()
 
