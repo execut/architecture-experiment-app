@@ -146,6 +146,15 @@ func (p *Product) UpdateQuantity(quantity Quantity) {
 	}))
 }
 
+// Block блокирует товар и порождает событие блокировки.
+func (p *Product) Block(moderatorID UserID, reason string) {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductBlocked{
+		Name:        p.name,
+		ModeratorID: moderatorID,
+		Reason:      reason,
+	}))
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -230,6 +239,8 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.price = payload.Price
 	case EventProductQuantityChanged:
 		p.quantity = payload.Quantity
+	case EventProductBlocked:
+		p.status = StatusBlocked
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)

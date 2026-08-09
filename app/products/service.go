@@ -233,6 +233,27 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
+	id, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	moderatorID, err := domain.NewUserID(params.ModeratorID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	product, err := s.repository.Load(ctx, id)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	product.Block(moderatorID, params.Reason)
+
+	if err := s.repository.Save(ctx, product); err != nil {
+		return s.mapper.Map(err)
+	}
+
 	return nil
 }
 
@@ -373,6 +394,11 @@ func mapHistoryRow(event businessevents.Event) contract.ProductHistoryRow {
 	case domain.EventProductQuantityChanged:
 		row.Event = contract.EventProductQuantityChanged
 		row.Quantity = payload.Quantity.Value()
+	case domain.EventProductBlocked:
+		row.Event = contract.EventProductBlocked
+		row.Name = payload.Name.String()
+		row.ModeratorID = payload.ModeratorID.String()
+		row.Reason = payload.Reason
 	}
 
 	return row

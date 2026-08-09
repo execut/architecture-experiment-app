@@ -10,6 +10,7 @@ const (
 	StatusApproved Status = "approved"
 	StatusRejected Status = "rejected"
 	StatusDeleted  Status = "deleted"
+	StatusBlocked  Status = "blocked"
 )
 
 func (s Status) String() string {
