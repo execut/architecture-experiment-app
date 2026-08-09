@@ -505,6 +505,45 @@ func TestServiceCreateProductWithQuantity(t *testing.T) {
 	require.Equal(t, uint64(30), product.Quantity)
 }
 
+func TestServiceLowStockNotification(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID:         productID,
+		UserID:            userID,
+		Name:              "LowStock",
+		Quantity:          30,
+		LowStockThreshold: 10,
+	})
+	require.NoError(t, err)
+
+	err = application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+		ProductID: productID,
+		UserID:    userID,
+		Quantity:  5,
+	})
+	require.NoError(t, err)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.Contains(t, history, contract.ProductHistoryRow{
+		Event:    contract.EventProductQuantityChanged,
+		Quantity: 5,
+	})
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 

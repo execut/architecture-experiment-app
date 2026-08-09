@@ -413,6 +413,7 @@ func (s *Service) ProductHistory(
 			ModeratorID:     row.ModeratorID,
 			ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
 			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+			Quantity:        row.Quantity,
 		}
 	}
 

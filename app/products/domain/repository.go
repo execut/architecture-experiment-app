@@ -9,6 +9,7 @@ type ProductHistoryRow struct {
 	ModeratorID     string
 	ApproveReason   string
 	RejectionReason string
+	Quantity        uint64
 }
 
 type Repository interface {
