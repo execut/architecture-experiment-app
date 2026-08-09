@@ -23,9 +23,10 @@ const EventTypeProductRestored = "product_restored"
 
 // EventProductCreated — бизнес-событие создания товара.
 type EventProductCreated struct {
-	Name   Name
-	UserID UserID
-	Status Status
+	Name     Name
+	UserID   UserID
+	Status   Status
+	Category Category
 }
 
 // EventProductUpdated — бизнес-событие обновления товара.

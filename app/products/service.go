@@ -46,7 +46,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	}
 
 	product := domain.NewProduct(productID)
-	product.Create(name, userID)
+	product.Create(name, userID, domain.Category(params.Category))
 
 	if domain.IsAutoApprovable(name) {
 		product.ApproveAuto()
@@ -230,6 +230,7 @@ func mapProduct(product *domain.Product) contract.Product {
 		Status:          contract.ProductStatus(product.Status()),
 		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
 		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+		Category:        product.Category().String(),
 	}
 }
 
