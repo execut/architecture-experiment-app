@@ -83,6 +83,20 @@ func TestServiceCreateProductValidation(t *testing.T) {
 
         require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
     })
+
+    t.Run("when_name_too_long_then_ErrProductNameTooLong", func(t *testing.T) {
+        t.Parallel()
+
+        longName := "A" + string(make([]byte, 200))
+
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: validID,
+            UserID:    validID,
+            Name:      longName,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+    })
 }
 
 func TestServiceNormalizeName(t *testing.T) {

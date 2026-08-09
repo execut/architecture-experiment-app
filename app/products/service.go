@@ -86,6 +86,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if len([]rune(NormalizeName(params.Name))) > 200 {
+        return contract.ErrProductNameTooLong
+    }
+
     tx, err := s.pool.Begin(ctx)
     if err != nil {
         return err
