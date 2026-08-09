@@ -5,6 +5,7 @@ type ProductCreated struct {
 	UserID   string
 	Name     string
 	Category string
+	Price    uint64
 }
 
 // ProductUpdated — бизнес-событие, возникающее при обновлении товара.
