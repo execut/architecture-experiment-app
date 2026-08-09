@@ -1487,6 +1487,34 @@ func TestServiceCreateProductTooLongName(t *testing.T) {
     })
 }
 
+func TestServiceCreateProductDescription(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    t.Run("when_create_product_with_description_then_description_saved", func(t *testing.T) {
+        desc := "Freshly brewed coffee beans"
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   productID,
+            UserID:      userID,
+            Name:        "Described",
+            Description: desc,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, desc, product.Description)
+    })
+}
+
 func TestServiceSearchProducts(t *testing.T) {
     t.Parallel()
 

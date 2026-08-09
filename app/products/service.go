@@ -73,8 +73,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -119,7 +119,7 @@ func scanProducts(rows pgx.Rows) ([]contract.Product, error) {
     products := make([]contract.Product, 0)
     for rows.Next() {
         var product contract.Product
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description); err != nil {
             return nil, err
         }
 
@@ -541,9 +541,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var product contract.Product
 
     err := s.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '') FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
@@ -556,7 +556,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
     rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '')
          FROM product WHERE status = 'pending' ORDER BY created_at`,
     )
     if err != nil {
@@ -574,7 +574,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
     rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '')
          FROM product WHERE status = 'rejected' ORDER BY created_at`,
     )
     if err != nil {
@@ -591,7 +591,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold FROM product`
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '') FROM product`
     conditions := make([]string, 0)
     args := make([]any, 0)
 
@@ -645,7 +645,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
     rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '')
          FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`,
         params.Query,
     )
