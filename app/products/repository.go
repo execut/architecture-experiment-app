@@ -270,13 +270,21 @@ func (r *ProductRepository) List(ctx context.Context, params domain.ProductListP
     return products, nil
 }
 
-func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]*domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) SearchByName(ctx context.Context, query string, searchIn string) ([]*domain.Product, error) {
+    sql := `
         SELECT id::text, user_id::text, name, category, description, price, quantity, status, approve_reason, rejection_reason, version
         FROM product
-        WHERE name ILIKE '%' || $1 || '%'
-        ORDER BY created_at
-    `, query)
+        WHERE 1=1`
+    if searchIn == "description" {
+        sql += ` AND description ILIKE '%' || $1 || '%'`
+    } else if searchIn == "all" {
+        sql += ` AND (name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')`
+    } else {
+        sql += ` AND name ILIKE '%' || $1 || '%'`
+    }
+    sql += " ORDER BY created_at"
+
+    rows, err := r.pool.Query(ctx, sql, query)
     if err != nil {
         return nil, err
     }

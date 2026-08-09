@@ -968,6 +968,29 @@ func TestListProductsFilterByCreatedDate(t *testing.T) {
     require.Empty(t, products)
 }
 
+func TestSearchProductsInDescription(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    cleanupProduct(t, ctx, pid)
+    cleanupProduct(t, ctx, otherPid)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description"}))
+
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{
+        Query:    "unique",
+        SearchIn: "description",
+    })
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid, products[0].ID)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
