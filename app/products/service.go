@@ -124,7 +124,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return s.mapper.Map(err)
     }
 
-    product.Approve(params.ModeratorID)
+    err = product.Approve(params.ModeratorID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
 
     events := []domain.ProductHistoryRow{
         {

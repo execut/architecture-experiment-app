@@ -61,10 +61,17 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("approve", func(t *testing.T) {
-        product.Approve("moderator-1")
+        err := product.Approve("moderator-1")
 
+        require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status())
         require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
+    })
+
+    t.Run("approve_again", func(t *testing.T) {
+        err := product.Approve("moderator-1")
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
     })
 
     t.Run("reject", func(t *testing.T) {

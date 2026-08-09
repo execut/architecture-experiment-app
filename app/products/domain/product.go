@@ -11,6 +11,7 @@ var (
     ErrProductNotFound        = errors.New("product not found")
     ErrProductNameNotChanged  = errors.New("product name has not changed")
     ErrProductAlreadyChanged  = errors.New("product already changed by other request")
+    ErrProductAlreadyApproved = errors.New("product already approved")
 )
 
 type ProductStatus string
@@ -101,10 +102,16 @@ func (p *Product) Version() int {
     return p.version
 }
 
-func (p *Product) Approve(moderatorID string) {
+func (p *Product) Approve(moderatorID string) error {
+    if p.status == ProductStatusApproved {
+        return ErrProductAlreadyApproved
+    }
+
     p.status = ProductStatusApproved
     p.approveReason = ProductApproveReasonModerator
     p.rejectionReason = ""
+
+    return nil
 }
 
 func (p *Product) Reject(moderatorID string) {
