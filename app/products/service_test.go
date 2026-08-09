@@ -1160,6 +1160,35 @@ func TestProductHistoryDateRange(t *testing.T) {
     require.Empty(t, history)
 }
 
+func TestCreateProductIdempotency(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "Idempotent",
+        IdempotencyKey: "key-42",
+    })
+    require.NoError(t, err)
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "Idempotent",
+        IdempotencyKey: "key-42",
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, "Idempotent", product.Name)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

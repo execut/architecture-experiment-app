@@ -61,12 +61,13 @@ type Product struct {
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
+    idempotencyKey  string
     createdAt       string
     updatedAt       string
     version         int
 }
 
-func NewProduct(id ProductID, userID UserID, name string, category string, description string, price uint64, quantity uint64, requirePriceQuantity bool) (*Product, error) {
+func NewProduct(id ProductID, userID UserID, name string, category string, description string, price uint64, quantity uint64, requirePriceQuantity bool, idempotencyKey string) (*Product, error) {
     name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
@@ -87,15 +88,16 @@ func NewProduct(id ProductID, userID UserID, name string, category string, descr
     }
 
     return &Product{
-        id:          id,
-        userID:      userID,
-        name:        name,
-        category:    category,
-        description: description,
-        price:       price,
-        quantity:    quantity,
-        status:      ProductStatusPending,
-        version:     0,
+        id:             id,
+        userID:         userID,
+        name:           name,
+        category:       category,
+        description:    description,
+        price:          price,
+        quantity:       quantity,
+        status:         ProductStatusPending,
+        idempotencyKey: idempotencyKey,
+        version:        0,
     }, nil
 }
 
@@ -148,6 +150,10 @@ func (p *Product) Price() uint64 {
 
 func (p *Product) Quantity() uint64 {
     return p.quantity
+}
+
+func (p *Product) IdempotencyKey() string {
+    return p.idempotencyKey
 }
 
 func (p *Product) SetTimestamps(createdAt string, updatedAt string) {
