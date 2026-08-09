@@ -125,7 +125,50 @@ func (p *Product) UpdateName(name string) error {
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductUpdated{
-		Name: name,
+		Name:        name,
+		Category:    p.category,
+		Description: p.description,
+		Price:       p.price,
+		Quantity:    p.quantity,
+	}))
+
+	return nil
+}
+
+// Update расширенно обновляет товар: меняет название (если задано), а также
+// опционально категорию, цену, количество и описание.
+func (p *Product) Update(name string, category *string, price *uint64, quantity *uint64, description *string) error {
+	newName := p.name
+	if name != "" {
+		newName = name
+	}
+
+	newCategory := p.category
+	if category != nil {
+		newCategory = *category
+	}
+
+	newPrice := p.price
+	if price != nil {
+		newPrice = *price
+	}
+
+	newQuantity := p.quantity
+	if quantity != nil {
+		newQuantity = *quantity
+	}
+
+	newDescription := p.description
+	if description != nil {
+		newDescription = *description
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductUpdated{
+		Name:        newName,
+		Category:    newCategory,
+		Description: newDescription,
+		Price:       newPrice,
+		Quantity:    newQuantity,
 	}))
 
 	return nil
@@ -295,6 +338,10 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.quantity = payload.Quantity
 	case ProductUpdated:
 		p.name = payload.Name
+		p.category = payload.Category
+		p.description = payload.Description
+		p.price = payload.Price
+		p.quantity = payload.Quantity
 		p.status = "pending"
 		p.approveReason = ""
 		p.rejectionReason = ""

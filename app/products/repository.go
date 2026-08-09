@@ -160,11 +160,16 @@ func (r *Repository) History(ctx context.Context, productID string) ([]domain.Hi
 }
 
 func (r *Repository) updateProduct(ctx context.Context, entity *domain.Product, version int64) error {
-	const query = `UPDATE product SET name = $1, status = $2, approve_reason = $3,
-		rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`
+	const query = `UPDATE product SET name = $1, category = $2, description = $3,
+		price = $4, quantity = $5, status = $6, approve_reason = $7,
+		rejection_reason = $8, version = version + 1 WHERE id = $9 AND version = $10`
 
 	cmd, err := r.pool.Exec(ctx, query,
 		entity.Name(),
+		entity.Category(),
+		entity.Description(),
+		entity.Price(),
+		entity.Quantity(),
 		entity.Status(),
 		entity.ApproveReason(),
 		entity.RejectionReason(),

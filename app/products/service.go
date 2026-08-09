@@ -76,7 +76,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return s.mapper.Map(err)
 	}
 
-	err = product.UpdateName(normalizeName(params.Name))
+	name := normalizeName(params.Name)
+	hasOtherChanges := params.NewCategory != nil || params.NewPrice != nil ||
+		params.NewQuantity != nil || params.NewDescription != nil
+	if name != "" && name == product.Name() && !hasOtherChanges {
+		return s.mapper.Map(domain.ErrProductNameNotChanged)
+	}
+
+	err = product.Update(name, params.NewCategory, params.NewPrice, params.NewQuantity, params.NewDescription)
 	if err != nil {
 		return s.mapper.Map(err)
 	}

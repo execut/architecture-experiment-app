@@ -12,7 +12,11 @@ type ProductCreated struct {
 
 // ProductUpdated — бизнес-событие, возникающее при обновлении товара.
 type ProductUpdated struct {
-	Name string
+	Name        string
+	Category    string
+	Description string
+	Price       uint64
+	Quantity    uint64
 }
 
 // ProductApproved — бизнес-событие, возникающее при одобрении товара.
