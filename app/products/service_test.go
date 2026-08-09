@@ -991,6 +991,26 @@ func TestSearchProductsInDescription(t *testing.T) {
     require.Equal(t, pid, products[0].ID)
 }
 
+func TestSearchProductsCaseInsensitive(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    cleanupProduct(t, ctx, pid1)
+    cleanupProduct(t, ctx, pid2)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "CaseSensitive"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "OtherProduct"}))
+
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "casesensitive"})
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid1, products[0].ID)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
