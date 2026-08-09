@@ -155,8 +155,12 @@ func (p *Product) ApproveAuto() {
 	}))
 }
 
-// IsAutoApprovable возвращает true, если товар с данным названием одобряется автоматически.
-func IsAutoApprovable(name Name) bool {
+// IsAutoApprovable возвращает true, если товар с данным названием и ценой одобряется автоматически.
+func IsAutoApprovable(name Name, price Price) bool {
+	if price.Value() > maxAutoApprovePrice {
+		return false
+	}
+
 	switch name.String() {
 	case "Кот", "Собака":
 		return true
@@ -164,6 +168,9 @@ func IsAutoApprovable(name Name) bool {
 		return false
 	}
 }
+
+// maxAutoApprovePrice — максимальная цена для автоматического одобрения.
+const maxAutoApprovePrice = 5000
 
 // Delete удаляет товар и порождает событие удаления.
 func (p *Product) Delete(reason string) error {

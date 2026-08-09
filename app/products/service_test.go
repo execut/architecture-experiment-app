@@ -1224,6 +1224,56 @@ func TestProductServiceCreateIdempotency(t *testing.T) {
 	})
 }
 
+func TestProductServiceAutoApprovePriceLimit(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	userID := uuid.NewString()
+
+	t.Run("when_cat_high_price_then_not_auto_approved", func(t *testing.T) {
+		pid := uuid.NewString()
+		t.Cleanup(func() {
+			_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+			_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+		})
+
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "Кот", Price: 6000})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusPending, product.Status)
+		require.Empty(t, product.ApproveReason)
+	})
+
+	t.Run("when_cat_price_5000_then_auto_approved", func(t *testing.T) {
+		pid := uuid.NewString()
+		t.Cleanup(func() {
+			_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+			_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+		})
+
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "Кот", Price: 5000})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusApproved, product.Status)
+		require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+	})
+}
+
 func TestProductServiceUpdateQuantity(t *testing.T) {
 	t.Parallel()
 

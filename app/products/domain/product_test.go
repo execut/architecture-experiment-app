@@ -246,7 +246,7 @@ func TestProductAutoApprove(t *testing.T) {
 		name, err := domain.NewName("Кот")
 		require.NoError(t, err)
 
-		require.True(t, domain.IsAutoApprovable(name))
+		require.True(t, domain.IsAutoApprovable(name, domain.NewPrice(5000)))
 	})
 
 	t.Run("when_dog_name_then_auto_approvable", func(t *testing.T) {
@@ -255,7 +255,7 @@ func TestProductAutoApprove(t *testing.T) {
 		name, err := domain.NewName("Собака")
 		require.NoError(t, err)
 
-		require.True(t, domain.IsAutoApprovable(name))
+		require.True(t, domain.IsAutoApprovable(name, domain.NewPrice(100)))
 	})
 
 	t.Run("when_other_name_then_not_auto_approvable", func(t *testing.T) {
@@ -264,7 +264,16 @@ func TestProductAutoApprove(t *testing.T) {
 		name, err := domain.NewName("Coffee")
 		require.NoError(t, err)
 
-		require.False(t, domain.IsAutoApprovable(name))
+		require.False(t, domain.IsAutoApprovable(name, domain.NewPrice(100)))
+	})
+
+	t.Run("when_high_price_then_not_auto_approvable", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewName("Кот")
+		require.NoError(t, err)
+
+		require.False(t, domain.IsAutoApprovable(name, domain.NewPrice(6000)))
 	})
 }
 

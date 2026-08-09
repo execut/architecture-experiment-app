@@ -54,7 +54,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	product := domain.NewProduct(productID)
 	product.Create(name, userID, domain.Category(params.Category), domain.NewPrice(params.Price), domain.NewQuantity(params.Quantity), domain.Description(params.Description))
 
-	if domain.IsAutoApprovable(name) {
+	if domain.IsAutoApprovable(name, domain.NewPrice(params.Price)) {
 		product.ApproveAuto()
 	}
 
