@@ -285,12 +285,18 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
-    _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
+    product, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
     if err != nil {
         return err
     }
 
-    err = s.productRepository.UpdatePrice(ctx, params.ProductID, version, params.Price)
+    newStatus := product.Status
+    if priceChangeExceeds30(product.Price, params.Price) &&
+        (product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected) {
+        newStatus = contract.ProductStatusPending
+    }
+
+    err = s.productRepository.UpdatePrice(ctx, params.ProductID, version, params.Price, newStatus)
     if err != nil {
         return err
     }
@@ -299,6 +305,19 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         Type:    contract.EventProductPriceChanged,
         Payload: contract.ProductEventPayload{Price: params.Price},
     })
+}
+
+func priceChangeExceeds30(oldPrice uint64, newPrice uint64) bool {
+    if oldPrice == 0 {
+        return newPrice > 0
+    }
+
+    delta := int64(newPrice) - int64(oldPrice)
+    if delta < 0 {
+        delta = -delta
+    }
+
+    return delta*100 > 30*int64(oldPrice)
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {

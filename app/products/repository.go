@@ -22,7 +22,7 @@ type ProductRepository interface {
     Get(ctx context.Context, productID string, includeTimestamps bool) (contract.Product, error)
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
     Update(ctx context.Context, productID string, version int, update contract.ProductUpdate) error
-    UpdatePrice(ctx context.Context, productID string, version int, price uint64) error
+    UpdatePrice(ctx context.Context, productID string, version int, price uint64, newStatus contract.ProductStatus) error
     UpdateQuantity(ctx context.Context, productID string, version int, quantity uint64) error
     Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int, reason contract.ProductRejectionReason) error
@@ -207,12 +207,17 @@ func (r *postgresProductRepository) Update(ctx context.Context, productID string
     return nil
 }
 
-// UpdatePrice обновляет цену товара с проверкой версии (оптимистичная блокировка).
-func (r *postgresProductRepository) UpdatePrice(ctx context.Context, productID string, version int, price uint64) error {
+// UpdatePrice обновляет цену товара и (опционально) статус с проверкой версии
+// (оптимистичная блокировка).
+func (r *postgresProductRepository) UpdatePrice(ctx context.Context, productID string, version int, price uint64, newStatus contract.ProductStatus) error {
     tag, err := r.pool.Exec(ctx, `
         UPDATE product
-        SET price = $1, version = version + 1, updated_at = NOW()
-        WHERE id = $2 AND version = $3`, price, productID, version)
+        SET price = $1, status = $2,
+            approve_reason = CASE WHEN $2 = $5 THEN NULL ELSE approve_reason END,
+            rejection_reason = CASE WHEN $2 = $5 THEN NULL ELSE rejection_reason END,
+            version = version + 1, updated_at = NOW()
+        WHERE id = $3 AND version = $4`,
+        price, newStatus, productID, version, contract.ProductStatusPending)
 
     if err != nil {
         return err
