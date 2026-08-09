@@ -81,7 +81,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("delete", func(t *testing.T) {
-		err := product.Delete()
+		err := product.Delete("")
 		require.NoError(t, err)
 
 		require.Equal(t, domain.ProductStatusDeleted, product.Status())
@@ -161,10 +161,10 @@ func TestProductDeleteWhenAlreadyDeletedThenError(t *testing.T) {
 	product := domain.NewProduct(productID)
 	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(0), domain.NewProductQuantity(0), domain.NewProductDescription("")))
 	product.CleanEventList()
-	require.NoError(t, product.Delete())
+	require.NoError(t, product.Delete(""))
 	product.CleanEventList()
 
-	err = product.Delete()
+	err = product.Delete("")
 	require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
 	require.Empty(t, product.EventList())
 }
@@ -379,7 +379,7 @@ func TestProductBlockWhenDeletedThenError(t *testing.T) {
 	product := domain.NewProduct(productID)
 	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(0), domain.NewProductQuantity(0), domain.NewProductDescription("")))
 	product.CleanEventList()
-	require.NoError(t, product.Delete())
+	require.NoError(t, product.Delete(""))
 	product.CleanEventList()
 
 	err = product.Block(moderator, "reason")

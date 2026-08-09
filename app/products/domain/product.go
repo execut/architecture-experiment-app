@@ -81,13 +81,14 @@ func (p *Product) AutoApproveIfEligible() {
 	}))
 }
 
-func (p *Product) Delete() error {
+func (p *Product) Delete(reason string) error {
 	if p.status == ProductStatusDeleted {
 		return ErrProductAlreadyDeleted
 	}
 
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductDeletedPayload{
-		User: p.user.Value(),
+		User:   p.user.Value(),
+		Reason: reason,
 	}))
 
 	return nil

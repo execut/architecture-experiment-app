@@ -770,6 +770,42 @@ func TestServiceBlockProductWithReason(t *testing.T) {
 	require.Equal(t, "Violates policy", history[1].Reason)
 }
 
+func TestServiceDeleteProductWithReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DeleteReason"})
+	require.NoError(t, err)
+
+	err = application.DeleteProduct(ctx, contract.DeleteProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Reason:    "No longer needed",
+	})
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusDeleted, product.Status)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.Len(t, history, 2)
+	require.Equal(t, contract.EventProductDeleted, history[1].Event)
+	require.Equal(t, "No longer needed", history[1].Reason)
+}
+
 func TestServiceLowStockNotification(t *testing.T) {
 	t.Parallel()
 

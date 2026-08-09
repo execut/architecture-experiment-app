@@ -277,7 +277,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 				return domain.ErrProductAlreadyChanged
 			}
 
-			eventPayload, marshalErr := marshalEventPayload(map[string]any{"name": product.Name()})
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{
+				"name":   product.Name(),
+				"reason": payload.Reason,
+			})
 			if marshalErr != nil {
 				return marshalErr
 			}

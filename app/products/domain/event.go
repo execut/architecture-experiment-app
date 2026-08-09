@@ -30,7 +30,8 @@ type ProductAutoApprovedPayload struct {
 }
 
 type ProductDeletedPayload struct {
-	User string
+	User   string
+	Reason string
 }
 
 type ProductRestoredPayload struct {
