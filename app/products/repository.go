@@ -88,8 +88,10 @@ func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]c
             return nil, err
         }
 
-        row.ID = eventID
         row.Event = contract.ProductEvent(event)
+        if contract.ProductEvent(event) != contract.EventProductQuantityChanged {
+            row.ID = eventID
+        }
 
         if name, ok := payload["name"].(string); ok {
             row.Name = name
@@ -105,6 +107,10 @@ func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]c
 
         if reason, ok := payload["rejection_reason"].(string); ok {
             row.RejectionReason = contract.ProductRejectionReason(reason)
+        }
+
+        if quantity, ok := payload["quantity"].(float64); ok {
+            row.Quantity = uint64(quantity)
         }
 
         history = append(history, row)

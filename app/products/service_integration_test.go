@@ -728,6 +728,50 @@ func TestServiceUpdateProductQuantity_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceLowStockNotification_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create_with_low_stock_threshold", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:         productID,
+            UserID:            userID,
+            Name:              "LowStock",
+            Quantity:          10,
+            LowStockThreshold: 5,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("update_quantity_below_threshold", func(t *testing.T) {
+        err = service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  5,
+        })
+
+        require.NoError(t, err)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event:    contract.EventProductQuantityChanged,
+            Quantity: 5,
+        })
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

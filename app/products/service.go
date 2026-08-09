@@ -176,7 +176,12 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         return err
     }
 
-    return s.productRepository.UpdateQuantity(ctx, params.ProductID, params.Quantity, version)
+    if err := s.productRepository.UpdateQuantity(ctx, params.ProductID, params.Quantity, version); err != nil {
+        return err
+    }
+
+    return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductQuantityChanged,
+        map[string]any{"quantity": params.Quantity})
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
