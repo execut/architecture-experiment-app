@@ -19,6 +19,7 @@ var (
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
+    ErrSelfModeration         = errors.New("cannot moderate own product")
 )
 
 const maxProductPrice = 10_000_000
@@ -162,6 +163,10 @@ func (p *Product) Version() int {
 }
 
 func (p *Product) Approve(moderatorID string, reason string) error {
+    if p.userID.String() == moderatorID {
+        return ErrSelfModeration
+    }
+
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
     }

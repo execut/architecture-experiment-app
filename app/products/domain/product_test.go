@@ -415,6 +415,33 @@ func TestProductPriceExceeded(t *testing.T) {
     })
 }
 
+func TestProductSelfModeration(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_approve_own_product_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(mustProductID(t), userID, "OwnApprove", "", "", 100, 0, false)
+        require.NoError(t, err)
+
+        err = product.Approve(userID.String(), "")
+
+        require.ErrorIs(t, err, domain.ErrSelfModeration)
+    })
+}
+
+func mustProductID(t *testing.T) domain.ProductID {
+    t.Helper()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    return id
+}
+
 func TestProductAutoApproveIfEligible(t *testing.T) {
     t.Parallel()
 

@@ -879,6 +879,23 @@ func TestUpdateProductPriceExceedsMax(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
 }
 
+func TestApproveOwnProduct(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    ownUserID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: ownUserID, Name: "OwnApprove"}))
+
+    err := service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: ownUserID,
+    })
+
+    require.ErrorIs(t, err, contract.ErrSelfModeration)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
