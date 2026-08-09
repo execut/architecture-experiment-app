@@ -208,9 +208,9 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
-        WHERE id = $5 AND version = $6
-    `, product.Name(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID().String(), product.Version())
+        SET name = $1, category = $2, price = $3, quantity = $4, status = $5, approve_reason = $6, rejection_reason = $7, version = version + 1
+        WHERE id = $8 AND version = $9
+    `, product.Name(), product.Category(), product.Price(), product.Quantity(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID().String(), product.Version())
     if err != nil {
         return err
     }
@@ -284,6 +284,12 @@ func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID)
         if rejectionReason, ok := payloadData["rejection_reason"].(string); ok {
             row.RejectionReason = rejectionReason
         }
+        if price, ok := payloadData["price"].(float64); ok {
+            row.Price = uint64(price)
+        }
+        if quantity, ok := payloadData["quantity"].(float64); ok {
+            row.Quantity = uint64(quantity)
+        }
 
         history = append(history, row)
     }
@@ -305,6 +311,12 @@ func marshalEventPayload(event domain.ProductHistoryRow) ([]byte, error) {
     }
     if event.RejectionReason != "" {
         payloadMap["rejection_reason"] = event.RejectionReason
+    }
+    if event.Price != 0 {
+        payloadMap["price"] = event.Price
+    }
+    if event.Quantity != 0 {
+        payloadMap["quantity"] = event.Quantity
     }
 
     return json.Marshal(payloadMap)

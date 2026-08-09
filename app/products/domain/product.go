@@ -166,6 +166,10 @@ func (p *Product) Reject(moderatorID string, reason string) error {
     return nil
 }
 
+func (p *Product) ChangePrice(price uint64) {
+    p.price = price
+}
+
 func (p *Product) Delete(userID string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted

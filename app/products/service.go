@@ -101,7 +101,35 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
-    return nil
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    _, err = domain.NewUserID(params.UserID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product, err := s.productRepository.Get(ctx, productID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.ChangePrice(params.Price)
+
+    events := []domain.ProductHistoryRow{
+        {
+            ID:    uuid.NewString(),
+            Event: string(contract.EventProductPriceChanged),
+            Name:  product.Name(),
+            Price: product.Price(),
+        },
+    }
+
+    err = s.productRepository.Update(ctx, product, events...)
+
+    return s.mapper.Map(err)
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
@@ -351,6 +379,8 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             ModeratorID:     row.ModeratorID,
             ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+            Price:           row.Price,
+            Quantity:        row.Quantity,
         }
     }
 

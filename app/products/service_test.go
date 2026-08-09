@@ -474,6 +474,28 @@ func TestCreateProductWithQuantity(t *testing.T) {
     require.Equal(t, uint64(100), product.Quantity)
 }
 
+func TestUpdateProductPrice(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "PriceUpdate"}))
+
+    err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     2500,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, uint64(2500), product.Price)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -572,11 +594,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
     productID := uuid.NewString()
-
-    t.Run("update_product_price", func(t *testing.T) {
-        err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID})
-        require.NoError(t, err)
-    })
 
     t.Run("update_product_quantity", func(t *testing.T) {
         err := service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID})

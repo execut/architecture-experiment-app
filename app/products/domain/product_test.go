@@ -98,6 +98,12 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
     })
 
+    t.Run("change_price", func(t *testing.T) {
+        product.ChangePrice(2500)
+
+        require.Equal(t, uint64(2500), product.Price())
+    })
+
     t.Run("delete", func(t *testing.T) {
         err := product.Delete(userID.String())
 
