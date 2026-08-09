@@ -287,9 +287,19 @@ func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, 
 
 // Pending возвращает товары, ожидающие модерации.
 func (r *Repository) Pending(ctx context.Context) ([]domain.Product, error) {
+	return r.listByStatus(ctx, "pending")
+}
+
+// Rejected возвращает отклонённые товары.
+func (r *Repository) Rejected(ctx context.Context) ([]domain.Product, error) {
+	return r.listByStatus(ctx, "rejected")
+}
+
+func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
-		FROM product WHERE status = 'pending' ORDER BY created_at ASC`,
+		FROM product WHERE status = $1 ORDER BY created_at ASC`,
+		status,
 	)
 	if err != nil {
 		return nil, err

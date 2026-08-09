@@ -19,4 +19,5 @@ type Repository interface {
 	Save(ctx context.Context, entity *Product) error
 	History(ctx context.Context, productID string) ([]HistoryItem, error)
 	Pending(ctx context.Context) ([]Product, error)
+	Rejected(ctx context.Context) ([]Product, error)
 }

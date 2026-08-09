@@ -203,6 +203,19 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 		return nil, s.mapper.Map(err)
 	}
 
+	return s.toContractProducts(products), nil
+}
+
+func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
+	products, err := s.repo.Rejected(ctx)
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	return s.toContractProducts(products), nil
+}
+
+func (s *Service) toContractProducts(products []domain.Product) []contract.Product {
 	rows := make([]contract.Product, 0, len(products))
 	for i := range products {
 		p := &products[i]
@@ -216,11 +229,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 		})
 	}
 
-	return rows, nil
-}
-
-func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-	return nil, nil
+	return rows
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {

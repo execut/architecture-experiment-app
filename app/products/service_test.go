@@ -265,9 +265,6 @@ func TestServiceStubMethods(t *testing.T) {
 		_, err := service.PendingProducts(ctx, contract.PendingProducts{})
 		require.NoError(t, err)
 
-		_, err = service.RejectedProducts(ctx, contract.RejectedProducts{})
-		require.NoError(t, err)
-
 		_, err = service.ListProducts(ctx, contract.ListProducts{})
 		require.NoError(t, err)
 
@@ -525,6 +522,44 @@ func TestRestoreProduct(t *testing.T) {
 	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
 	require.NoError(t, err)
 	require.Equal(t, contract.ProductStatusPending, product.Status)
+}
+
+func TestRejectedProducts(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	rejectedID := uuid.NewString()
+	approvedID := uuid.NewString()
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, rejectedID)
+		cleanupProduct(ctx, approvedID)
+	})
+
+	for _, id := range []string{rejectedID, approvedID} {
+		err := service.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: id,
+			UserID:    userID,
+			Name:      "List",
+		})
+		require.NoError(t, err)
+	}
+
+	err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: moderatorID})
+	require.NoError(t, err)
+
+	err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID})
+	require.NoError(t, err)
+
+	products, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
+	require.NoError(t, err)
+
+	require.Contains(t, products, contract.Product{ID: rejectedID, Name: "List", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+	require.NotContains(t, products, contract.Product{ID: approvedID, Name: "List", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
 }
 
 func cleanupProduct(ctx context.Context, productID string) {
