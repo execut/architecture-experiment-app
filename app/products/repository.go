@@ -35,7 +35,7 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
         return r.writeEvents(ctx, product)
     }
 
-    if _, ok := events[len(events)-1].Payload().(domain.ProductCreated); ok {
+    if _, ok := events[0].Payload().(domain.ProductCreated); ok {
         return r.insert(ctx, product)
     }
 
@@ -81,12 +81,14 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) insert(ctx context.Context, product *domain.Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, version)
-        VALUES ($1, $2, $3, $4, $5)`,
+        INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         product.ID().String(),
         product.Name(),
         product.UserID().String(),
         string(product.Status()),
+        string(product.ApproveReason()),
+        string(product.RejectionReason()),
         product.Version(),
     )
     if err != nil {
@@ -116,6 +118,8 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
             eventName = "product_approved"
         case domain.ProductRejected:
             eventName = "product_rejected"
+        case domain.ProductAutoApproved:
+            eventName = "product_auto_approved"
         }
 
         if _, err := r.pool.Exec(ctx, `
@@ -133,6 +137,72 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
     product.CleanEventList()
 
     return nil
+}
+
+func (r *ProductRepository) History(ctx context.Context, id domain.ProductID) ([]domain.ProductHistoryRow, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at ASC`,
+        id.String(),
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var history []domain.ProductHistoryRow
+
+    for rows.Next() {
+        var eventName string
+        var payload []byte
+
+        if err := rows.Scan(&eventName, &payload); err != nil {
+            return nil, err
+        }
+
+        row, err := mapHistoryEvent(eventName, payload)
+        if err != nil {
+            return nil, err
+        }
+
+        history = append(history, row)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return history, nil
+}
+
+func mapHistoryEvent(eventName string, payload []byte) (domain.ProductHistoryRow, error) {
+    row := domain.ProductHistoryRow{Event: eventName}
+
+    switch eventName {
+    case "product_created":
+        var e domain.ProductCreated
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.Name = e.Name
+    case "product_auto_approved":
+        var e domain.ProductAutoApproved
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.Name = e.Name
+        row.ApproveReason = e.ApproveReason
+    case "product_approved":
+        var e domain.ProductApproved
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.ApproveReason = e.ApproveReason
+    }
+
+    return row, nil
 }
 
 func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) error {

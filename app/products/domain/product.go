@@ -25,6 +25,12 @@ type ProductApproveReason string
 
 const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
+    ProductApproveReasonAuto      ProductApproveReason = "Auto"
+)
+
+const (
+    autoApproveNameCat = "Кот"
+    autoApproveNameDog = "Собака"
 )
 
 // ProductRejectionReason — причина отклонения товара.
@@ -93,6 +99,13 @@ func (p *Product) Create(userID UserID, name string) error {
         Name:   name,
     }))
 
+    if name == autoApproveNameCat || name == autoApproveNameDog {
+        p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductAutoApproved{
+            Name:          name,
+            ApproveReason: ProductApproveReasonAuto,
+        }))
+    }
+
     return nil
 }
 
@@ -152,6 +165,10 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
     case ProductRejected:
         p.status = ProductStatusRejected
         p.rejectionReason = payload.RejectionReason
+        p.version = event.Version()
+    case ProductAutoApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = payload.ApproveReason
         p.version = event.Version()
     }
 }

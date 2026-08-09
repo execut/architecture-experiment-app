@@ -75,6 +75,12 @@ func TestProductServiceLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, contract.ProductStatusApproved, product.Status)
         require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+
+        history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Len(t, history, 3)
+        require.Equal(t, contract.EventProductApproved, history[2].Event)
+        require.Equal(t, contract.ProductApproveReasonModerator, history[2].ApproveReason)
     })
 
     t.Run("reject", func(t *testing.T) {
@@ -147,6 +153,42 @@ func TestProductServiceRejectWhenNotFoundThenError(t *testing.T) {
     })
 
     require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestProductServiceAutoApprove(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Кот",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusApproved, product.Status)
+    require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Len(t, history, 2)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+    require.Equal(t, "Кот", history[0].Name)
+    require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+    require.Equal(t, "Кот", history[1].Name)
+    require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
 }
 
 func TestProductServiceUpdateWhenConflictThenError(t *testing.T) {
@@ -295,11 +337,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
 
     t.Run("search_products", func(t *testing.T) {
         _, err := application.SearchProducts(ctx, contract.SearchProducts{})
-        require.NoError(t, err)
-    })
-
-    t.Run("product_history", func(t *testing.T) {
-        _, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
         require.NoError(t, err)
     })
 

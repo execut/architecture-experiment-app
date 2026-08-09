@@ -22,3 +22,9 @@ type ProductRejected struct {
     ModeratorID     UserID
     RejectionReason ProductRejectionReason
 }
+
+// ProductAutoApproved — бизнес-событие об автоматическом одобрении товара.
+type ProductAutoApproved struct {
+    Name          string
+    ApproveReason ProductApproveReason
+}
