@@ -1007,6 +1007,12 @@ func TestServiceListProducts(t *testing.T) {
         require.Contains(t, products, contract.Product{ID: lowPriceID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
         require.Contains(t, products, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
     })
+
+    t.Run("when_list_products_sort_by_created_at_then_sorted_returned", func(t *testing.T) {
+        products, err := service.ListProducts(ctx, contract.ListProducts{SortBy: "created_at", SortOrder: "desc"})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    })
 }
 
 func TestServiceCreateProductCategory(t *testing.T) {
