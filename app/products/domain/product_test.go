@@ -373,6 +373,20 @@ func TestProductBlock(t *testing.T) {
         require.Equal(t, domain.ProductStatusBlocked, product.Status)
         require.Equal(t, 2, product.Version)
     })
+
+    t.Run("when_block_deleted_then_not_deleted_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Delete()
+        require.NoError(t, err)
+
+        err = product.Block()
+
+        require.ErrorIs(t, err, domain.ErrProductNotDeleted)
+    })
 }
 
 func TestProductUnblock(t *testing.T) {

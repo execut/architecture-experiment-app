@@ -837,6 +837,12 @@ func TestServiceProductBlock(t *testing.T) {
     product, err = application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
     require.NoError(t, err)
     require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+    require.NoError(t, err)
+
+    err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID})
+    require.Error(t, err)
 }
 
 func TestServiceSearchProducts(t *testing.T) {

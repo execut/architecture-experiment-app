@@ -227,6 +227,10 @@ func (p *Product) Restore() error {
 }
 
 func (p *Product) Block() error {
+    if p.Status == ProductStatusDeleted {
+        return ErrProductNotDeleted
+    }
+
     p.Status = ProductStatusBlocked
     p.Version++
 

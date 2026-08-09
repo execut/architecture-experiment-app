@@ -19,4 +19,5 @@ var (
     ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
     ErrSelfModeration          = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
+    ErrProductNotDeleted       = errors.New("product not deleted")
 )
