@@ -544,6 +544,43 @@ func TestServiceLowStockNotification(t *testing.T) {
 	})
 }
 
+func TestServicePriceChangeHistory(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "PriceHistory",
+	})
+	require.NoError(t, err)
+
+	err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+		ProductID: productID,
+		UserID:    userID,
+		Price:     2000,
+	})
+	require.NoError(t, err)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.Contains(t, history, contract.ProductHistoryRow{
+		Event: contract.EventProductPriceChanged,
+		Price: 2000,
+	})
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 

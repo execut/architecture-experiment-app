@@ -9,6 +9,7 @@ type ProductHistoryRow struct {
 	ModeratorID     string
 	ApproveReason   string
 	RejectionReason string
+	Price           uint64
 	Quantity        uint64
 }
 
