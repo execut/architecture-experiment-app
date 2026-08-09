@@ -168,6 +168,55 @@ func TestServiceAutoApproveProduct(t *testing.T) {
 	require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
 }
 
+func TestServicePendingProducts(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	pendingID := uuid.NewString()
+	approvedID := uuid.NewString()
+	rejectedID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		for _, id := range []string{pendingID, approvedID, rejectedID} {
+			cleanupProduct(ctx, t, id)
+		}
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: pendingID,
+		UserID:    userID,
+		Name:      "Pending",
+	})
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: approvedID,
+		UserID:    userID,
+		Name:      "Approved list",
+	})
+	require.NoError(t, err)
+	require.NoError(t, application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()}))
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: rejectedID,
+		UserID:    userID,
+		Name:      "Rejected list",
+	})
+	require.NoError(t, err)
+	require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: uuid.NewString()}))
+
+	products, err := application.PendingProducts(ctx, contract.PendingProducts{})
+	require.NoError(t, err)
+	require.Contains(t, products, contract.Product{ID: pendingID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
+	require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Approved list", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+	require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 

@@ -263,6 +263,43 @@ func marshalEventPayload(fields map[string]any) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
+func (r *Repository) ListPending(ctx context.Context) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text, name, user_id::text
+		FROM product
+		WHERE status = $1
+		ORDER BY created_at
+	`, string(domain.ProductStatusPending))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := make([]domain.Product, 0)
+	for rows.Next() {
+		var id, name, userID string
+		if err := rows.Scan(&id, &name, &userID); err != nil {
+			return nil, err
+		}
+
+		productID, _ := domain.NewProductID(id)
+		product := domain.NewProduct(productID)
+		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
+			Name: name,
+			User: userID,
+		}))
+		product.CleanEventList()
+
+		products = append(products, *product)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
 func mapCreateProductError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
