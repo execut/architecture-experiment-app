@@ -543,6 +543,34 @@ func TestProductServiceBlock(t *testing.T) {
     require.Equal(t, contract.ProductStatusBlocked, product.Status)
 }
 
+func TestProductServiceUnblock(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ToUnblock"})
+    require.NoError(t, err)
+
+    err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    err = application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 
@@ -882,13 +910,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
     ctx := context.Background()
     application, err := app.NewApplication(ctx)
     require.NoError(t, err)
-
-    productID := uuid.NewString()
-
-    t.Run("unblock_product", func(t *testing.T) {
-        err := application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
-        require.NoError(t, err)
-    })
 
     t.Run("search_products", func(t *testing.T) {
         _, err := application.SearchProducts(ctx, contract.SearchProducts{})

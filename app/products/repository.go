@@ -140,6 +140,8 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
             eventName = "product_quantity_changed"
         case domain.ProductBlocked:
             eventName = "product_blocked"
+        case domain.ProductUnblocked:
+            eventName = "product_unblocked"
         }
 
         if _, err := r.pool.Exec(ctx, `

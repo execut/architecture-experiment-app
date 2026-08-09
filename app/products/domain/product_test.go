@@ -358,6 +358,31 @@ func TestProductBlock(t *testing.T) {
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
 }
 
+func TestProductUnblock(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee", "", 0, 0)
+    require.NoError(t, err)
+
+    err = product.Block()
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusBlocked, product.Status())
+
+    err = product.Unblock()
+
+    require.NoError(t, err)
+    require.NotEqual(t, domain.ProductStatusBlocked, product.Status())
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+}
+
 func TestProductRestore(t *testing.T) {
     t.Parallel()
 

@@ -199,6 +199,13 @@ func (p *Product) Block() error {
     return nil
 }
 
+// Unblock — разблокировка товара.
+func (p *Product) Unblock() error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductUnblocked{}))
+
+    return nil
+}
+
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     if p.status == ProductStatusApproved {
@@ -279,6 +286,11 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.version = event.Version()
     case ProductBlocked:
         p.status = ProductStatusBlocked
+        p.version = event.Version()
+    case ProductUnblocked:
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
         p.version = event.Version()
     }
 }

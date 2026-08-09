@@ -223,7 +223,22 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-    return nil
+    id, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product := domain.NewProduct(id)
+
+    if err := s.repo.Load(ctx, product); err != nil {
+        return err
+    }
+
+    if err := product.Unblock(); err != nil {
+        return s.mapper.Map(err)
+    }
+
+    return s.repo.Save(ctx, product)
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {

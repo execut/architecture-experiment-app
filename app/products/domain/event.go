@@ -52,3 +52,6 @@ type ProductQuantityChanged struct {
 
 // ProductBlocked — бизнес-событие о блокировке товара.
 type ProductBlocked struct{}
+
+// ProductUnblocked — бизнес-событие о разблокировке товара.
+type ProductUnblocked struct{}
