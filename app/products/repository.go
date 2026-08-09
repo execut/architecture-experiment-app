@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"architecture-bricks/app/products/domain"
 	businessevents "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
 	version "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -34,7 +36,7 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	id := product.ID().String()
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())`,
 		id, product.Name().String(), product.UserID().String(), product.Status().String(), product.ApproveReason().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), product.Description().String(), product.Version().Value())
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -105,7 +107,7 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	oldVersion := product.Version().Value() - 1
-	tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, rejection_reason=$4, price=$5, quantity=$6, version=version+1 WHERE id=$7 AND version=$8`,
+	tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, rejection_reason=$4, price=$5, quantity=$6, updated_at=NOW(), version=version+1 WHERE id=$7 AND version=$8`,
 		product.Name().String(), product.Status().String(), product.ApproveReason().String(), product.RejectionReason().String(), product.Price().Value(), product.Quantity().Value(), product.ID().String(), oldVersion)
 	if err != nil {
 		return err
@@ -359,6 +361,29 @@ func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string
 	}
 
 	return created, approved, rejected, nil
+}
+
+// Timestamps возвращает дату создания и последнего изменения товара.
+func (r *ProductRepository) Timestamps(ctx context.Context, id domain.ProductID) (string, string, error) {
+	var createdAt, updatedAt *time.Time
+	err := r.pool.QueryRow(ctx, `SELECT created_at, updated_at FROM product WHERE id = $1`, id.String()).Scan(&createdAt, &updatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", domain.ErrProductNotFound
+	}
+	if err != nil {
+		return "", "", err
+	}
+
+	created := ""
+	if createdAt != nil {
+		created = createdAt.UTC().Format(time.RFC3339)
+	}
+	updated := ""
+	if updatedAt != nil {
+		updated = updatedAt.UTC().Format(time.RFC3339)
+	}
+
+	return created, updated, nil
 }
 
 // Events возвращает все бизнес-события товара в порядке возникновения.
