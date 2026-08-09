@@ -66,10 +66,16 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 	}))
 
 	if status == string(domain.ProductStatusApproved) && approveReason != nil {
-		product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductApprovedPayload{
-			ModeratorID:   "",
-			ApproveReason: *approveReason,
-		}))
+		if *approveReason == string(domain.ProductApproveReasonAuto) {
+			product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductAutoApprovedPayload{
+				ApproveReason: *approveReason,
+			}))
+		} else {
+			product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductApprovedPayload{
+				ModeratorID:   "",
+				ApproveReason: *approveReason,
+			}))
+		}
 	} else if status == string(domain.ProductStatusRejected) && rejectionReason != nil {
 		product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductRejectedPayload{
 			ModeratorID:     "",
@@ -209,6 +215,36 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 			if err != nil {
 				return err
 			}
+
+		case domain.ProductAutoApprovedPayload:
+			tag, err := tx.Exec(ctx, `
+				UPDATE product
+				SET status = $1, approve_reason = $2, rejection_reason = NULL, version = version + 1
+				WHERE id = $3 AND version = $4
+			`, string(product.Status()), string(product.ApproveReason()), productID, event.Version().Value()-1)
+			if err != nil {
+				return err
+			}
+
+			if tag.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{
+				"name":           product.Name(),
+				"approve_reason": payload.ApproveReason,
+			})
+			if marshalErr != nil {
+				return marshalErr
+			}
+
+			_, err = tx.Exec(ctx, `
+				INSERT INTO event (id, entry_id, event, payload)
+				VALUES ($1, $2, $3, $4::jsonb)
+			`, uuid.NewString(), productID, "product_auto_approved", string(eventPayload))
+			if err != nil {
+				return err
+			}
 		}
 	}
 
@@ -234,4 +270,56 @@ func mapCreateProductError(err error) error {
 	}
 
 	return err
+}
+
+func (r *Repository) GetHistory(
+	ctx context.Context,
+	id string,
+) ([]domain.ProductHistoryRow, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text, event, payload
+		FROM event
+		WHERE entry_id = $1
+		ORDER BY created_at
+	`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	history := make([]domain.ProductHistoryRow, 0)
+	for rows.Next() {
+		row := domain.ProductHistoryRow{}
+		var payload []byte
+
+		if err := rows.Scan(&row.ID, &row.Event, &payload); err != nil {
+			return nil, err
+		}
+
+		var payloadData map[string]any
+		if err := json.Unmarshal(payload, &payloadData); err != nil {
+			return nil, err
+		}
+
+		if name, ok := payloadData["name"].(string); ok {
+			row.Name = name
+		}
+		if moderatorID, ok := payloadData["moderator_id"].(string); ok {
+			row.ModeratorID = moderatorID
+		}
+		if approveReason, ok := payloadData["approve_reason"].(string); ok {
+			row.ApproveReason = approveReason
+		}
+		if rejectionReason, ok := payloadData["rejection_reason"].(string); ok {
+			row.RejectionReason = rejectionReason
+		}
+
+		history = append(history, row)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return history, nil
 }

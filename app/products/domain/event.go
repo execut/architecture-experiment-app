@@ -20,3 +20,7 @@ type ProductRejectedPayload struct {
 	ModeratorID     string
 	RejectionReason string
 }
+
+type ProductAutoApprovedPayload struct {
+	ApproveReason string
+}

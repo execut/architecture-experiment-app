@@ -33,6 +33,8 @@ func (p *Product) Create(name string, user User) error {
 		User: user.Value(),
 	}))
 
+	p.AutoApproveIfEligible()
+
 	return nil
 }
 
@@ -52,7 +54,19 @@ func (p *Product) Rename(name string, user User) error {
 		User:    user.Value(),
 	}))
 
+	p.AutoApproveIfEligible()
+
 	return nil
+}
+
+func (p *Product) AutoApproveIfEligible() {
+	if p.name.Value() != "Кот" && p.name.Value() != "Собака" {
+		return
+	}
+
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductAutoApprovedPayload{
+		ApproveReason: string(ProductApproveReasonAuto),
+	}))
 }
 
 func (p *Product) Approve(moderator Moderator) {
@@ -94,6 +108,10 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.status = ProductStatusRejected
 		p.rejectionReason = ProductRejectionReason(payload.RejectionReason)
 		p.approveReason = ""
+	case ProductAutoApprovedPayload:
+		p.status = ProductStatusApproved
+		p.approveReason = ProductApproveReason(payload.ApproveReason)
+		p.rejectionReason = ""
 	}
 }
 

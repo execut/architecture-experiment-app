@@ -66,6 +66,15 @@ func TestProductLifecycle(t *testing.T) {
 		require.Len(t, product.EventList(), 4)
 	})
 
+	t.Run("auto_approve", func(t *testing.T) {
+		err := product.Rename("Кот", user)
+		require.NoError(t, err)
+
+		require.Equal(t, domain.ProductStatusApproved, product.Status())
+		require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+		require.Len(t, product.EventList(), 6)
+	})
+
 	t.Run("clean_event_list", func(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())

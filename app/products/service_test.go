@@ -90,6 +90,14 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Equal(t, contract.ProductRejectionReasonModerator, rejected.RejectionReason)
 	})
 
+	t.Run("history", func(t *testing.T) {
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+		require.NoError(t, err)
+		require.Len(t, history, 4)
+		require.Equal(t, contract.EventProductCreated, history[0].Event)
+		require.Equal(t, contract.EventProductRejected, history[3].Event)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,
@@ -110,6 +118,40 @@ func TestServiceGetProductWhenNotFoundThenError(t *testing.T) {
 
 	_, err = application.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
 	require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceAutoApproveProduct(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Кот",
+	})
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusApproved, product.Status)
+	require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.Len(t, history, 2)
+	require.Equal(t, contract.EventProductCreated, history[0].Event)
+	require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
 }
 
 func TestServiceConcurrentUpdate(t *testing.T) {
