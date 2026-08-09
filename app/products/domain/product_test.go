@@ -342,3 +342,24 @@ func TestProductApproveOwnProductThenError(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrSelfModeration)
 	require.Empty(t, product.EventList())
 }
+
+func TestProductRejectWhenReasonTooShortThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(0), domain.NewProductQuantity(0), domain.NewProductDescription("")))
+	product.CleanEventList()
+
+	err = product.Reject(moderator, "Short")
+	require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+	require.Empty(t, product.EventList())
+}

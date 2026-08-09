@@ -17,4 +17,6 @@ var (
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 	ErrSelfModeration         = errors.New("cannot moderate own product")
+	ErrRejectReasonRequired   = errors.New("reject reason is required")
+	ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
 )

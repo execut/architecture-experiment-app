@@ -289,6 +289,14 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 			return contract.ErrProductAlreadyRejected
 		}
 
+		if errors.Is(err, domain.ErrRejectReasonRequired) {
+			return contract.ErrRejectReasonRequired
+		}
+
+		if errors.Is(err, domain.ErrRejectReasonTooShort) {
+			return contract.ErrRejectReasonTooShort
+		}
+
 		return err
 	}
 

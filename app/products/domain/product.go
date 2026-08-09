@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"unicode/utf8"
+
 	biz "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
 	vo "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 )
@@ -159,6 +161,8 @@ func (p *Product) Reject(moderator Moderator, reason string) error {
 
 	if reason == "" {
 		reason = string(ProductRejectionReasonModerator)
+	} else if utf8.RuneCountInString(reason) < minRejectReasonLength {
+		return ErrRejectReasonTooShort
 	}
 
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductRejectedPayload{
