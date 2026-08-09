@@ -292,7 +292,7 @@ func (r *postgresProductRepository) Rejected(ctx context.Context) ([]contract.Pr
 // List возвращает товары с фильтрацией по статусу модерации.
 func (r *postgresProductRepository) List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
     query := `
-        SELECT id, name, user_id, status,
+        SELECT id, name, user_id, status, category, price, quantity,
                COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
         WHERE 1 = 1`
@@ -301,6 +301,11 @@ func (r *postgresProductRepository) List(ctx context.Context, params contract.Li
     if params.Status != "" {
         args = append(args, params.Status)
         query += fmt.Sprintf(` AND status = $%d`, len(args))
+    }
+
+    if params.Category != "" {
+        args = append(args, params.Category)
+        query += fmt.Sprintf(` AND category = $%d`, len(args))
     }
 
     query += ` ORDER BY created_at`
@@ -316,6 +321,7 @@ func (r *postgresProductRepository) List(ctx context.Context, params contract.Li
         var product contract.Product
         if err := rows.Scan(
             &product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.Category, &product.Price, &product.Quantity,
             &product.ApproveReason, &product.RejectionReason,
         ); err != nil {
             return nil, err
