@@ -216,7 +216,46 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
-    return nil
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    var name string
+    err = tx.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&name)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    tag, err := tx.Exec(ctx,
+        `UPDATE product SET quantity = $1, updated_at = NOW() WHERE id = $2`,
+        params.Quantity, params.ProductID,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductNotFound
+    }
+
+    if _, err = tx.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), params.ProductID, contract.EventProductQuantityChanged,
+        map[string]any{"name": name, "quantity": params.Quantity},
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
