@@ -259,9 +259,6 @@ func TestServiceStubMethods(t *testing.T) {
 		_, err := service.PendingProducts(ctx, contract.PendingProducts{})
 		require.NoError(t, err)
 
-		_, err = service.SearchProducts(ctx, contract.SearchProducts{})
-		require.NoError(t, err)
-
 		_, err = service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
 		require.NoError(t, err)
 
@@ -1016,6 +1013,32 @@ func TestUnblockProduct(t *testing.T) {
 	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
 	require.NoError(t, err)
 	require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+}
+
+func TestSearchProductsByName(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "UniqueSearchName",
+	})
+	require.NoError(t, err)
+
+	products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+	require.NoError(t, err)
+
+	require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
 }
 
 func cleanupProduct(ctx context.Context, productID string) {

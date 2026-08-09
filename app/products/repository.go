@@ -408,22 +408,22 @@ func (r *Repository) List(ctx context.Context, status string) ([]domain.Product,
 	return r.listByStatus(ctx, status)
 }
 
-func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.Product, error) {
-	query := `SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
-		FROM product`
-	args := []interface{}{}
-	if status != "" {
-		query += ` WHERE status = $1`
-		args = append(args, status)
-	}
-	query += ` ORDER BY created_at ASC`
-
-	rows, err := r.pool.Query(ctx, query, args...)
+// Search возвращает товары, у которых название содержит query.
+func (r *Repository) Search(ctx context.Context, query string) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product WHERE name ILIKE $1 ORDER BY created_at ASC`,
+		"%"+query+"%",
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
+	return r.scanProducts(rows)
+}
+
+func (r *Repository) scanProducts(rows pgx.Rows) ([]domain.Product, error) {
 	var products []domain.Product
 	for rows.Next() {
 		var id, name, userID, category, status, approveReason, rejectionReason string
@@ -442,6 +442,25 @@ func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.
 	}
 
 	return products, rows.Err()
+}
+
+func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.Product, error) {
+	query := `SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product`
+	args := []interface{}{}
+	if status != "" {
+		query += ` WHERE status = $1`
+		args = append(args, status)
+	}
+	query += ` ORDER BY created_at ASC`
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return r.scanProducts(rows)
 }
 
 func (r *Repository) insertEvent(ctx context.Context, productID, eventName string, payload interface{}) error {
