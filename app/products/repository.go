@@ -166,7 +166,7 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
     return nil
 }
 
-func (r *ProductRepository) History(ctx context.Context, id domain.ProductID, eventType string) ([]domain.ProductHistoryRow, error) {
+func (r *ProductRepository) History(ctx context.Context, id domain.ProductID, eventType string, dateFrom string, dateTo string) ([]domain.ProductHistoryRow, error) {
     query := `
         SELECT id, event, payload
         FROM event
@@ -176,6 +176,16 @@ func (r *ProductRepository) History(ctx context.Context, id domain.ProductID, ev
     if eventType != "" {
         args = append(args, eventType)
         query += fmt.Sprintf(" AND event = $%d", len(args))
+    }
+
+    if dateFrom != "" {
+        args = append(args, parseDate(dateFrom, time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)))
+        query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+    }
+
+    if dateTo != "" {
+        args = append(args, parseDate(dateTo, time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)))
+        query += fmt.Sprintf(" AND created_at <= $%d", len(args))
     }
 
     query += " ORDER BY created_at ASC"
