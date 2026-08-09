@@ -2,12 +2,15 @@ package products
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
+	"errors"
 
 	"architecture-bricks/app/products/domain"
+	biz "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+	vo "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -29,6 +32,41 @@ func NewRepository(ctx context.Context, databaseURL string) (*Repository, error)
 	}
 
 	return &Repository{pool: pool}, nil
+}
+
+func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
+	var productID string
+	var productName string
+	var userID string
+	var status string
+	var dbVersion int
+
+	err := r.pool.QueryRow(ctx, `
+		SELECT id::text, name, user_id::text, status, version
+		FROM product
+		WHERE id = $1
+	`, product.ID()).Scan(&productID, &productName, &userID, &status, &dbVersion)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.ErrProductNotFound
+		}
+
+		return err
+	}
+
+	version, err := vo.NewVersion(dbVersion)
+	if err != nil {
+		return err
+	}
+
+	product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductCreatedPayload{
+		Name: productName,
+		User: userID,
+	}))
+
+	product.CleanEventList()
+
+	return nil
 }
 
 func (r *Repository) Save(ctx context.Context, product *domain.Product) error {

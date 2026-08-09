@@ -37,6 +37,17 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("get", func(t *testing.T) {
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.Product{
+			ID:     productID,
+			Name:   "Coffee",
+			UserID: userID,
+			Status: contract.ProductStatusPending,
+		}, product)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,
@@ -45,6 +56,18 @@ func TestServiceProductLifecycle(t *testing.T) {
 		})
 		require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
 	})
+}
+
+func TestServiceGetProductWhenNotFoundThenError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	_, err = application.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+	require.ErrorIs(t, err, contract.ErrProductNotFound)
 }
 
 func cleanupProduct(ctx context.Context, t *testing.T, productID string) {
