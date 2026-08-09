@@ -816,6 +816,40 @@ func TestProductServiceUpdateQuantity(t *testing.T) {
 	})
 }
 
+func TestProductServicePriceHistory(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_update_price_then_history_has_price_changed", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "PriceHistory"})
+		require.NoError(t, err)
+
+		err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID, Price: 2000})
+		require.NoError(t, err)
+
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Contains(t, history, contract.ProductHistoryRow{Event: contract.EventProductPriceChanged, Price: 2000})
+	})
+}
+
 func TestProductServiceAutoApprove(t *testing.T) {
 	t.Parallel()
 
