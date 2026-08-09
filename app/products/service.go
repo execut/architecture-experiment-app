@@ -181,18 +181,6 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         _ = tx.Rollback(ctx)
     }()
 
-    var name string
-    err = tx.QueryRow(ctx,
-        `SELECT name FROM product WHERE id = $1`,
-        params.ProductID,
-    ).Scan(&name)
-    if errors.Is(err, pgx.ErrNoRows) {
-        return contract.ErrProductNotFound
-    }
-    if err != nil {
-        return err
-    }
-
     tag, err := tx.Exec(ctx,
         `UPDATE product SET price = $1, updated_at = NOW() WHERE id = $2`,
         params.Price, params.ProductID,
@@ -207,7 +195,7 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
     if _, err = tx.Exec(ctx,
         `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
         uuid.NewString(), params.ProductID, contract.EventProductPriceChanged,
-        map[string]any{"name": name, "price": params.Price},
+        map[string]any{"price": params.Price},
     ); err != nil {
         return err
     }
@@ -556,7 +544,8 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
                 COALESCE(payload->>'approve_reason', ''),
                 COALESCE(payload->>'rejection_reason', ''),
                 COALESCE(payload->>'moderator_id', ''),
-                COALESCE((payload->>'quantity')::bigint, 0)
+                COALESCE((payload->>'quantity')::bigint, 0),
+                COALESCE((payload->>'price')::bigint, 0)
          FROM event WHERE entry_id = $1 ORDER BY created_at, ctid`,
         params.ProductID,
     )
@@ -568,11 +557,11 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     history := make([]contract.ProductHistoryRow, 0)
     for rows.Next() {
         var row contract.ProductHistoryRow
-        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason, &row.RejectionReason, &row.ModeratorID, &row.Quantity); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason, &row.RejectionReason, &row.ModeratorID, &row.Quantity, &row.Price); err != nil {
             return nil, err
         }
 
-        if row.Event == contract.EventProductQuantityChanged {
+        if row.Event == contract.EventProductQuantityChanged || row.Event == contract.EventProductPriceChanged {
             row.ID = ""
         }
 
