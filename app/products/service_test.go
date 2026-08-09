@@ -651,6 +651,21 @@ func TestUnblockProduct(t *testing.T) {
     require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
 }
 
+func TestSearchProductsByName(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "UniqueSearchName"}))
+
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -748,12 +763,6 @@ func newTestService(t *testing.T, ctx context.Context) contract.Application {
 func TestServiceSmokeStubMethods(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
-
-    t.Run("search_products", func(t *testing.T) {
-        products, err := service.SearchProducts(ctx, contract.SearchProducts{})
-        require.NoError(t, err)
-        require.Nil(t, products)
-    })
 
     t.Run("moderation_statistics", func(t *testing.T) {
         stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
