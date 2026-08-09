@@ -164,12 +164,13 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     var existingName string
+    var existingStatus string
     var existingVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT name, version
+        SELECT name, status, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&existingName, &existingVersion)
+    `, parsedProductID).Scan(&existingName, &existingStatus, &existingVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -196,11 +197,25 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         }
     }()
 
-    tag, err := tx.Exec(ctx, `
-        UPDATE product
-        SET name = $1, version = version + 1
-        WHERE id = $2 AND version = $3
-    `, newName, parsedProductID, existingVersion)
+    var updateStmt string
+    var updateArgs []any
+    if existingStatus == string(contract.ProductStatusApproved) {
+        updateStmt = `
+            UPDATE product
+            SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1
+            WHERE id = $3 AND version = $4
+        `
+        updateArgs = []any{newName, string(contract.ProductStatusPending), parsedProductID, existingVersion}
+    } else {
+        updateStmt = `
+            UPDATE product
+            SET name = $1, version = version + 1
+            WHERE id = $2 AND version = $3
+        `
+        updateArgs = []any{newName, parsedProductID, existingVersion}
+    }
+
+    tag, err := tx.Exec(ctx, updateStmt, updateArgs...)
     if err != nil {
         return err
     }
