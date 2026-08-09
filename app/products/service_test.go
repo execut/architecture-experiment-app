@@ -1746,3 +1746,26 @@ func TestService_GetProduct_Timestamps(t *testing.T) {
         require.NotEmpty(t, product.UpdatedAt)
     })
 }
+
+func TestService_BlockDeletedProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_block_already_deleted_product_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusDeleted}, 1, nil)
+
+        err := s.BlockProduct(context.Background(), contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.Error(t, err)
+    })
+}

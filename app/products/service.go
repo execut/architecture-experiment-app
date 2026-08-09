@@ -355,9 +355,13 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return contract.ErrInvalidUserID
     }
 
-    _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
+    product, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
     if err != nil {
         return err
+    }
+
+    if product.Status == contract.ProductStatusDeleted {
+        return contract.ErrProductAlreadyDeleted
     }
 
     err = s.productRepository.Block(ctx, params.ProductID, version)
