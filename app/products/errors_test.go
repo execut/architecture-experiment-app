@@ -1,0 +1,58 @@
+package products_test
+
+import (
+    "errors"
+    "testing"
+
+    "architecture-bricks/app/products"
+    "architecture-bricks/app/products/domain"
+    "architecture-bricks/contract"
+
+    "github.com/stretchr/testify/require"
+)
+
+func TestMapper(t *testing.T) {
+    t.Parallel()
+
+    m := products.Mapper{}
+
+    t.Run("when_invalid_product_id_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := m.Map(domain.ErrInvalidProductID)
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
+    t.Run("when_invalid_user_id_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := m.Map(domain.ErrInvalidUserID)
+
+        require.ErrorIs(t, err, contract.ErrInvalidUserID)
+    })
+
+    t.Run("when_product_name_required_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := m.Map(domain.ErrProductNameRequired)
+
+        require.ErrorIs(t, err, contract.ErrProductNameRequired)
+    })
+
+    t.Run("when_product_already_exists_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := m.Map(domain.ErrProductAlreadyExists)
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+    })
+
+    t.Run("when_unknown_error_then_passthrough", func(t *testing.T) {
+        t.Parallel()
+
+        unknown := errors.New("unknown")
+
+        require.Equal(t, unknown, m.Map(unknown))
+    })
+}
