@@ -10,6 +10,7 @@ type ProductHistoryRow struct {
     Name            string
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
+    Quantity        uint64
 }
 
 // ProductRepository — интерфейс репозитория агрегата Product.

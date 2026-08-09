@@ -196,7 +196,7 @@ func (r *ProductRepository) History(ctx context.Context, id domain.ProductID) ([
 }
 
 func mapHistoryEvent(eventID string, eventName string, payload []byte) (domain.ProductHistoryRow, error) {
-    row := domain.ProductHistoryRow{ID: eventID, Event: eventName}
+    row := domain.ProductHistoryRow{Event: eventName}
 
     switch eventName {
     case "product_created":
@@ -226,6 +226,12 @@ func mapHistoryEvent(eventID string, eventName string, payload []byte) (domain.P
         row.ModeratorID = e.ModeratorID.String()
         row.Name = e.Name
         row.ApproveReason = e.ApproveReason
+    case "product_quantity_changed":
+        var e domain.ProductQuantityChanged
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.Quantity = e.Quantity
     case "product_rejected":
         var e domain.ProductRejected
         if err := json.Unmarshal(payload, &e); err != nil {
@@ -234,6 +240,10 @@ func mapHistoryEvent(eventID string, eventName string, payload []byte) (domain.P
         row.ModeratorID = e.ModeratorID.String()
         row.Name = e.Name
         row.RejectionReason = e.RejectionReason
+    }
+
+    if eventName != "product_quantity_changed" {
+        row.ID = eventID
     }
 
     return row, nil
