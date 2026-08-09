@@ -38,6 +38,8 @@ type Product struct {
     Quantity        uint64
     LowStockThreshold uint64
     Description     string
+    CreatedAt       string
+    UpdatedAt       string
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason

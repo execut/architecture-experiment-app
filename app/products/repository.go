@@ -89,9 +89,9 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 
     err := r.pool.QueryRow(
         ctx,
-        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at::text, COALESCE(updated_at, created_at)::text FROM product WHERE id = $1`,
         id,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Version)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Version, &product.CreatedAt, &product.UpdatedAt)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return nil, domain.ErrProductNotFound

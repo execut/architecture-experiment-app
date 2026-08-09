@@ -328,7 +328,13 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, mapError(err)
     }
 
-    return mapProduct(product), nil
+    result := mapProduct(product)
+    if params.IncludeTimestamps {
+        result.CreatedAt = product.CreatedAt
+        result.UpdatedAt = product.UpdatedAt
+    }
+
+    return result, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

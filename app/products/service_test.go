@@ -1145,6 +1145,29 @@ func TestServiceRejectProductShortReason(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
 }
 
+func TestServiceGetProductTimestamps(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "Timestamps"})
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID, IncludeTimestamps: true})
+    require.NoError(t, err)
+    require.NotEmpty(t, product.CreatedAt)
+    require.NotEmpty(t, product.UpdatedAt)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
