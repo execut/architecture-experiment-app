@@ -109,6 +109,20 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
         require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
     })
 
+    t.Run("delete", func(t *testing.T) {
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusDeleted, product.Status)
+    })
+
     t.Run("history", func(t *testing.T) {
         history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
 

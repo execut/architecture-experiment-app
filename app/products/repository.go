@@ -202,6 +202,23 @@ func (r *productRepository) Reject(ctx context.Context, productID string, versio
     return nil
 }
 
+func (r *productRepository) Delete(ctx context.Context, productID string, version int) error {
+    result, err := r.pool.Exec(ctx,
+        `UPDATE product SET status = $1, deleted_at = NOW(), version = version + 1, updated_at = NOW()
+         WHERE id = $2 AND version = $3`,
+        contract.ProductStatusDeleted, productID, version,
+    )
+    if err != nil {
+        return err
+    }
+
+    if result.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func (r *productRepository) Approve(ctx context.Context, productID string, version int) error {
     result, err := r.pool.Exec(ctx,
         `UPDATE product SET status = $1, approve_reason = $2, version = version + 1, updated_at = NOW()

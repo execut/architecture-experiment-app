@@ -422,6 +422,70 @@ func TestServiceUpdateProduct_WhenRejectedProductEdited_ThenResetToPending(t *te
     require.NoError(t, err)
 }
 
+func TestServiceDeleteProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
+        ProductID: "not-a-uuid",
+        UserID:    uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestServiceDeleteProduct_WhenProductNotFound_ThenErrProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+    err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceDeleteProduct_WhenValidParams_ThenRepositoryDeleteCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().Delete(gomock.Any(), productID, 1).Return(nil)
+
+    err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceCreateProduct_WhenNameHasExtraSpaces_ThenRepositoryCreateWithNormalizedName(t *testing.T) {
     t.Parallel()
 

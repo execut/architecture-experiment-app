@@ -69,6 +69,20 @@ func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, productID, userID, name, version, status, approveReason)
 }
 
+// Delete mocks base method.
+func (m *MockProductRepository) Delete(ctx context.Context, productID string, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", ctx, productID, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockProductRepositoryMockRecorder) Delete(ctx, productID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockProductRepository)(nil).Delete), ctx, productID, version)
+}
+
 // Get mocks base method.
 func (m *MockProductRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {
 	m.ctrl.T.Helper()
