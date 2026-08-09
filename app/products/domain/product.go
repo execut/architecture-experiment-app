@@ -81,6 +81,12 @@ func (p *Product) Delete() error {
 	return nil
 }
 
+func (p *Product) Restore() {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductRestoredPayload{
+		User: p.user.Value(),
+	}))
+}
+
 func (p *Product) Approve(moderator Moderator) error {
 	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
@@ -141,6 +147,10 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.rejectionReason = ""
 	case ProductDeletedPayload:
 		p.status = ProductStatusDeleted
+	case ProductRestoredPayload:
+		p.status = ProductStatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
 	}
 }
 

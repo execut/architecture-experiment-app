@@ -28,3 +28,7 @@ type ProductAutoApprovedPayload struct {
 type ProductDeletedPayload struct {
 	User string
 }
+
+type ProductRestoredPayload struct {
+	User string
+}

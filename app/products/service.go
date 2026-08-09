@@ -208,7 +208,29 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
-	return nil
+	productID, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return contract.ErrInvalidProductID
+	}
+
+	product := domain.NewProduct(productID)
+
+	if err = s.repo.Load(ctx, product); err != nil {
+		if errors.Is(err, domain.ErrProductNotFound) {
+			return contract.ErrProductNotFound
+		}
+
+		return err
+	}
+
+	product.Restore()
+
+	err = s.repo.Save(ctx, product)
+	if errors.Is(err, domain.ErrProductAlreadyChanged) {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	return err
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {

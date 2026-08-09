@@ -274,6 +274,33 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 			if err != nil {
 				return err
 			}
+
+		case domain.ProductRestoredPayload:
+			tag, err := tx.Exec(ctx, `
+				UPDATE product
+				SET status = $1, deleted_at = NULL, approve_reason = NULL, rejection_reason = NULL, version = version + 1
+				WHERE id = $2 AND version = $3
+			`, string(product.Status()), productID, event.Version().Value()-1)
+			if err != nil {
+				return err
+			}
+
+			if tag.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{"name": product.Name()})
+			if marshalErr != nil {
+				return marshalErr
+			}
+
+			_, err = tx.Exec(ctx, `
+				INSERT INTO event (id, entry_id, event, payload)
+				VALUES ($1, $2, $3, $4::jsonb)
+			`, uuid.NewString(), productID, "product_restored", string(eventPayload))
+			if err != nil {
+				return err
+			}
 		}
 	}
 
