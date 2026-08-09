@@ -409,3 +409,20 @@ func TestProductDeleteWhenBlockedThenError(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrProductCannotBeDeleted)
 	require.Empty(t, product.EventList())
 }
+
+func TestProductAutoApproveHighPriceNotApplied(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Кот", user, domain.NewProductCategory(""), testPrice(6000), domain.NewProductQuantity(1), domain.NewProductDescription("")))
+
+	require.Equal(t, domain.ProductStatusPending, product.Status())
+	require.Equal(t, domain.ProductApproveReason(""), product.ApproveReason())
+	require.Len(t, product.EventList(), 1)
+}

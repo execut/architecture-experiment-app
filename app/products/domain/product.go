@@ -77,6 +77,10 @@ func (p *Product) AutoApproveIfEligible() {
 		return
 	}
 
+	if p.price.Value() > maxAutoApprovePrice {
+		return
+	}
+
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductAutoApprovedPayload{
 		ApproveReason: string(ProductApproveReasonAuto),
 	}))
