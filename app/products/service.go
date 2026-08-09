@@ -41,6 +41,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    if params.RequirePriceQuantity {
+        if params.Price == 0 {
+            return contract.ErrProductPriceRequired
+        }
+        if params.Quantity == 0 {
+            return contract.ErrProductQuantityRequired
+        }
+    }
+
     err := s.productRepository.Create(ctx, contract.Product{
         ID:       params.ProductID,
         Name:     name,

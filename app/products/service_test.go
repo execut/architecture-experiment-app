@@ -1484,3 +1484,68 @@ func TestService_ModerationStatistics(t *testing.T) {
         require.Equal(t, expected, stats)
     })
 }
+
+func TestService_CreateProduct_RequirePriceQuantity(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_require_price_and_zero_price_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               uuid.NewString(),
+            Name:                 "NoPrice",
+            RequirePriceQuantity: true,
+            Price:                0,
+            Quantity:             100,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+    })
+
+    t.Run("when_require_quantity_and_zero_quantity_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               uuid.NewString(),
+            Name:                 "NoQuantity",
+            RequirePriceQuantity: true,
+            Price:                100,
+            Quantity:             0,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+    })
+
+    t.Run("when_require_price_and_quantity_satisfied_then_created", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:            productID,
+            UserID:               uuid.NewString(),
+            Name:                 "Ok",
+            RequirePriceQuantity: true,
+            Price:                100,
+            Quantity:             50,
+        })
+
+        require.NoError(t, err)
+    })
+}
