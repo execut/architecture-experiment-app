@@ -128,12 +128,20 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
     return nil
 }
 
-func (r *ProductRepository) LoadEvents(ctx context.Context, productID string, eventType domain.ProductEventType) ([]domain.ProductEvent, error) {
+func (r *ProductRepository) LoadEvents(ctx context.Context, productID string, eventType domain.ProductEventType, dateFrom string, dateTo string) ([]domain.ProductEvent, error) {
     query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
     args := []any{productID}
     if eventType != "" {
         args = append(args, string(eventType))
         query += ` AND event = $2`
+    }
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        query += ` AND created_at >= $` + strconv.Itoa(len(args)) + `::timestamptz`
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        query += ` AND created_at <= $` + strconv.Itoa(len(args)) + `::timestamptz`
     }
     query += ` ORDER BY created_at`
 

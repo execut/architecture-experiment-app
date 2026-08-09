@@ -827,6 +827,10 @@ func TestServiceFullHistory(t *testing.T) {
     require.NoError(t, err)
     require.Len(t, filtered, 1)
     require.Equal(t, contract.EventProductCreated, filtered[0].Event)
+
+    dateFiltered, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID, DateFrom: "2020-01-01", DateTo: "2020-12-31"})
+    require.NoError(t, err)
+    require.Empty(t, dateFiltered)
 }
 
 func TestServiceProductBlock(t *testing.T) {
