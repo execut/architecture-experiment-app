@@ -241,6 +241,26 @@ func TestServiceUpdateProduct(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
     })
 
+    t.Run("when_update_product_with_extended_fields_then_fields_updated", func(t *testing.T) {
+        newCategory := "Food"
+        newPrice := uint64(2500)
+
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID:   productID,
+            UserID:      userID,
+            Name:        "Updated",
+            NewCategory: &newCategory,
+            NewPrice:    &newPrice,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Updated", product.Name)
+        require.Equal(t, "Food", product.Category)
+        require.Equal(t, uint64(2500), product.Price)
+    })
+
     t.Run("when_update_missing_product_then_not_found", func(t *testing.T) {
         err := service.UpdateProduct(ctx, contract.UpdateProduct{
             ProductID: uuid.NewString(),

@@ -160,12 +160,31 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    tag, err := tx.Exec(ctx,
-        `UPDATE product SET name = $1, version = version + 1, updated_at = NOW(),
-                status = 'pending', approve_reason = NULL, rejection_reason = NULL
-         WHERE id = $2 AND version = $3`,
-        newName, params.ProductID, version,
-    )
+    setClauses := []string{"name = $1", "version = version + 1", "updated_at = NOW()",
+        "status = 'pending'", "approve_reason = NULL", "rejection_reason = NULL"}
+    args := []any{newName}
+    if params.NewCategory != nil {
+        args = append(args, *params.NewCategory)
+        setClauses = append(setClauses, fmt.Sprintf("category = $%d", len(args)))
+    }
+    if params.NewPrice != nil {
+        args = append(args, *params.NewPrice)
+        setClauses = append(setClauses, fmt.Sprintf("price = $%d", len(args)))
+    }
+    if params.NewQuantity != nil {
+        args = append(args, *params.NewQuantity)
+        setClauses = append(setClauses, fmt.Sprintf("quantity = $%d", len(args)))
+    }
+    if params.NewDescription != nil {
+        args = append(args, *params.NewDescription)
+        setClauses = append(setClauses, fmt.Sprintf("description = $%d", len(args)))
+    }
+
+    args = append(args, params.ProductID, version)
+    query := fmt.Sprintf(`UPDATE product SET %s WHERE id = $%d AND version = $%d`,
+        strings.Join(setClauses, ", "), len(args)-1, len(args))
+
+    tag, err := tx.Exec(ctx, query, args...)
     if err != nil {
         return err
     }
