@@ -884,6 +884,42 @@ func TestProductServiceQuantityHistory(t *testing.T) {
 	})
 }
 
+func TestProductServiceFullHistory(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_get_full_history_then_actions_in_order", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "FullHistory"})
+		require.NoError(t, err)
+
+		err = application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "FullHistoryUpdated"})
+		require.NoError(t, err)
+
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, len(history), 2)
+		require.Equal(t, contract.EventProductCreated, history[0].Event)
+		require.Equal(t, contract.EventProductUpdated, history[1].Event)
+	})
+}
+
 func TestProductServiceAutoApprove(t *testing.T) {
 	t.Parallel()
 
