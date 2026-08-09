@@ -120,7 +120,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     newStatus := product.Status
-    if product.Status == contract.ProductStatusApproved {
+    if product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected {
         newStatus = contract.ProductStatusPending
     }
 

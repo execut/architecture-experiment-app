@@ -142,6 +142,7 @@ func (r *productRepository) UpdateName(
     result, err := r.pool.Exec(ctx,
         `UPDATE product SET name = $1, status = $2,
             approve_reason = CASE WHEN $2 = $3 THEN NULL ELSE approve_reason END,
+            rejection_reason = CASE WHEN $2 = $3 THEN NULL ELSE rejection_reason END,
             version = version + 1, updated_at = NOW()
          WHERE id = $4 AND version = $5`,
         newName, newStatus, contract.ProductStatusPending, productID, version,
