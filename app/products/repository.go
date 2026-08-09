@@ -49,6 +49,7 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
         UPDATE product SET name = $2, category = $3, price = $4, quantity = $5, status = $6,
             approve_reason = $7, rejection_reason = $8,
             deleted_at = CASE WHEN $6 = 'deleted' THEN COALESCE(deleted_at, NOW()) ELSE NULL END,
+            blocked_at = CASE WHEN $6 = 'blocked' THEN COALESCE(blocked_at, NOW()) ELSE NULL END,
             version = $9
         WHERE id = $1 AND version = $10`,
         product.ID().String(),
@@ -137,6 +138,8 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
             eventName = "product_price_changed"
         case domain.ProductQuantityChanged:
             eventName = "product_quantity_changed"
+        case domain.ProductBlocked:
+            eventName = "product_blocked"
         }
 
         if _, err := r.pool.Exec(ctx, `
@@ -303,6 +306,8 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
         }))
     case domain.ProductStatusDeleted:
         product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductDeleted{}))
+    case domain.ProductStatusBlocked:
+        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductBlocked{}))
     }
 
     product.CleanEventList()
@@ -397,6 +402,8 @@ func scanProductRow(row pgx.Row) (*domain.Product, error) {
         }))
     case domain.ProductStatusDeleted:
         product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductDeleted{}))
+    case domain.ProductStatusBlocked:
+        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductBlocked{}))
     }
 
     product.CleanEventList()

@@ -23,6 +23,7 @@ const (
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
     ProductStatusDeleted  ProductStatus = "deleted"
+    ProductStatusBlocked  ProductStatus = "blocked"
 )
 
 // ProductApproveReason — причина одобрения товара.
@@ -191,6 +192,13 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
     return nil
 }
 
+// Block — блокировка товара.
+func (p *Product) Block() error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductBlocked{}))
+
+    return nil
+}
+
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     if p.status == ProductStatusApproved {
@@ -268,6 +276,9 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.version = event.Version()
     case ProductQuantityChanged:
         p.quantity = payload.Quantity
+        p.version = event.Version()
+    case ProductBlocked:
+        p.status = ProductStatusBlocked
         p.version = event.Version()
     }
 }

@@ -49,3 +49,6 @@ type ProductPriceChanged struct {
 type ProductQuantityChanged struct {
     Quantity uint64
 }
+
+// ProductBlocked — бизнес-событие о блокировке товара.
+type ProductBlocked struct{}
