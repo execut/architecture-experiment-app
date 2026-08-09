@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -403,9 +405,32 @@ func (r *Repository) Rejected(ctx context.Context) ([]domain.Product, error) {
 	return r.listByStatus(ctx, "rejected")
 }
 
-// List возвращает товары, опционально фильтруя по статусу.
-func (r *Repository) List(ctx context.Context, status string) ([]domain.Product, error) {
-	return r.listByStatus(ctx, status)
+// List возвращает товары, опционально фильтруя по статусу и категории.
+func (r *Repository) List(ctx context.Context, status, category string) ([]domain.Product, error) {
+	query := `SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product`
+	args := []interface{}{}
+	conditions := []string{}
+	if status != "" {
+		conditions = append(conditions, fmt.Sprintf(`status = $%d`, len(args)+1))
+		args = append(args, status)
+	}
+	if category != "" {
+		conditions = append(conditions, fmt.Sprintf(`category = $%d`, len(args)+1))
+		args = append(args, category)
+	}
+	if len(conditions) > 0 {
+		query += ` WHERE ` + strings.Join(conditions, " AND ")
+	}
+	query += ` ORDER BY created_at ASC`
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return r.scanProducts(rows)
 }
 
 // Search возвращает товары, у которых название содержит query.
