@@ -199,3 +199,31 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status domain.Prod
 
     return products, nil
 }
+
+func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]domain.Product, error) {
+    rows, err := r.pool.Query(
+        ctx,
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`,
+        query,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []domain.Product
+    for rows.Next() {
+        var product domain.Product
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Version); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
