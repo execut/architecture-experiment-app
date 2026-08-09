@@ -32,6 +32,7 @@ func TestErrorMapper(t *testing.T) {
         {name: "product_name_too_long", err: domain.ErrProductNameTooLong, expected: contract.ErrProductNameTooLong},
         {name: "product_price_exceeded", err: domain.ErrProductPriceExceeded, expected: contract.ErrProductPriceExceeded},
         {name: "self_moderation", err: domain.ErrSelfModeration, expected: contract.ErrSelfModeration},
+        {name: "reject_reason_too_short", err: domain.ErrRejectReasonTooShort, expected: contract.ErrRejectReasonTooShort},
         {name: "unknown_error_passthrough", err: contract.ErrProductAlreadyExists, expected: contract.ErrProductAlreadyExists},
     }
 
