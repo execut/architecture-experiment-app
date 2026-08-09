@@ -98,6 +98,20 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Equal(t, contract.EventProductRejected, history[3].Event)
 	})
 
+	t.Run("rename_returns_to_pending", func(t *testing.T) {
+		err := application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Coffee",
+		})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusPending, product.Status)
+		require.Empty(t, product.ApproveReason)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

@@ -112,6 +112,9 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 	case ProductRenamedPayload:
 		name, _ := NewProductName(payload.NewName)
 		p.name = name
+		p.status = ProductStatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
 	case ProductApprovedPayload:
 		p.status = ProductStatusApproved
 		p.approveReason = ProductApproveReason(payload.ApproveReason)

@@ -130,9 +130,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 		case domain.ProductRenamedPayload:
 			tag, err := tx.Exec(ctx, `
 				UPDATE product
-				SET name = $1, version = version + 1
-				WHERE id = $2 AND version = $3
-			`, product.Name(), productID, event.Version().Value()-1)
+				SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1
+				WHERE id = $3 AND version = $4
+			`, product.Name(), string(product.Status()), productID, event.Version().Value()-1)
 			if err != nil {
 				return err
 			}
