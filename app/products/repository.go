@@ -325,6 +325,12 @@ func (r *postgresProductRepository) List(ctx context.Context, params contract.Li
             order = "DESC"
         }
         query += ` ORDER BY price ` + order
+    case "created_at":
+        order := "ASC"
+        if params.SortOrder == "desc" {
+            order = "DESC"
+        }
+        query += ` ORDER BY created_at ` + order
     default:
         query += ` ORDER BY created_at`
     }
