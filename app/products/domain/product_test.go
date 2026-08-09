@@ -311,6 +311,23 @@ func TestProductLowStock(t *testing.T) {
     })
 }
 
+func TestProductBlock(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_block_then_status_blocked", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Block()
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusBlocked, product.Status)
+        require.Equal(t, 2, product.Version)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

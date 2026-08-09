@@ -13,6 +13,7 @@ const (
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
     ProductStatusDeleted  ProductStatus = "deleted"
+    ProductStatusBlocked  ProductStatus = "blocked"
 )
 
 type ProductApproveReason string
@@ -167,6 +168,13 @@ func (p *Product) Delete() error {
 
 func (p *Product) Restore() error {
     p.Status = ProductStatusPending
+    p.Version++
+
+    return nil
+}
+
+func (p *Product) Block() error {
+    p.Status = ProductStatusBlocked
     p.Version++
 
     return nil

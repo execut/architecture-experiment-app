@@ -791,6 +791,32 @@ func TestServiceFullHistory(t *testing.T) {
     require.Equal(t, contract.EventProductUpdated, history[1].Event)
 }
 
+func TestServiceProductBlock(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ToBlock"})
+    require.NoError(t, err)
+
+    err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusBlocked, product.Status)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
