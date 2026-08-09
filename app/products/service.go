@@ -88,7 +88,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
-    if name == "Кот" || name == "Собака" {
+    if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
         _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
         if err != nil {
             return err

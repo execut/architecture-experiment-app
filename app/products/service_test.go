@@ -1841,3 +1841,53 @@ func TestService_CreateProduct_Idempotency(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_AutoApprove_PriceBoundary(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_cat_with_high_price_then_not_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Кот",
+            Price:     6000,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_create_cat_with_price_5000_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Approve(gomock.Any(), productID, 1, contract.ProductApproveReasonAuto).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Кот",
+            Price:     5000,
+        })
+
+        require.NoError(t, err)
+    })
+}
