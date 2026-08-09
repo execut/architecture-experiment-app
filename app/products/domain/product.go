@@ -108,6 +108,15 @@ func (p *Product) UpdateName(name string) error {
 	return nil
 }
 
+// UpdatePrice изменяет цену товара.
+func (p *Product) UpdatePrice(price uint64) error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductPriceChanged{
+		Price: price,
+	}))
+
+	return nil
+}
+
 func (p *Product) Status() string {
 	return p.status
 }
@@ -244,6 +253,8 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.status = "pending"
 		p.approveReason = ""
 		p.rejectionReason = ""
+	case ProductPriceChanged:
+		p.price = payload.Price
 	}
 }
 

@@ -84,6 +84,10 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 			if err := r.restoreProduct(ctx, entity, version); err != nil {
 				return err
 			}
+		case domain.ProductPriceChanged:
+			if err := r.updateProductPrice(ctx, entity, version); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -259,6 +263,27 @@ func (r *Repository) restoreProduct(ctx context.Context, entity *domain.Product,
 	}
 
 	return r.insertEvent(ctx, entity.ID(), "product_restored", struct{}{})
+}
+
+func (r *Repository) updateProductPrice(ctx context.Context, entity *domain.Product, version int64) error {
+	const query = `UPDATE product SET price = $1, version = version + 1
+		WHERE id = $2 AND version = $3`
+
+	cmd, err := r.pool.Exec(ctx, query,
+		entity.Price(),
+		entity.ID(),
+		version-1,
+	)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	return r.insertEvent(ctx, entity.ID(), "product_price_changed", struct {
+		Price uint64
+	}{Price: entity.Price()})
 }
 
 func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, version int64) error {
