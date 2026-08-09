@@ -162,6 +162,7 @@ type Product struct {
 	Description       string // task 41
 	CreatedAt         string // task 46
 	UpdatedAt         string // task 46
+	IdempotencyKey    string // task 58
 }
 
 type ProductHistoryRow struct {

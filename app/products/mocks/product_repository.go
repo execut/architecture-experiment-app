@@ -111,6 +111,21 @@ func (mr *MockProductRepositoryMockRecorder) Delete(ctx, productID, version any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockProductRepository)(nil).Delete), ctx, productID, version)
 }
 
+// FindByIdempotencyKey mocks base method.
+func (m *MockProductRepository) FindByIdempotencyKey(ctx context.Context, idempotencyKey string) (contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindByIdempotencyKey", ctx, idempotencyKey)
+	ret0, _ := ret[0].(contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindByIdempotencyKey indicates an expected call of FindByIdempotencyKey.
+func (mr *MockProductRepositoryMockRecorder) FindByIdempotencyKey(ctx, idempotencyKey any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindByIdempotencyKey", reflect.TypeOf((*MockProductRepository)(nil).FindByIdempotencyKey), ctx, idempotencyKey)
+}
+
 // Get mocks base method.
 func (m *MockProductRepository) Get(ctx context.Context, productID string, includeTimestamps bool) (contract.Product, error) {
 	m.ctrl.T.Helper()

@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "errors"
     "strings"
 
     "architecture-bricks/contract"
@@ -54,15 +55,26 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if params.IdempotencyKey != "" {
+        _, err := s.productRepository.FindByIdempotencyKey(ctx, params.IdempotencyKey)
+        if err == nil {
+            return nil
+        }
+        if !errors.Is(err, contract.ErrProductNotFound) {
+            return err
+        }
+    }
+
     err := s.productRepository.Create(ctx, contract.Product{
-        ID:          params.ProductID,
-        Name:        name,
-        UserID:      params.UserID,
-        Category:    params.Category,
-        Price:       params.Price,
-        Quantity:    params.Quantity,
-        Description: params.Description,
-        Status:      contract.ProductStatusPending,
+        ID:            params.ProductID,
+        Name:          name,
+        UserID:        params.UserID,
+        Category:      params.Category,
+        Price:         params.Price,
+        Quantity:      params.Quantity,
+        Description:   params.Description,
+        IdempotencyKey: params.IdempotencyKey,
+        Status:        contract.ProductStatusPending,
     })
     if err != nil {
         return err

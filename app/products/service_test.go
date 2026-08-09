@@ -1793,3 +1793,51 @@ func TestService_DeleteBlockedProduct(t *testing.T) {
         require.Error(t, err)
     })
 }
+
+func TestService_CreateProduct_Idempotency(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_same_idempotency_key_then_no_duplicate", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().FindByIdempotencyKey(gomock.Any(), "key-42").
+            Return(contract.Product{ID: productID, Name: "Idempotent"}, nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:      productID,
+            UserID:         uuid.NewString(),
+            Name:           "Idempotent",
+            IdempotencyKey: "key-42",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_new_idempotency_key_then_created", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().FindByIdempotencyKey(gomock.Any(), "key-42").
+            Return(contract.Product{}, contract.ErrProductNotFound)
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:      productID,
+            UserID:         uuid.NewString(),
+            Name:           "Idempotent",
+            IdempotencyKey: "key-42",
+        })
+
+        require.NoError(t, err)
+    })
+}

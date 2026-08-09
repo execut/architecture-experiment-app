@@ -18,6 +18,7 @@ import (
 // работы с хранилищем от прикладного сервиса.
 type ProductRepository interface {
     Create(ctx context.Context, product contract.Product) error
+    FindByIdempotencyKey(ctx context.Context, idempotencyKey string) (contract.Product, error)
     Get(ctx context.Context, productID string, includeTimestamps bool) (contract.Product, error)
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
     Update(ctx context.Context, productID string, version int, update contract.ProductUpdate) error
@@ -53,10 +54,15 @@ func NewPostgresProductRepository(pool *pgxpool.Pool) *postgresProductRepository
 // повторная вставка приводит к ошибке уникальности, которая маппится
 // в бизнес-ошибку ErrProductAlreadyExists.
 func (r *postgresProductRepository) Create(ctx context.Context, product contract.Product) error {
+    var idempotencyKey interface{}
+    if product.IdempotencyKey != "" {
+        idempotencyKey = product.IdempotencyKey
+    }
+
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, category, price, quantity, description, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
-        product.ID, product.Name, product.UserID, product.Status, product.Category, product.Price, product.Quantity, product.Description)
+        INSERT INTO product (id, name, user_id, status, category, price, quantity, description, updated_at, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9)`,
+        product.ID, product.Name, product.UserID, product.Status, product.Category, product.Price, product.Quantity, product.Description, idempotencyKey)
 
     if err != nil {
         var pgErr *pgconn.PgError
@@ -68,6 +74,28 @@ func (r *postgresProductRepository) Create(ctx context.Context, product contract
     }
 
     return nil
+}
+
+// FindByIdempotencyKey возвращает товар по ключу идемпотентности. Если запись
+// не найдена, возвращается ErrProductNotFound.
+func (r *postgresProductRepository) FindByIdempotencyKey(ctx context.Context, idempotencyKey string) (contract.Product, error) {
+    var product contract.Product
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, name, user_id, status
+        FROM product
+        WHERE idempotency_key = $1`, idempotencyKey).Scan(
+        &product.ID, &product.Name, &product.UserID, &product.Status)
+
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.Product{}, contract.ErrProductNotFound
+        }
+
+        return contract.Product{}, err
+    }
+
+    return product, nil
 }
 
 // Get возвращает параметры товара по идентификатору. Если запись не найдена,
