@@ -727,6 +727,10 @@ func TestServiceUpdateProductQuantity(t *testing.T) {
     product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
     require.NoError(t, err)
     require.Equal(t, uint64(50), product.Quantity)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{Event: contract.EventProductQuantityChanged, Quantity: 50})
 }
 
 func TestServiceProductLowStockEvent(t *testing.T) {
