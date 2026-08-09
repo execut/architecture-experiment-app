@@ -520,6 +520,41 @@ func TestServiceRejectedProducts(t *testing.T) {
     require.NotContains(t, products, contract.Product{ID: approvedID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
 }
 
+func TestServiceListProductsByStatus(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    pendingID := uuid.NewString()
+    approvedID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, pendingID)
+        cleanupProduct(ctx, approvedID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingID, UserID: userID, Name: "PendingFilter"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "ApprovedFilter"})
+    require.NoError(t, err)
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    pendingProducts, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+    require.NoError(t, err)
+    require.Contains(t, pendingProducts, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, pendingProducts, contract.Product{ID: approvedID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+
+    approvedProducts, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+    require.NoError(t, err)
+    require.Contains(t, approvedProducts, contract.Product{ID: approvedID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    require.NotContains(t, approvedProducts, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
