@@ -387,7 +387,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 		return err
 	}
 
-	product.Block(moderator)
+	product.Block(moderator, params.Reason)
 
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyChanged) {
@@ -572,6 +572,7 @@ func (s *Service) ProductHistory(
 			RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
 			Price:           row.Price,
 			Quantity:        row.Quantity,
+			Reason:          row.Reason,
 		}
 	}
 

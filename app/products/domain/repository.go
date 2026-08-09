@@ -11,6 +11,7 @@ type ProductHistoryRow struct {
 	RejectionReason string
 	Price           uint64
 	Quantity        uint64
+	Reason          string
 }
 
 type ModerationStats struct {

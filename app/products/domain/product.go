@@ -123,9 +123,10 @@ func (p *Product) UpdateDescription(description ProductDescription) {
 	}))
 }
 
-func (p *Product) Block(moderator Moderator) {
+func (p *Product) Block(moderator Moderator, reason string) {
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductBlockedPayload{
 		ModeratorID: moderator.Value(),
+		Reason:      reason,
 	}))
 }
 

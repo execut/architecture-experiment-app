@@ -439,7 +439,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 				return domain.ErrProductAlreadyChanged
 			}
 
-			eventPayload, marshalErr := marshalEventPayload(map[string]any{"name": product.Name()})
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{
+				"name":   product.Name(),
+				"reason": payload.Reason,
+			})
 			if marshalErr != nil {
 				return marshalErr
 			}
@@ -850,6 +853,9 @@ func (r *Repository) GetHistory(
 		}
 		if price, ok := payloadData["price"].(float64); ok {
 			row.Price = uint64(price)
+		}
+		if reason, ok := payloadData["reason"].(string); ok {
+			row.Reason = reason
 		}
 
 		history = append(history, row)

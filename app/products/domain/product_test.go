@@ -113,7 +113,7 @@ func TestProductLifecycle(t *testing.T) {
 		moderator, err := domain.NewModerator(uuid.NewString())
 		require.NoError(t, err)
 
-		product.Block(moderator)
+		product.Block(moderator, "")
 
 		require.Equal(t, domain.ProductStatusBlocked, product.Status())
 		require.Len(t, product.EventList(), 11)
