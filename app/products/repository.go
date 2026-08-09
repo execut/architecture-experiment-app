@@ -328,16 +328,16 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
     return nil
 }
 
-func (r *ProductRepository) PendingProducts(ctx context.Context) ([]*domain.Product, error) {
-    return r.queryProducts(ctx, "pending", "", 0, 0, "", "")
+func (r *ProductRepository) PendingProducts(ctx context.Context, limit int, offset int) ([]*domain.Product, error) {
+    return r.queryProducts(ctx, "pending", "", 0, 0, "", "", limit, offset)
 }
 
 func (r *ProductRepository) RejectedProducts(ctx context.Context) ([]*domain.Product, error) {
-    return r.queryProducts(ctx, "rejected", "", 0, 0, "", "")
+    return r.queryProducts(ctx, "rejected", "", 0, 0, "", "", 0, 0)
 }
 
 func (r *ProductRepository) ListProducts(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
-    return r.queryProducts(ctx, string(status), category, priceFrom, priceTo, sortBy, sortOrder)
+    return r.queryProducts(ctx, string(status), category, priceFrom, priceTo, sortBy, sortOrder, 0, 0)
 }
 
 func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
@@ -368,7 +368,7 @@ func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([
     return products, nil
 }
 
-func (r *ProductRepository) queryProducts(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
+func (r *ProductRepository) queryProducts(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, limit int, offset int) ([]*domain.Product, error) {
     query := `
         SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, description, version
         FROM product`
@@ -401,6 +401,11 @@ func (r *ProductRepository) queryProducts(ctx context.Context, status string, ca
 
     if (sortBy == "price" || sortBy == "created_at") && (sortOrder == "asc" || sortOrder == "desc") {
         query += " ORDER BY " + sortBy + " " + sortOrder
+    }
+
+    if limit > 0 {
+        args = append(args, limit, offset)
+        query += fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)-1, len(args))
     }
 
     rows, err := r.pool.Query(ctx, query, args...)

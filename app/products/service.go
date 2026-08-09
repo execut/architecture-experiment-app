@@ -271,7 +271,17 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.repo.PendingProducts(ctx)
+    limit := int(params.Limit)
+    offset := 0
+    if params.Limit > 0 {
+        page := params.Page
+        if page == 0 {
+            page = 1
+        }
+        offset = int((page - 1) * params.Limit)
+    }
+
+    products, err := s.repo.PendingProducts(ctx, limit, offset)
     if err != nil {
         return nil, err
     }
