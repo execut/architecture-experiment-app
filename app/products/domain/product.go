@@ -105,6 +105,12 @@ func (p *Product) UpdateQuantity(quantity ProductQuantity) {
 	}))
 }
 
+func (p *Product) Block(moderator Moderator) {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductBlockedPayload{
+		ModeratorID: moderator.Value(),
+	}))
+}
+
 func (p *Product) Approve(moderator Moderator, reason string) error {
 	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
@@ -184,6 +190,8 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.price = NewProductPrice(payload.Price)
 	case ProductQuantityChangedPayload:
 		p.quantity = NewProductQuantity(payload.Quantity)
+	case ProductBlockedPayload:
+		p.status = ProductStatusBlocked
 	}
 }
 

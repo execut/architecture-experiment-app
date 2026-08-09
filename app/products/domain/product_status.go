@@ -7,4 +7,5 @@ const (
 	ProductStatusApproved ProductStatus = "approved"
 	ProductStatusRejected ProductStatus = "rejected"
 	ProductStatusDeleted  ProductStatus = "deleted"
+	ProductStatusBlocked  ProductStatus = "blocked"
 )

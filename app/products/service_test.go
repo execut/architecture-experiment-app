@@ -162,6 +162,18 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Equal(t, uint64(50), product.Quantity)
 	})
 
+	t.Run("block", func(t *testing.T) {
+		err := application.BlockProduct(ctx, contract.BlockProduct{
+			ProductID:   productID,
+			ModeratorID: uuid.NewString(),
+		})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusBlocked, product.Status)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

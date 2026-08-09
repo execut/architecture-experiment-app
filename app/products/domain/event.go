@@ -43,3 +43,8 @@ type ProductPriceChangedPayload struct {
 type ProductQuantityChangedPayload struct {
 	Quantity uint64
 }
+
+type ProductBlockedPayload struct {
+	ModeratorID string
+	Reason      string
+}
