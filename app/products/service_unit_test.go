@@ -996,6 +996,42 @@ func TestServiceCreateProduct_WhenRequirePriceAndZeroQuantity_ThenErrProductQuan
     require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
 }
 
+func TestServiceCreateProduct_WhenNameTooLong_ThenErrProductNameTooLong(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "A" + string(make([]byte, 200)),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+}
+
+func TestServiceUpdateProduct_WhenNameTooLong_ThenErrProductNameTooLong(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "A" + string(make([]byte, 200)),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
