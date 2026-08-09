@@ -866,6 +866,33 @@ func TestServiceSearchProducts(t *testing.T) {
     require.Equal(t, pid, descProducts[0].ID)
 }
 
+func TestServiceSearchProductsCaseInsensitive(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, pid1)
+        cleanupProduct(ctx, pid2)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "CaseSensitive"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "OtherProduct"})
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "casesensitive"})
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Contains(t, products[0].ID, pid1)
+}
+
 func TestServiceListProductsByCategory(t *testing.T) {
     t.Parallel()
 
