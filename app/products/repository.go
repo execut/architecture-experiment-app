@@ -110,12 +110,17 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 	return nil
 }
 
-// History возвращает историю событий товара.
-func (r *Repository) History(ctx context.Context, productID string) ([]domain.HistoryItem, error) {
-	rows, err := r.pool.Query(ctx,
-		`SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC`,
-		productID,
-	)
+// History возвращает историю событий товара, опционально фильтруя по типу.
+func (r *Repository) History(ctx context.Context, productID, eventType string) ([]domain.HistoryItem, error) {
+	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
+	args := []interface{}{productID}
+	if eventType != "" {
+		query += ` AND event = $2`
+		args = append(args, eventType)
+	}
+	query += ` ORDER BY created_at ASC`
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
