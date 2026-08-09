@@ -418,6 +418,10 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyDeleted
     }
 
+    if status == contract.ProductStatusBlocked {
+        return contract.ErrProductBlocked
+    }
+
     tag, err := tx.Exec(ctx,
         `UPDATE product SET status = 'deleted', deleted_at = NOW() WHERE id = $1`,
         params.ProductID,

@@ -944,6 +944,40 @@ func TestServiceDeleteProduct(t *testing.T) {
     })
 }
 
+func TestServiceDeleteBlockedProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "DeleteBlocked",
+    })
+    require.NoError(t, err)
+
+    err = service.BlockProduct(ctx, contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_delete_blocked_product_then_error", func(t *testing.T) {
+        err := service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.Error(t, err)
+    })
+}
+
 func TestServiceDeleteProductWithReason(t *testing.T) {
     t.Parallel()
 
