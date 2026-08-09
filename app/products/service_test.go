@@ -803,6 +803,49 @@ func TestServiceRejectedProducts(t *testing.T) {
     })
 }
 
+func TestServiceListProducts(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    pendingProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{pendingProductID, approvedProductID})
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pendingProductID,
+        UserID:    userID,
+        Name:      "PendingFilter",
+    })
+    require.NoError(t, err)
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: approvedProductID,
+        UserID:    userID,
+        Name:      "ApprovedFilter",
+    })
+    require.NoError(t, err)
+
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedProductID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    t.Run("when_list_products_filter_by_status_then_filtered_returned", func(t *testing.T) {
+        pending, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+        require.NoError(t, err)
+        require.Contains(t, pending, contract.Product{ID: pendingProductID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+        require.NotContains(t, pending, contract.Product{ID: approvedProductID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+
+        approved, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+        require.NoError(t, err)
+        require.Contains(t, approved, contract.Product{ID: approvedProductID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+        require.NotContains(t, approved, contract.Product{ID: pendingProductID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -815,10 +858,6 @@ func TestServiceStubMethods(t *testing.T) {
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{}))
-
-        list, err := service.ListProducts(ctx, contract.ListProducts{})
-        require.NoError(t, err)
-        require.Nil(t, list)
 
         search, err := service.SearchProducts(ctx, contract.SearchProducts{})
         require.NoError(t, err)

@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "fmt"
     "strings"
 
     "architecture-bricks/contract"
@@ -436,7 +437,32 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product`
+    conditions := make([]string, 0)
+    args := make([]any, 0)
+
+    if params.Status != "" {
+        args = append(args, params.Status)
+        conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
+    }
+
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+    query += " ORDER BY created_at"
+
+    rows, err := s.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products, err := scanProducts(rows)
+    if err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
