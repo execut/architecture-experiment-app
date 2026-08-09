@@ -360,7 +360,75 @@ func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string
         return domain.ModerationStats{}, err
     }
 
+    byModerator, err := r.moderationStatsByModerator(ctx, dateFrom, dateTo)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+    stats.ByModerator = byModerator
+
     return stats, nil
+}
+
+func (r *ProductRepository) moderationStatsByModerator(ctx context.Context, dateFrom string, dateTo string) ([]domain.ModeratorStat, error) {
+    query := `SELECT COALESCE(payload->>'moderator_id', ''), event, COUNT(*) FROM event`
+    var conditions []string
+    var args []any
+
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        conditions = append(conditions, "created_at >= $"+strconv.Itoa(len(args))+"::timestamptz")
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        conditions = append(conditions, "created_at <= $"+strconv.Itoa(len(args))+"::timestamptz")
+    }
+    args = append(args, string(domain.EventProductApproved), string(domain.EventProductAutoApproved), string(domain.EventProductRejected))
+    conditions = append(conditions, "event IN ($"+strconv.Itoa(len(args)-2)+", $"+strconv.Itoa(len(args)-1)+", $"+strconv.Itoa(len(args))+")")
+
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+    query += " GROUP BY payload->>'moderator_id', event"
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    byModerator := map[string]*domain.ModeratorStat{}
+    for rows.Next() {
+        var moderatorID string
+        var event domain.ProductEventType
+        var count uint64
+        if err := rows.Scan(&moderatorID, &event, &count); err != nil {
+            return nil, err
+        }
+
+        stat, ok := byModerator[moderatorID]
+        if !ok {
+            stat = &domain.ModeratorStat{ModeratorID: moderatorID}
+            byModerator[moderatorID] = stat
+        }
+
+        switch event {
+        case domain.EventProductApproved, domain.EventProductAutoApproved:
+            stat.TotalApproved += count
+        case domain.EventProductRejected:
+            stat.TotalRejected += count
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    result := make([]domain.ModeratorStat, 0, len(byModerator))
+    for _, stat := range byModerator {
+        result = append(result, *stat)
+    }
+
+    return result, nil
 }
 
 func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]domain.Product, error) {

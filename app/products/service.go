@@ -434,5 +434,19 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
         TotalCreated:  stats.TotalCreated,
         TotalApproved: stats.TotalApproved,
         TotalRejected: stats.TotalRejected,
+        ByModerator:   mapModeratorStats(stats.ByModerator),
     }, nil
+}
+
+func mapModeratorStats(stats []domain.ModeratorStat) []contract.ModeratorStat {
+    result := make([]contract.ModeratorStat, 0, len(stats))
+    for i := range stats {
+        result = append(result, contract.ModeratorStat{
+            ModeratorID:   stats[i].ModeratorID,
+            TotalApproved: stats[i].TotalApproved,
+            TotalRejected: stats[i].TotalRejected,
+        })
+    }
+
+    return result
 }
