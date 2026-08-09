@@ -37,6 +37,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product.SetPrice(params.Price)
     product.SetQuantity(params.Quantity)
     product.SetLowStockThreshold(params.LowStockThreshold)
+    product.SetDescription(params.Description)
 
     if err := product.EnsurePriceQuantity(params.RequirePriceQuantity); err != nil {
         return mapError(err)
@@ -96,6 +97,7 @@ func mapProduct(product *domain.Product) contract.Product {
         Category:        product.Category,
         Price:           product.Price,
         Quantity:        product.Quantity,
+        Description:     product.Description,
         Status:          contract.ProductStatus(product.Status),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason),

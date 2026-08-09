@@ -283,6 +283,21 @@ func TestProductQuantity(t *testing.T) {
     })
 }
 
+func TestProductDescription(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_set_description_then_description_saved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        product.SetDescription("Freshly brewed coffee beans")
+
+        require.Equal(t, "Freshly brewed coffee beans", product.Description)
+    })
+}
+
 func TestProductLowStock(t *testing.T) {
     t.Parallel()
 
