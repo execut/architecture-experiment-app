@@ -420,7 +420,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	products, err := s.repo.ListByStatus(ctx, domain.ProductStatus(params.Status))
+	products, err := s.repo.ListFiltered(ctx, domain.ProductStatus(params.Status), params.Category)
 	if err != nil {
 		return nil, err
 	}
@@ -434,6 +434,9 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 			Status:          contract.ProductStatus(p.Status()),
 			ApproveReason:   contract.ProductApproveReason(p.ApproveReason()),
 			RejectionReason: contract.ProductRejectionReason(p.RejectionReason()),
+			Category:        p.Category(),
+			Price:           p.Price(),
+			Quantity:        p.Quantity(),
 		}
 	}
 

@@ -632,6 +632,46 @@ func TestServiceSearchProductsByName(t *testing.T) {
 	require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
 }
 
+func TestServiceListProductsFilterByCategory(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	catFilterID := uuid.NewString()
+	otherCatID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		for _, id := range []string{catFilterID, otherCatID} {
+			cleanupProduct(ctx, t, id)
+		}
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: catFilterID,
+		UserID:    userID,
+		Name:      "CategoryFilter",
+		Category:  "drinks",
+	})
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: otherCatID,
+		UserID:    userID,
+		Name:      "OtherCategory",
+		Category:  "food",
+	})
+	require.NoError(t, err)
+
+	products, err := application.ListProducts(ctx, contract.ListProducts{Category: "drinks"})
+	require.NoError(t, err)
+	require.Contains(t, products, contract.Product{ID: catFilterID, Name: "CategoryFilter", UserID: userID, Status: contract.ProductStatusPending, Category: "drinks"})
+	require.NotContains(t, products, contract.Product{ID: otherCatID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "food"})
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 

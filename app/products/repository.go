@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"architecture-bricks/app/products/domain"
 	biz "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
@@ -477,13 +479,25 @@ func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Pro
 	return products, nil
 }
 
-func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT id::text, name, user_id::text, category, price, quantity, approve_reason, rejection_reason
-		FROM product
-		WHERE status = $1
-		ORDER BY created_at
-	`, string(status))
+func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string) ([]domain.Product, error) {
+	query := `SELECT id::text, name, user_id::text, category, price, quantity, status, approve_reason, rejection_reason FROM product`
+	var conditions []string
+	var args []any
+
+	if status != "" {
+		args = append(args, string(status))
+		conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
+	}
+	if category != "" {
+		args = append(args, category)
+		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	query += " ORDER BY created_at"
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -491,11 +505,11 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
 
 	products := make([]domain.Product, 0)
 	for rows.Next() {
-		var id, name, userID, category string
+		var id, name, userID, category, rowStatus string
 		var price uint64
 		var quantity uint64
 		var approveReason, rejectionReason *string
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &approveReason, &rejectionReason); err != nil {
+		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &rowStatus, &approveReason, &rejectionReason); err != nil {
 			return nil, err
 		}
 
@@ -509,7 +523,7 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
 			Quantity: quantity,
 		}))
 
-		switch status {
+		switch domain.ProductStatus(rowStatus) {
 		case domain.ProductStatusApproved:
 			if approveReason != nil {
 				reason := *approveReason
@@ -531,6 +545,8 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
 			}
 		case domain.ProductStatusDeleted:
 			product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductDeletedPayload{}))
+		case domain.ProductStatusBlocked:
+			product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductBlockedPayload{}))
 		}
 
 		product.CleanEventList()
