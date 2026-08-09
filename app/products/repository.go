@@ -201,7 +201,7 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status domain.Prod
     return products, nil
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string) ([]domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]domain.Product, error) {
     query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
     var conditions []string
     var args []any
@@ -213,6 +213,14 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
     if category != "" {
         args = append(args, category)
         conditions = append(conditions, "category = $"+strconv.Itoa(len(args)))
+    }
+    if priceFrom > 0 {
+        args = append(args, priceFrom)
+        conditions = append(conditions, "price >= $"+strconv.Itoa(len(args)))
+    }
+    if priceTo > 0 {
+        args = append(args, priceTo)
+        conditions = append(conditions, "price <= $"+strconv.Itoa(len(args)))
     }
 
     if len(conditions) > 0 {

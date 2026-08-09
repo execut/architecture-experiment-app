@@ -9,6 +9,6 @@ type ProductRepository interface {
     AddEvent(ctx context.Context, productID string, event ProductEventType, payload map[string]string) error
     LoadEvents(ctx context.Context, productID string) ([]ProductEvent, error)
     ListByStatus(ctx context.Context, status ProductStatus) ([]Product, error)
-    List(ctx context.Context, status ProductStatus, category string) ([]Product, error)
+    List(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]Product, error)
     SearchByName(ctx context.Context, query string) ([]Product, error)
 }
