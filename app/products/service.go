@@ -307,7 +307,21 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+    if params.Status == "" {
+        return []contract.Product{}, nil
+    }
+
+    products, err := s.productRepository.ListByStatus(ctx, domain.ProductStatus(params.Status))
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    result := make([]contract.Product, len(products))
+    for i, product := range products {
+        result[i] = s.mapProduct(product)
+    }
+
+    return result, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {

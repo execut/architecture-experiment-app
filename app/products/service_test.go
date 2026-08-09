@@ -325,6 +325,34 @@ func TestRejectedProducts(t *testing.T) {
     require.NotContains(t, products, contract.Product{ID: approvedID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
 }
 
+func TestListProductsByStatus(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    pendingID := uuid.NewString()
+    approvedID := uuid.NewString()
+    cleanupProduct(t, ctx, pendingID)
+    cleanupProduct(t, ctx, approvedID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingID, UserID: userID, Name: "PendingFilter"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "ApprovedFilter"}))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID}))
+
+    pendingProducts, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+
+    require.NoError(t, err)
+    require.Contains(t, pendingProducts, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, pendingProducts, contract.Product{ID: approvedID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+
+    approvedProducts, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+
+    require.NoError(t, err)
+    require.Contains(t, approvedProducts, contract.Product{ID: approvedID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    require.NotContains(t, approvedProducts, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -442,12 +470,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
     t.Run("unblock_product", func(t *testing.T) {
         err := service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
         require.NoError(t, err)
-    })
-
-    t.Run("list_products", func(t *testing.T) {
-        products, err := service.ListProducts(ctx, contract.ListProducts{})
-        require.NoError(t, err)
-        require.Nil(t, products)
     })
 
     t.Run("search_products", func(t *testing.T) {

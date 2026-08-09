@@ -118,6 +118,10 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
     return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
+func (r *ProductRepository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+    return r.listByStatus(ctx, string(status))
+}
+
 func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id::text, user_id::text, name, status, approve_reason, rejection_reason, version
