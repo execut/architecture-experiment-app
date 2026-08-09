@@ -46,7 +46,9 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
     newVersion := product.Version()
 
     tag, err := r.pool.Exec(ctx, `
-        UPDATE product SET name = $2, status = $3, approve_reason = $4, rejection_reason = $5, version = $6
+        UPDATE product SET name = $2, status = $3, approve_reason = $4, rejection_reason = $5,
+            deleted_at = CASE WHEN $3 = 'deleted' THEN COALESCE(deleted_at, NOW()) ELSE NULL END,
+            version = $6
         WHERE id = $1 AND version = $7`,
         product.ID().String(),
         product.Name(),
@@ -120,6 +122,8 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
             eventName = "product_rejected"
         case domain.ProductAutoApproved:
             eventName = "product_auto_approved"
+        case domain.ProductDeleted:
+            eventName = "product_deleted"
         }
 
         if _, err := r.pool.Exec(ctx, `
@@ -262,6 +266,8 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
         product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductRejected{
             RejectionReason: domain.ProductRejectionReason(rejectionReason),
         }))
+    case domain.ProductStatusDeleted:
+        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductDeleted{}))
     }
 
     product.CleanEventList()

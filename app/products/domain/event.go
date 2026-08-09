@@ -30,3 +30,6 @@ type ProductAutoApproved struct {
     Name          string
     ApproveReason ProductApproveReason
 }
+
+// ProductDeleted — бизнес-событие об удалении товара.
+type ProductDeleted struct{}

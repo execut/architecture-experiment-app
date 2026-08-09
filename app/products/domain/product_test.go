@@ -249,6 +249,27 @@ func TestProductUpdateNameWhenHasExtraSpacesThenNormalized(t *testing.T) {
     require.Equal(t, "Green Tea", product.Name())
 }
 
+func TestProductDelete(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee")
+    require.NoError(t, err)
+
+    err = product.Delete()
+
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusDeleted, product.Status())
+    require.Equal(t, int64(2), product.Version())
+}
+
 func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
     t.Parallel()
 

@@ -21,6 +21,7 @@ const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
+    ProductStatusDeleted  ProductStatus = "deleted"
 )
 
 // ProductApproveReason — причина одобрения товара.
@@ -134,6 +135,13 @@ func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
 
+// Delete — удаление товара.
+func (p *Product) Delete() error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductDeleted{}))
+
+    return nil
+}
+
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     if p.status == ProductStatusApproved {
@@ -194,6 +202,9 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
     case ProductAutoApproved:
         p.status = ProductStatusApproved
         p.approveReason = payload.ApproveReason
+        p.version = event.Version()
+    case ProductDeleted:
+        p.status = ProductStatusDeleted
         p.version = event.Version()
     }
 }

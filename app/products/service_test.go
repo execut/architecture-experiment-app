@@ -376,6 +376,38 @@ func TestProductServiceNameSpacesNormalized(t *testing.T) {
     require.Equal(t, "Green Tea", product.Name)
 }
 
+func TestProductServiceDelete(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "ToDelete",
+    })
+    require.NoError(t, err)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    userID,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusDeleted, product.Status)
+}
+
 func TestProductServiceUpdateWhenConflictThenError(t *testing.T) {
     t.Parallel()
 
@@ -482,11 +514,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
 
     t.Run("update_product_quantity", func(t *testing.T) {
         err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 5})
-        require.NoError(t, err)
-    })
-
-    t.Run("delete_product", func(t *testing.T) {
-        err := application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
         require.NoError(t, err)
     })
 
