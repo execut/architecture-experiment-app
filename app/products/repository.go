@@ -102,8 +102,9 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product, expectedVersion int) error {
     commandTag, err := r.pool.Exec(
         ctx,
-        `UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`,
+        `UPDATE product SET name = $1, price = $2, status = $3, approve_reason = $4, rejection_reason = $5, version = version + 1 WHERE id = $6 AND version = $7`,
         product.Name,
+        product.Price,
         product.Status,
         product.ApproveReason,
         product.RejectionReason,
