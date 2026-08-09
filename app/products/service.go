@@ -420,6 +420,60 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+    parsedProductID, err := parseUUID(params.ProductID, contract.ErrInvalidProductID)
+    if err != nil {
+        return err
+    }
+
+    _, err = parseUUID(params.UserID, contract.ErrInvalidUserID)
+    if err != nil {
+        return err
+    }
+
+    var currentVersion int
+    err = s.pool.QueryRow(ctx, `
+        SELECT version
+        FROM product
+        WHERE id = $1
+    `, parsedProductID).Scan(&currentVersion)
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    committed := false
+    defer func() {
+        if !committed {
+            _ = tx.Rollback(ctx)
+        }
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET status = $1, deleted_at = NOW(), version = version + 1
+        WHERE id = $2 AND version = $3
+    `, string(contract.ProductStatusDeleted), parsedProductID, currentVersion)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    committed = true
+
     return nil
 }
 
