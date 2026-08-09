@@ -432,6 +432,27 @@ func TestCreateProductWithCategory(t *testing.T) {
     require.Equal(t, "Drinks", product.Category)
 }
 
+func TestCreateProductWithPrice(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Priced",
+        Price:     1500,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, uint64(1500), product.Price)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

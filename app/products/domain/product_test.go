@@ -19,7 +19,7 @@ func TestProductLifecycle(t *testing.T) {
     var product *domain.Product
 
     t.Run("create", func(t *testing.T) {
-        product, err = domain.NewProduct(productID, userID, "Coffee", "")
+        product, err = domain.NewProduct(productID, userID, "Coffee", "", 0)
 
         require.NoError(t, err)
         require.Equal(t, productID.String(), product.ID().String())
@@ -30,12 +30,13 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("load_product", func(t *testing.T) {
-        loaded := domain.LoadProduct(productID, userID, "Coffee", "Drinks", domain.ProductStatusPending, domain.ProductApproveReasonModerator, domain.ProductRejectionReasonModerator, 1)
+        loaded := domain.LoadProduct(productID, userID, "Coffee", "Drinks", 1500, domain.ProductStatusPending, domain.ProductApproveReasonModerator, domain.ProductRejectionReasonModerator, 1)
 
         require.Equal(t, productID.String(), loaded.ID().String())
         require.Equal(t, userID.String(), loaded.UserID().String())
         require.Equal(t, "Coffee", loaded.Name())
         require.Equal(t, "Drinks", loaded.Category())
+        require.Equal(t, uint64(1500), loaded.Price())
         require.Equal(t, domain.ProductStatusPending, loaded.Status())
         require.Equal(t, domain.ProductApproveReasonModerator, loaded.ApproveReason())
         require.Equal(t, domain.ProductRejectionReasonModerator, loaded.RejectionReason())
@@ -128,7 +129,7 @@ func TestProductRenameResetsModeration(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Old", "")
+        product, err := domain.NewProduct(productID, userID, "Old", "", 0)
         require.NoError(t, err)
 
         err = product.Approve("moderator-1", "")
@@ -151,7 +152,7 @@ func TestProductRenameResetsModeration(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Old", "")
+        product, err := domain.NewProduct(productID, userID, "Old", "", 0)
         require.NoError(t, err)
 
         err = product.Reject("moderator-1", "")
@@ -178,7 +179,7 @@ func TestProductNameNormalization(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "  Coffee  ", "")
+        product, err := domain.NewProduct(productID, userID, "  Coffee  ", "", 0)
 
         require.NoError(t, err)
         require.Equal(t, "Coffee", product.Name())
@@ -193,7 +194,7 @@ func TestProductNameNormalization(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Coffee", "")
+        product, err := domain.NewProduct(productID, userID, "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.Rename("  Green   Tea  ")
@@ -215,7 +216,7 @@ func TestProductApproveCustomReason(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Coffee", "")
+        product, err := domain.NewProduct(productID, userID, "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.Approve("moderator-1", "All looks good")
@@ -234,7 +235,7 @@ func TestProductApproveCustomReason(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Coffee", "")
+        product, err := domain.NewProduct(productID, userID, "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.Approve("moderator-1", "")
@@ -256,7 +257,7 @@ func TestProductRejectCustomReason(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Coffee", "")
+        product, err := domain.NewProduct(productID, userID, "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.Reject("moderator-1", "Wrong category")
@@ -275,7 +276,7 @@ func TestProductRejectCustomReason(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Coffee", "")
+        product, err := domain.NewProduct(productID, userID, "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.Reject("moderator-1", "")
@@ -297,7 +298,7 @@ func TestProductAutoApproveIfEligible(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Кот", "")
+        product, err := domain.NewProduct(productID, userID, "Кот", "", 0)
         require.NoError(t, err)
 
         eligible := product.AutoApproveIfEligible()
@@ -316,7 +317,7 @@ func TestProductAutoApproveIfEligible(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Собака", "")
+        product, err := domain.NewProduct(productID, userID, "Собака", "", 0)
         require.NoError(t, err)
 
         eligible := product.AutoApproveIfEligible()
@@ -335,7 +336,7 @@ func TestProductAutoApproveIfEligible(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        product, err := domain.NewProduct(productID, userID, "Coffee", "")
+        product, err := domain.NewProduct(productID, userID, "Coffee", "", 0)
         require.NoError(t, err)
 
         eligible := product.AutoApproveIfEligible()
@@ -357,7 +358,7 @@ func TestNewProduct(t *testing.T) {
         userID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        _, err = domain.NewProduct(productID, userID, "", "")
+        _, err = domain.NewProduct(productID, userID, "", "", 0)
 
         require.ErrorIs(t, err, domain.ErrProductNameRequired)
     })
