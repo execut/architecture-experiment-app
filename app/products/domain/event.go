@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 // ProductCreated — бизнес-событие о создании товара.
 type ProductCreated struct {
     UserID      UserID
@@ -8,6 +10,8 @@ type ProductCreated struct {
     Price       uint64
     Quantity    uint64
     Description string
+    CreatedAt   time.Time
+    UpdatedAt   time.Time
 }
 
 // ProductUpdated — бизнес-событие об изменении товара.

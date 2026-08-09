@@ -275,14 +275,16 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
     var rejectionReason string
     var price uint64
     var quantity uint64
+    var createdAt time.Time
+    var updatedAt time.Time
     var version int64
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, description, version
+        SELECT name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, description, created_at, COALESCE(updated_at, created_at), version
         FROM product
         WHERE id = $1`,
         product.ID().String(),
-    ).Scan(&name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &quantity, &description, &version)
+    ).Scan(&name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &quantity, &description, &createdAt, &updatedAt, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -302,6 +304,8 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
         Description: description,
         Price:       price,
         Quantity:    quantity,
+        CreatedAt:   createdAt,
+        UpdatedAt:   updatedAt,
     }))
 
     switch domain.ProductStatus(status) {

@@ -3,6 +3,7 @@ package domain
 import (
     "errors"
     "strings"
+    "time"
     "unicode/utf8"
 
     pevent "architecture-bricks/pkg/optimistic-locking/business-events/domain"
@@ -67,6 +68,8 @@ type Product struct {
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
+    createdAt       time.Time
+    updatedAt       time.Time
     version         int64
     events          []pevent.Event
 }
@@ -97,6 +100,14 @@ func (p *Product) Category() string {
 
 func (p *Product) Description() string {
     return p.description
+}
+
+func (p *Product) CreatedAt() time.Time {
+    return p.createdAt
+}
+
+func (p *Product) UpdatedAt() time.Time {
+    return p.updatedAt
 }
 
 func (p *Product) Price() uint64 {
@@ -341,6 +352,8 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.price = payload.Price
         p.quantity = payload.Quantity
         p.status = ProductStatusPending
+        p.createdAt = payload.CreatedAt
+        p.updatedAt = payload.UpdatedAt
         p.version = event.Version()
     case ProductUpdated:
         p.name = payload.Name
