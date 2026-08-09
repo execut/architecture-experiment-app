@@ -183,6 +183,19 @@ func IsAutoApprovable(name Name, price Price) bool {
 // maxAutoApprovePrice — максимальная цена для автоматического одобрения.
 const maxAutoApprovePrice = 5000
 
+// priceChangeRatioLimit — порог изменения цены, при котором товар возвращается на модерацию.
+const priceChangeRatioLimit = 0.30
+
+func isPriceChangeOver30(oldPrice uint64, newPrice uint64) bool {
+	old := float64(oldPrice)
+	diff := float64(newPrice) - old
+	if diff < 0 {
+		diff = -diff
+	}
+
+	return diff/old > priceChangeRatioLimit
+}
+
 // Delete удаляет товар и порождает событие удаления.
 func (p *Product) Delete(reason string) error {
 	if p.status == StatusDeleted {
@@ -345,7 +358,18 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 	case EventProductRestored:
 		p.status = StatusPending
 	case EventProductPriceChanged:
+		oldPrice := p.price.Value()
 		p.price = payload.Price
+		if oldPrice > 0 && isPriceChangeOver30(oldPrice, payload.Price.Value()) {
+			switch p.status {
+			case StatusApproved:
+				p.status = StatusPending
+				p.approveReason = ""
+			case StatusRejected:
+				p.status = StatusPending
+				p.rejectionReason = ""
+			}
+		}
 	case EventProductQuantityChanged:
 		p.quantity = payload.Quantity
 	case EventProductBlocked:

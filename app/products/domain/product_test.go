@@ -443,6 +443,62 @@ func TestProductDeleteBlocked(t *testing.T) {
 	})
 }
 
+func TestProductPriceChangeModeration(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_approved_price_jump_over_30_then_pending", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		moderatorID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID, "", domain.NewPrice(1000), domain.NewQuantity(0), "")
+		err = product.Approve(moderatorID, domain.ApproveReasonModerator)
+		require.NoError(t, err)
+		require.Equal(t, domain.StatusApproved, product.Status())
+
+		product.UpdatePrice(domain.NewPrice(1310))
+
+		require.Equal(t, domain.StatusPending, product.Status())
+		require.Empty(t, product.ApproveReason())
+	})
+
+	t.Run("when_approved_price_exact_30_then_stays_approved", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		moderatorID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID, "", domain.NewPrice(1000), domain.NewQuantity(0), "")
+		err = product.Approve(moderatorID, domain.ApproveReasonModerator)
+		require.NoError(t, err)
+
+		product.UpdatePrice(domain.NewPrice(1300))
+
+		require.Equal(t, domain.StatusApproved, product.Status())
+	})
+}
+
 func TestValidateRequiredPriceQuantity(t *testing.T) {
 	t.Parallel()
 
