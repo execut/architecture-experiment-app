@@ -295,12 +295,22 @@ func (r *Repository) Rejected(ctx context.Context) ([]domain.Product, error) {
 	return r.listByStatus(ctx, "rejected")
 }
 
+// List возвращает товары, опционально фильтруя по статусу.
+func (r *Repository) List(ctx context.Context, status string) ([]domain.Product, error) {
+	return r.listByStatus(ctx, status)
+}
+
 func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
-		FROM product WHERE status = $1 ORDER BY created_at ASC`,
-		status,
-	)
+	query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product`
+	args := []interface{}{}
+	if status != "" {
+		query += ` WHERE status = $1`
+		args = append(args, status)
+	}
+	query += ` ORDER BY created_at ASC`
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

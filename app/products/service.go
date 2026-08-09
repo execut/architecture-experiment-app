@@ -233,7 +233,12 @@ func (s *Service) toContractProducts(products []domain.Product) []contract.Produ
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	return nil, nil
+	products, err := s.repo.List(ctx, string(params.Status))
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	return s.toContractProducts(products), nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
