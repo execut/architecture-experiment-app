@@ -1438,6 +1438,38 @@ func TestServiceModerationStatistics(t *testing.T) {
     })
 }
 
+func TestServiceRequirePriceQuantity(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    t.Run("when_create_product_with_require_price_and_zero_price_then_error", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               userID,
+            Name:                 "NoPrice",
+            RequirePriceQuantity: true,
+            Price:                0,
+            Quantity:             100,
+        })
+        require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+    })
+
+    t.Run("when_create_product_with_require_quantity_and_zero_quantity_then_error", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               userID,
+            Name:                 "NoQuantity",
+            RequirePriceQuantity: true,
+            Price:                100,
+            Quantity:             0,
+        })
+        require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+    })
+}
+
 func TestServiceSearchProducts(t *testing.T) {
     t.Parallel()
 
