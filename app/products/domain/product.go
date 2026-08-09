@@ -8,13 +8,14 @@ import (
 var _ biz.Entity = (*Product)(nil)
 
 type Product struct {
-	id            ProductID
-	user          User
-	name          ProductName
-	status        ProductStatus
-	approveReason ProductApproveReason
-	version       vo.Version
-	events        []biz.Event
+	id              ProductID
+	user            User
+	name            ProductName
+	status          ProductStatus
+	approveReason   ProductApproveReason
+	rejectionReason ProductRejectionReason
+	version         vo.Version
+	events          []biz.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -61,6 +62,13 @@ func (p *Product) Approve(moderator Moderator) {
 	}))
 }
 
+func (p *Product) Reject(moderator Moderator) {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductRejectedPayload{
+		ModeratorID:     moderator.Value(),
+		RejectionReason: string(ProductRejectionReasonModerator),
+	}))
+}
+
 func (p *Product) EventList() []biz.Event {
 	return p.events
 }
@@ -81,6 +89,11 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 	case ProductApprovedPayload:
 		p.status = ProductStatusApproved
 		p.approveReason = ProductApproveReason(payload.ApproveReason)
+		p.rejectionReason = ""
+	case ProductRejectedPayload:
+		p.status = ProductStatusRejected
+		p.rejectionReason = ProductRejectionReason(payload.RejectionReason)
+		p.approveReason = ""
 	}
 }
 
@@ -106,4 +119,8 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) ApproveReason() ProductApproveReason {
 	return p.approveReason
+}
+
+func (p *Product) RejectionReason() ProductRejectionReason {
+	return p.rejectionReason
 }

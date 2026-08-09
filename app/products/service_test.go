@@ -77,6 +77,19 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Equal(t, contract.ProductApproveReasonModerator, approved.ApproveReason)
 	})
 
+	t.Run("reject", func(t *testing.T) {
+		err := application.RejectProduct(ctx, contract.RejectProduct{
+			ProductID:   productID,
+			ModeratorID: uuid.NewString(),
+		})
+		require.NoError(t, err)
+
+		rejected, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusRejected, rejected.Status)
+		require.Equal(t, contract.ProductRejectionReasonModerator, rejected.RejectionReason)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

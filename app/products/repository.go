@@ -39,14 +39,14 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 	var productName string
 	var userID string
 	var status string
-	var approveReason *string
+	var approveReason, rejectionReason *string
 	var dbVersion int
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id::text, name, user_id::text, status, approve_reason, version
+		SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, version
 		FROM product
 		WHERE id = $1
-	`, product.ID()).Scan(&productID, &productName, &userID, &status, &approveReason, &dbVersion)
+	`, product.ID()).Scan(&productID, &productName, &userID, &status, &approveReason, &rejectionReason, &dbVersion)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrProductNotFound
@@ -69,6 +69,11 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 		product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductApprovedPayload{
 			ModeratorID:   "",
 			ApproveReason: *approveReason,
+		}))
+	} else if status == string(domain.ProductStatusRejected) && rejectionReason != nil {
+		product.AddAndApplyEvent(biz.NewEvent(version, domain.ProductRejectedPayload{
+			ModeratorID:     "",
+			RejectionReason: *rejectionReason,
 		}))
 	}
 
@@ -170,6 +175,37 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 				INSERT INTO event (id, entry_id, event, payload)
 				VALUES ($1, $2, $3, $4::jsonb)
 			`, uuid.NewString(), productID, "product_approved", string(eventPayload))
+			if err != nil {
+				return err
+			}
+
+		case domain.ProductRejectedPayload:
+			tag, err := tx.Exec(ctx, `
+				UPDATE product
+				SET status = $1, rejection_reason = $2, approve_reason = NULL, version = version + 1
+				WHERE id = $3 AND version = $4
+			`, string(product.Status()), string(product.RejectionReason()), productID, event.Version().Value()-1)
+			if err != nil {
+				return err
+			}
+
+			if tag.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{
+				"name":             product.Name(),
+				"moderator_id":     payload.ModeratorID,
+				"rejection_reason": payload.RejectionReason,
+			})
+			if marshalErr != nil {
+				return marshalErr
+			}
+
+			_, err = tx.Exec(ctx, `
+				INSERT INTO event (id, entry_id, event, payload)
+				VALUES ($1, $2, $3, $4::jsonb)
+			`, uuid.NewString(), productID, "product_rejected", string(eventPayload))
 			if err != nil {
 				return err
 			}
