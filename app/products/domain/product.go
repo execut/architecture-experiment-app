@@ -29,6 +29,7 @@ type Product struct {
 	id              string
 	name            string
 	userID          string
+	category        string
 	status          string
 	approveReason   string
 	rejectionReason string
@@ -48,7 +49,7 @@ func NewProduct(id string) (*Product, error) {
 }
 
 // Create создаёт товар: валидирует данные и порождает событие ProductCreated.
-func (p *Product) Create(userID, name string) error {
+func (p *Product) Create(userID, name, category string) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
@@ -57,8 +58,9 @@ func (p *Product) Create(userID, name string) error {
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
-		UserID: userID,
-		Name:   name,
+		UserID:   userID,
+		Name:     name,
+		Category: category,
 	}))
 
 	return nil
@@ -74,6 +76,10 @@ func (p *Product) Name() string {
 
 func (p *Product) UserID() string {
 	return p.userID
+}
+
+func (p *Product) Category() string {
+	return p.category
 }
 
 // UpdateName изменяет название товара. Если название не изменилось, возвращает
@@ -179,9 +185,10 @@ func (p *Product) Version() int64 {
 }
 
 // Restore восстанавливает состояние агрегата из строки БД при загрузке.
-func (p *Product) Restore(name, userID, status, approveReason, rejectionReason string, version int64) {
+func (p *Product) Restore(name, userID, category, status, approveReason, rejectionReason string, version int64) {
 	p.name = name
 	p.userID = userID
+	p.category = category
 	p.status = status
 	p.approveReason = approveReason
 	p.rejectionReason = rejectionReason
@@ -200,6 +207,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 	case ProductCreated:
 		p.userID = payload.UserID
 		p.name = payload.Name
+		p.category = payload.Category
 	case ProductUpdated:
 		p.name = payload.Name
 		p.status = "pending"
