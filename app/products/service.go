@@ -86,6 +86,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if params.Price > 10000000 {
+        return contract.ErrProductPriceExceeded
+    }
+
     if len([]rune(NormalizeName(params.Name))) > 200 {
         return contract.ErrProductNameTooLong
     }
@@ -205,6 +209,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
             return contract.ErrProductNameNotChanged
         }
         nameChanged = true
+    }
+
+    if params.NewPrice != nil && *params.NewPrice > 10000000 {
+        return contract.ErrProductPriceExceeded
     }
 
     tx, err := s.pool.Begin(ctx)
@@ -338,6 +346,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
     _, err = parseUUID(params.UserID, contract.ErrInvalidUserID)
     if err != nil {
         return err
+    }
+
+    if params.Price > 10000000 {
+        return contract.ErrProductPriceExceeded
     }
 
     var currentVersion int

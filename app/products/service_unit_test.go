@@ -97,6 +97,31 @@ func TestServiceCreateProductValidation(t *testing.T) {
 
         require.ErrorIs(t, err, contract.ErrProductNameTooLong)
     })
+
+    t.Run("when_create_price_exceeds_max_then_ErrProductPriceExceeded", func(t *testing.T) {
+        t.Parallel()
+
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: validID,
+            UserID:    validID,
+            Name:      "PriceCap",
+            Price:     10000001,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
+
+    t.Run("when_update_price_exceeds_max_then_ErrProductPriceExceeded", func(t *testing.T) {
+        t.Parallel()
+
+        err := svc.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: validID,
+            UserID:    validID,
+            Price:     10000001,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
 }
 
 func TestServiceNormalizeName(t *testing.T) {
