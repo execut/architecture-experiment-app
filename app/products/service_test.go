@@ -63,6 +63,22 @@ func TestServiceLifecycle(t *testing.T) {
             Status: contract.ProductStatusPending,
         }, product)
     })
+
+    t.Run("approve", func(t *testing.T) {
+        moderatorID := uuid.NewString()
+
+        err := service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+    })
 }
 
 func TestUpdateProductAlreadyChanged(t *testing.T) {
@@ -171,11 +187,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
 
     t.Run("update_product_quantity", func(t *testing.T) {
         err := service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID})
-        require.NoError(t, err)
-    })
-
-    t.Run("approve_product", func(t *testing.T) {
-        err := service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID})
         require.NoError(t, err)
     })
 

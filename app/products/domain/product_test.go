@@ -30,12 +30,13 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("load_product", func(t *testing.T) {
-        loaded := domain.LoadProduct(productID, userID, "Coffee", domain.ProductStatusPending, 1)
+        loaded := domain.LoadProduct(productID, userID, "Coffee", domain.ProductStatusPending, domain.ProductApproveReasonModerator, 1)
 
         require.Equal(t, productID.String(), loaded.ID().String())
         require.Equal(t, userID.String(), loaded.UserID().String())
         require.Equal(t, "Coffee", loaded.Name())
         require.Equal(t, domain.ProductStatusPending, loaded.Status())
+        require.Equal(t, domain.ProductApproveReasonModerator, loaded.ApproveReason())
         require.Equal(t, 1, loaded.Version())
     })
 
@@ -56,6 +57,13 @@ func TestProductLifecycle(t *testing.T) {
         err := product.Rename("")
 
         require.ErrorIs(t, err, domain.ErrProductNameRequired)
+    })
+
+    t.Run("approve", func(t *testing.T) {
+        product.Approve("moderator-1")
+
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
     })
 }
 
