@@ -34,6 +34,7 @@ type Product struct {
     Name            string
     Category        string
     Price           uint64
+    Quantity        uint64
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
@@ -75,6 +76,10 @@ func normalizeName(name string) string {
 
 func (p *Product) SetPrice(price uint64) {
     p.Price = price
+}
+
+func (p *Product) SetQuantity(quantity uint64) {
+    p.Quantity = quantity
 }
 
 func (p *Product) UpdateName(name string) error {
