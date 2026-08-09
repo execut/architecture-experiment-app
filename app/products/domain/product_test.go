@@ -561,6 +561,31 @@ func TestProductAutoApproveIfEligible(t *testing.T) {
         require.False(t, eligible)
         require.Equal(t, domain.ProductStatusPending, product.Status())
     })
+
+    t.Run("when_cat_with_high_price_then_not_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "Кот", "", "", 6000, 0, false, "")
+        require.NoError(t, err)
+
+        eligible := product.AutoApproveIfEligible()
+
+        require.False(t, eligible)
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+    })
+
+    t.Run("when_cat_with_price_5000_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "Кот", "", "", 5000, 0, false, "")
+        require.NoError(t, err)
+
+        eligible := product.AutoApproveIfEligible()
+
+        require.True(t, eligible)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+    })
 }
 
 func TestNewProduct(t *testing.T) {

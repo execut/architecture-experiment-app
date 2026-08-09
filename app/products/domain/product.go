@@ -287,9 +287,14 @@ func (p *Product) AutoApprove() {
     p.rejectionReason = ""
 }
 
-// AutoApproveIfEligible автоматически одобряет товар, если его название Кот или Собака.
+// AutoApproveIfEligible автоматически одобряет товар, если его название Кот или Собака
+// и цена не превышает 5000.
 func (p *Product) AutoApproveIfEligible() bool {
     if p.name != "Кот" && p.name != "Собака" {
+        return false
+    }
+
+    if p.price > 5000 {
         return false
     }
 

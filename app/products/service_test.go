@@ -1189,6 +1189,29 @@ func TestCreateProductIdempotency(t *testing.T) {
     require.Equal(t, "Idempotent", product.Name)
 }
 
+func TestCreateCatHighPriceNotAutoApproved(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    pid := uuid.NewString()
+    cleanupProduct(t, ctx, pid)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid,
+        UserID:    userID,
+        Name:      "Кот",
+        Price:     6000,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusPending, product.Status)
+    require.Empty(t, product.ApproveReason)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
