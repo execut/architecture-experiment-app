@@ -901,6 +901,31 @@ func TestServiceListProducts_WhenSortByPrice_ThenRepositoryListByPriceSortCalled
     require.Equal(t, highID, productsList[1].ID)
 }
 
+func TestServiceListProducts_WhenSortByCreatedAt_ThenRepositoryListByCreatedAtSortCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    oldID := uuid.NewString()
+    newID := uuid.NewString()
+
+    repository.EXPECT().ListByCreatedAtSort(gomock.Any(), "desc").Return([]contract.Product{
+        {ID: newID, Name: "NewProduct", Status: contract.ProductStatusPending},
+        {ID: oldID, Name: "OldProduct", Status: contract.ProductStatusPending},
+    }, nil)
+
+    productsList, err := service.ListProducts(context.Background(), contract.ListProducts{SortBy: "created_at", SortOrder: "desc"})
+
+    require.NoError(t, err)
+    require.Len(t, productsList, 2)
+    require.Equal(t, newID, productsList[0].ID)
+    require.Equal(t, oldID, productsList[1].ID)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

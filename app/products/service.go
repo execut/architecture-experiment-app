@@ -36,6 +36,7 @@ type ProductRepository interface {
     ListByCategory(ctx context.Context, category string) ([]contract.Product, error)
     ListByPriceRange(ctx context.Context, from, to uint64) ([]contract.Product, error)
     ListByPriceSort(ctx context.Context, order string) ([]contract.Product, error)
+    ListByCreatedAtSort(ctx context.Context, order string) ([]contract.Product, error)
     SearchByName(ctx context.Context, query string) ([]contract.Product, error)
 }
 
@@ -353,6 +354,10 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 
     if params.SortBy == "price" {
         return s.productRepository.ListByPriceSort(ctx, params.SortOrder)
+    }
+
+    if params.SortBy == "created_at" {
+        return s.productRepository.ListByCreatedAtSort(ctx, params.SortOrder)
     }
 
     return s.productRepository.ListByStatus(ctx, params.Status)

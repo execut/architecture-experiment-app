@@ -1110,6 +1110,36 @@ func TestServiceListProductsSortByPrice_Lifecycle(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: highID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
 }
 
+func TestServiceListProductsSortByCreatedAt_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    oldID := uuid.NewString()
+    newID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{oldID, newID} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: oldID, UserID: userID, Name: "OldProduct",
+    }))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: newID, UserID: userID, Name: "NewProduct",
+    }))
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{SortBy: "created_at", SortOrder: "desc"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: oldID, Name: "OldProduct", UserID: userID, Status: contract.ProductStatusPending})
+    require.Contains(t, products, contract.Product{ID: newID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
