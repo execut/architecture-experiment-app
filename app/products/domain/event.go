@@ -1,8 +1,9 @@
 package domain
 
 type ProductCreatedPayload struct {
-	Name string
-	User string
+	Name     string
+	User     string
+	Category string
 }
 
 type ProductRenamedPayload struct {

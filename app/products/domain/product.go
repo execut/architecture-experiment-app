@@ -11,6 +11,7 @@ type Product struct {
 	id              ProductID
 	user            User
 	name            ProductName
+	category        ProductCategory
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
@@ -22,15 +23,16 @@ func NewProduct(id ProductID) *Product {
 	return &Product{id: id, version: vo.NewInitialVersion()}
 }
 
-func (p *Product) Create(name string, user User) error {
+func (p *Product) Create(name string, user User, category ProductCategory) error {
 	productName, err := NewProductName(name)
 	if err != nil {
 		return err
 	}
 
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductCreatedPayload{
-		Name: productName.Value(),
-		User: user.Value(),
+		Name:     productName.Value(),
+		User:     user.Value(),
+		Category: category.Value(),
 	}))
 
 	p.AutoApproveIfEligible()
@@ -134,6 +136,7 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		name, _ := NewProductName(payload.Name)
 		p.name = name
 		p.user, _ = NewUser(payload.User)
+		p.category = NewProductCategory(payload.Category)
 		p.status = ProductStatusPending
 	case ProductRenamedPayload:
 		name, _ := NewProductName(payload.NewName)
@@ -176,6 +179,10 @@ func (p *Product) UserID() string {
 
 func (p *Product) Name() string {
 	return p.name.Value()
+}
+
+func (p *Product) Category() string {
+	return p.category.Value()
 }
 
 func (p *Product) Status() ProductStatus {
