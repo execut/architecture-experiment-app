@@ -35,3 +35,7 @@ type ProductDeletedPayload struct {
 type ProductRestoredPayload struct {
 	User string
 }
+
+type ProductPriceChangedPayload struct {
+	Price uint64
+}

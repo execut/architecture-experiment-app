@@ -93,6 +93,12 @@ func (p *Product) Restore() {
 	}))
 }
 
+func (p *Product) UpdatePrice(price ProductPrice) {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductPriceChangedPayload{
+		Price: price.Value(),
+	}))
+}
+
 func (p *Product) Approve(moderator Moderator, reason string) error {
 	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
@@ -168,6 +174,8 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.status = ProductStatusPending
 		p.approveReason = ""
 		p.rejectionReason = ""
+	case ProductPriceChangedPayload:
+		p.price = NewProductPrice(payload.Price)
 	}
 }
 

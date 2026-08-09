@@ -95,6 +95,13 @@ func TestProductLifecycle(t *testing.T) {
 		require.Len(t, product.EventList(), 8)
 	})
 
+	t.Run("update_price", func(t *testing.T) {
+		product.UpdatePrice(domain.NewProductPrice(999))
+
+		require.Equal(t, uint64(999), product.Price())
+		require.Len(t, product.EventList(), 9)
+	})
+
 	t.Run("clean_event_list", func(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())
