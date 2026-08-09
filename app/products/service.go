@@ -430,18 +430,23 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return err
     }
 
+    var currentStatus string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT version
+        SELECT status, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentVersion)
+    `, parsedProductID).Scan(&currentStatus, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
         }
 
         return err
+    }
+
+    if currentStatus == string(contract.ProductStatusDeleted) {
+        return contract.ErrProductAlreadyDeleted
     }
 
     tx, err := s.pool.Begin(ctx)
