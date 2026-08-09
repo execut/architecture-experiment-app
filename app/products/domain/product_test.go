@@ -154,6 +154,35 @@ func TestProductRejectWhenAlreadyRejectedThenErrorAndNoEvent(t *testing.T) {
     require.Len(t, product.EventList(), 2)
 }
 
+func TestProductUpdateNameWhenApprovedThenReturnsToPending(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    moderatorID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Old")
+    require.NoError(t, err)
+
+    err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusApproved, product.Status())
+
+    err = product.UpdateName("New")
+
+    require.NoError(t, err)
+    require.Equal(t, "New", product.Name())
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+    require.Empty(t, product.ApproveReason())
+}
+
 func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
     t.Parallel()
 

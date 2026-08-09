@@ -169,6 +169,8 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.version = event.Version()
     case ProductUpdated:
         p.name = payload.Name
+        p.status = ProductStatusPending
+        p.approveReason = ""
         p.version = event.Version()
     case ProductApproved:
         p.status = ProductStatusApproved
