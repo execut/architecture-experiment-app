@@ -1278,6 +1278,31 @@ func TestServiceListProducts_WhenCreatedRange_ThenRepositoryListByCreatedRangeCa
     require.Empty(t, productsList)
 }
 
+func TestServiceSearchProducts_WhenSearchInDescription_ThenRepositorySearchInDescriptionCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().SearchInDescription(gomock.Any(), "unique").Return([]contract.Product{
+        {ID: productID, Name: "SearchDesc", Status: contract.ProductStatusPending},
+    }, nil)
+
+    productsList, err := service.SearchProducts(context.Background(), contract.SearchProducts{
+        Query:    "unique",
+        SearchIn: "description",
+    })
+
+    require.NoError(t, err)
+    require.Len(t, productsList, 1)
+    require.Equal(t, productID, productsList[0].ID)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

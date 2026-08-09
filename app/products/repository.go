@@ -393,6 +393,34 @@ func (r *productRepository) ListByCreatedAtSort(ctx context.Context, order strin
     return products, rows.Err()
 }
 
+func (r *productRepository) SearchInDescription(ctx context.Context, query string) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),
+            COALESCE(category, ''), price, quantity
+         FROM product WHERE description ILIKE '%' || $1 || '%'`,
+        query,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+
+    for rows.Next() {
+        var product contract.Product
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 func (r *productRepository) SearchByName(ctx context.Context, query string) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),

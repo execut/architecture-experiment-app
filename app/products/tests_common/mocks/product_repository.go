@@ -305,6 +305,21 @@ func (mr *MockProductRepositoryMockRecorder) SearchByName(ctx, query any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchByName", reflect.TypeOf((*MockProductRepository)(nil).SearchByName), ctx, query)
 }
 
+// SearchInDescription mocks base method.
+func (m *MockProductRepository) SearchInDescription(ctx context.Context, query string) ([]contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchInDescription", ctx, query)
+	ret0, _ := ret[0].([]contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchInDescription indicates an expected call of SearchInDescription.
+func (mr *MockProductRepositoryMockRecorder) SearchInDescription(ctx, query any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchInDescription", reflect.TypeOf((*MockProductRepository)(nil).SearchInDescription), ctx, query)
+}
+
 // Unblock mocks base method.
 func (m *MockProductRepository) Unblock(ctx context.Context, productID string, version int) error {
 	m.ctrl.T.Helper()

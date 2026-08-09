@@ -1351,6 +1351,39 @@ func TestServiceListProductsByCreatedRange_Lifecycle(t *testing.T) {
     require.Empty(t, products)
 }
 
+func TestServiceSearchProductsInDescription_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{pid, otherPid} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description",
+    }))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description",
+    }))
+
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{
+        Query:    "unique",
+        SearchIn: "description",
+    })
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid, products[0].ID)
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
