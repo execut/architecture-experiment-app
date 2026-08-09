@@ -1981,3 +1981,51 @@ func TestService_UpdateProductPrice_ReturnsToModeration(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_AutoReject_FraudKeyword(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_free_keyword_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Reject(gomock.Any(), productID, 1, contract.ProductRejectionReasonAuto).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:   productID,
+            UserID:      uuid.NewString(),
+            Name:        "FreeKeyword",
+            Description: "Получите подарок бесплатно при покупке",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_approve_auto_rejected_then_cannot_approve", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonAuto}, 1, nil)
+
+        err := s.ApproveProduct(context.Background(), contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+    })
+}

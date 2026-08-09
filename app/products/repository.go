@@ -166,7 +166,8 @@ func (r *postgresProductRepository) GetWithVersion(ctx context.Context, productI
 // чтобы после правки одобренного/отклонённого товара он снова прошёл модерацию.
 func (r *postgresProductRepository) Update(ctx context.Context, productID string, version int, upd contract.ProductUpdate) error {
     query := `UPDATE product
-        SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL,
+        SET name = $1, status = $2, approve_reason = NULL,
+            rejection_reason = CASE WHEN $2 = 'rejected' THEN 'Auto' ELSE NULL END,
             version = version + 1, updated_at = NOW()`
     args := []interface{}{upd.Name, upd.NewStatus}
     argIdx := 3

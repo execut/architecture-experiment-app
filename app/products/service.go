@@ -88,6 +88,26 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
+    if containsFraudKeyword(params.Description) {
+        _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
+        if err != nil {
+            return err
+        }
+
+        err = s.productRepository.Reject(ctx, params.ProductID, version, contract.ProductRejectionReasonAuto)
+        if err != nil {
+            return err
+        }
+
+        return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+            Type: contract.EventProductRejected,
+            Payload: contract.ProductEventPayload{
+                Name:            name,
+                RejectionReason: contract.ProductRejectionReasonAuto,
+            },
+        })
+    }
+
     if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
         _, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
         if err != nil {
@@ -135,13 +155,18 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if product.Name == name {
+    if product.Name == name && params.NewCategory == nil && params.NewPrice == nil &&
+        params.NewQuantity == nil && params.NewDescription == nil {
         return contract.ErrProductNameNotChanged
     }
 
     newStatus := product.Status
     if product.Status == contract.ProductStatusApproved || product.Status == contract.ProductStatusRejected {
         newStatus = contract.ProductStatusPending
+    }
+
+    if params.NewDescription != nil && containsFraudKeyword(*params.NewDescription) {
+        newStatus = contract.ProductStatusRejected
     }
 
     err = s.productRepository.Update(ctx, params.ProductID, version, contract.ProductUpdate{
@@ -166,6 +191,11 @@ func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
 
+func containsFraudKeyword(description string) bool {
+    d := strings.ToLower(description)
+    return strings.Contains(d, "бесплатно") || strings.Contains(d, "гарантия 100%")
+}
+
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
     if _, err := uuid.Parse(params.ProductID); err != nil {
         return contract.ErrInvalidProductID
@@ -182,6 +212,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if product.Status == contract.ProductStatusApproved {
         return contract.ErrProductAlreadyApproved
+    }
+
+    if product.RejectionReason == contract.ProductRejectionReasonAuto {
+        return contract.ErrProductCannotBeApproved
     }
 
     if product.UserID == params.ModeratorID {
