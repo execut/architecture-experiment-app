@@ -853,6 +853,29 @@ func TestServiceListProducts_WhenCategoryFilter_ThenRepositoryListByCategoryCall
     require.Equal(t, "Drinks", productsList[0].Category)
 }
 
+func TestServiceListProducts_WhenPriceRange_ThenRepositoryListByPriceRangeCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().ListByPriceRange(gomock.Any(), uint64(1000), uint64(3000)).Return([]contract.Product{
+        {ID: productID, Name: "Mid", Status: contract.ProductStatusPending, Price: 2000},
+    }, nil)
+
+    productsList, err := service.ListProducts(context.Background(), contract.ListProducts{PriceFrom: 1000, PriceTo: 3000})
+
+    require.NoError(t, err)
+    require.Len(t, productsList, 1)
+    require.Equal(t, productID, productsList[0].ID)
+    require.Equal(t, uint64(2000), productsList[0].Price)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

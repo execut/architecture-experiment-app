@@ -34,6 +34,7 @@ type ProductRepository interface {
     ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
     ListByCategory(ctx context.Context, category string) ([]contract.Product, error)
+    ListByPriceRange(ctx context.Context, from, to uint64) ([]contract.Product, error)
     SearchByName(ctx context.Context, query string) ([]contract.Product, error)
 }
 
@@ -343,6 +344,10 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
     if params.Category != "" {
         return s.productRepository.ListByCategory(ctx, params.Category)
+    }
+
+    if params.PriceFrom != 0 || params.PriceTo != 0 {
+        return s.productRepository.ListByPriceRange(ctx, params.PriceFrom, params.PriceTo)
     }
 
     return s.productRepository.ListByStatus(ctx, params.Status)

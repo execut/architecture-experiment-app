@@ -1050,6 +1050,36 @@ func TestServiceListProductsByCategory_WhenMixedCategories_ThenOnlyCategoryRetur
     require.NotContains(t, products, contract.Product{ID: otherID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "Food"})
 }
 
+func TestServiceListProductsByPriceRange_WhenPricesOutsideRange_ThenExcluded(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    cheapID := uuid.NewString()
+    expensiveID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{cheapID, expensiveID} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: cheapID, UserID: userID, Name: "Cheap", Price: 500,
+    }))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: expensiveID, UserID: userID, Name: "Expensive", Price: 5000,
+    }))
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{PriceFrom: 1000, PriceTo: 3000})
+
+    require.NoError(t, err)
+    require.NotContains(t, products, contract.Product{ID: cheapID, Name: "Cheap", UserID: userID, Status: contract.ProductStatusPending, Price: 500})
+    require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

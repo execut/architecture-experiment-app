@@ -128,6 +128,21 @@ func (mr *MockProductRepositoryMockRecorder) ListByCategory(ctx, category any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByCategory", reflect.TypeOf((*MockProductRepository)(nil).ListByCategory), ctx, category)
 }
 
+// ListByPriceRange mocks base method.
+func (m *MockProductRepository) ListByPriceRange(ctx context.Context, from, to uint64) ([]contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByPriceRange", ctx, from, to)
+	ret0, _ := ret[0].([]contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByPriceRange indicates an expected call of ListByPriceRange.
+func (mr *MockProductRepositoryMockRecorder) ListByPriceRange(ctx, from, to any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByPriceRange", reflect.TypeOf((*MockProductRepository)(nil).ListByPriceRange), ctx, from, to)
+}
+
 // ListByStatus mocks base method.
 func (m *MockProductRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error) {
 	m.ctrl.T.Helper()
