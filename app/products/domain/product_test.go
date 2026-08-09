@@ -37,7 +37,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("when_approve_then_product_approved", func(t *testing.T) {
-        err := product.Approve()
+        err := product.Approve("Moderator")
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status)
@@ -102,6 +102,23 @@ func TestProductAutoApprove(t *testing.T) {
     })
 }
 
+func TestProductApproveCustomReason(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_approve_with_custom_reason_then_reason_saved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Approve("All looks good")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status)
+        require.Equal(t, domain.ProductApproveReason("All looks good"), product.ApproveReason)
+    })
+}
+
 func TestProductApproveAlreadyApproved(t *testing.T) {
     t.Parallel()
 
@@ -111,10 +128,10 @@ func TestProductApproveAlreadyApproved(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
         require.NoError(t, err)
 
-        err = product.Approve()
+        err = product.Approve("Moderator")
         require.NoError(t, err)
 
-        err = product.Approve()
+        err = product.Approve("Moderator")
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
         require.Equal(t, 2, product.Version)
@@ -223,7 +240,7 @@ func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Old approved")
         require.NoError(t, err)
 
-        err = product.Approve()
+        err = product.Approve("Moderator")
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status)
 

@@ -133,7 +133,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     }
 
     expectedVersion := product.Version
-    if err := product.Approve(); err != nil {
+    if err := product.Approve(params.Reason); err != nil {
         return mapError(err)
     }
 

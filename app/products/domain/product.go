@@ -84,13 +84,17 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
-func (p *Product) Approve() error {
+func (p *Product) Approve(reason string) error {
     if p.Status == ProductStatusApproved {
         return ErrProductAlreadyApproved
     }
 
+    if reason == "" {
+        reason = string(ProductApproveReasonModerator)
+    }
+
     p.Status = ProductStatusApproved
-    p.ApproveReason = ProductApproveReasonModerator
+    p.ApproveReason = ProductApproveReason(reason)
     p.Version++
 
     return nil
