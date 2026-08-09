@@ -231,6 +231,28 @@ func TestProductRestore(t *testing.T) {
     })
 }
 
+func TestProductCategory(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_category_then_category_saved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "Drinks")
+
+        require.NoError(t, err)
+        require.Equal(t, "Drinks", product.Category)
+    })
+
+    t.Run("when_create_without_category_then_category_empty", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+
+        require.NoError(t, err)
+        require.Empty(t, product.Category)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

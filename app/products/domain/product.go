@@ -32,13 +32,14 @@ type Product struct {
     ID              string
     UserID          string
     Name            string
+    Category        string
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
     Version         int
 }
 
-func NewProduct(id string, userID string, name string) (*Product, error) {
+func NewProduct(id string, userID string, name string, categories ...string) (*Product, error) {
     if err := uuid.Validate(id); err != nil {
         return nil, ErrInvalidProductID
     }
@@ -52,10 +53,16 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
         return nil, ErrProductNameRequired
     }
 
+    category := ""
+    if len(categories) > 0 {
+        category = categories[0]
+    }
+
     return &Product{
         ID:      id,
         UserID:  userID,
         Name:    name,
+        Category: category,
         Status:  ProductStatusPending,
         Version: 1,
     }, nil

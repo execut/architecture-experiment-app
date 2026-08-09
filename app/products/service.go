@@ -29,7 +29,7 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-    product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name)
+    product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name, params.Category)
     if err != nil {
         return mapError(err)
     }
@@ -79,6 +79,7 @@ func mapProduct(product *domain.Product) contract.Product {
         ID:              product.ID,
         Name:            product.Name,
         UserID:          product.UserID,
+        Category:        product.Category,
         Status:          contract.ProductStatus(product.Status),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason),
