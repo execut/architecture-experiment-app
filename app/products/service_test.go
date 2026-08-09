@@ -701,6 +701,40 @@ func TestProductServiceListSortedByCreatedAt(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: newProductID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
 }
 
+func TestProductServiceModerationStatistics(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    approvedID := uuid.NewString()
+    rejectedID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{approvedID, rejectedID})
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "StatsApproved"})
+    require.NoError(t, err)
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "StatsRejected"})
+    require.NoError(t, err)
+    err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    stats, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{DateFrom: "2024-01-01", DateTo: "2030-12-31"})
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.PeriodStart)
+    require.NotEmpty(t, stats.PeriodEnd)
+    require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+    require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+    require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 
@@ -1032,19 +1066,6 @@ func TestProductServiceCreateWhenAlreadyExistsThenError(t *testing.T) {
     })
 
     require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
-}
-
-func TestProductServiceStubsSmoke(t *testing.T) {
-    t.Parallel()
-
-    ctx := context.Background()
-    application, err := app.NewApplication(ctx)
-    require.NoError(t, err)
-
-    t.Run("moderation_statistics", func(t *testing.T) {
-        _, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{})
-        require.NoError(t, err)
-    })
 }
 
 func cleanupProduct(t *testing.T, ctx context.Context, productID string) {

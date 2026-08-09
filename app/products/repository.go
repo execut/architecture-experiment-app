@@ -6,6 +6,7 @@ import (
     "errors"
     "fmt"
     "strings"
+    "time"
 
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
@@ -465,4 +466,47 @@ func scanProductRow(row pgx.Row) (*domain.Product, error) {
     product.CleanEventList()
 
     return product, nil
+}
+
+func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (domain.ModerationStats, error) {
+    from := parseDate(dateFrom, time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC))
+    to := parseDate(dateTo, time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC))
+
+    stats := domain.ModerationStats{
+        PeriodStart: dateFrom,
+        PeriodEnd:   dateTo,
+    }
+
+    if err := r.pool.QueryRow(ctx, `
+        SELECT COUNT(*) FROM product
+        WHERE created_at >= $1 AND created_at <= $2`, from, to).Scan(&stats.TotalCreated); err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    if err := r.pool.QueryRow(ctx, `
+        SELECT COUNT(*) FROM event
+        WHERE event = 'product_approved' AND created_at >= $1 AND created_at <= $2`, from, to).Scan(&stats.TotalApproved); err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    if err := r.pool.QueryRow(ctx, `
+        SELECT COUNT(*) FROM event
+        WHERE event = 'product_rejected' AND created_at >= $1 AND created_at <= $2`, from, to).Scan(&stats.TotalRejected); err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    return stats, nil
+}
+
+func parseDate(value string, fallback time.Time) time.Time {
+    if value == "" {
+        return fallback
+    }
+
+    parsed, err := time.Parse("2006-01-02", value)
+    if err != nil {
+        return fallback
+    }
+
+    return parsed
 }
