@@ -36,6 +36,7 @@ func TestErrorMapper(t *testing.T) {
 		{name: "when_self_moderation_then_contract", err: domain.ErrSelfModeration, want: contract.ErrSelfModeration},
 		{name: "when_reject_reason_required_then_contract", err: domain.ErrRejectReasonRequired, want: contract.ErrRejectReasonRequired},
 		{name: "when_reject_reason_too_short_then_contract", err: domain.ErrRejectReasonTooShort, want: contract.ErrRejectReasonTooShort},
+		{name: "when_product_blocked_then_contract", err: domain.ErrProductBlocked, want: contract.ErrProductBlocked},
 		{name: "when_unknown_error_then_returned", err: unknownErr, want: unknownErr},
 	}
 

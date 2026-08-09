@@ -405,6 +405,35 @@ func TestProductBlockDeleted(t *testing.T) {
 	})
 }
 
+func TestProductDeleteBlocked(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_delete_blocked_product_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		moderatorID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0), "")
+		err = product.Block(moderatorID, "reason")
+		require.NoError(t, err)
+
+		err = product.Delete("")
+
+		require.ErrorIs(t, err, domain.ErrProductBlocked)
+	})
+}
+
 func TestValidateRequiredPriceQuantity(t *testing.T) {
 	t.Parallel()
 

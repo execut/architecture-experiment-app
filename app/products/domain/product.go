@@ -16,6 +16,7 @@ var ErrProductAlreadyDeleted = errors.New("product already deleted")
 var ErrProductPriceRequired = errors.New("product price is required")
 var ErrProductQuantityRequired = errors.New("product quantity is required")
 var ErrSelfModeration = errors.New("cannot moderate own product")
+var ErrProductBlocked = errors.New("product blocked")
 
 // ValidateRequiredPriceQuantity проверяет, что цена и количество заданы, когда это обязательно.
 func ValidateRequiredPriceQuantity(price Price, quantity Quantity) error {
@@ -168,6 +169,9 @@ func IsAutoApprovable(name Name) bool {
 func (p *Product) Delete(reason string) error {
 	if p.status == StatusDeleted {
 		return ErrProductAlreadyDeleted
+	}
+	if p.status == StatusBlocked {
+		return ErrProductBlocked
 	}
 
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductDeleted{
