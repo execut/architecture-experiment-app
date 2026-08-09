@@ -4,6 +4,8 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
+    "strings"
 
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
@@ -318,15 +320,15 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
 }
 
 func (r *ProductRepository) PendingProducts(ctx context.Context) ([]*domain.Product, error) {
-    return r.queryProducts(ctx, "pending")
+    return r.queryProducts(ctx, "pending", "")
 }
 
 func (r *ProductRepository) RejectedProducts(ctx context.Context) ([]*domain.Product, error) {
-    return r.queryProducts(ctx, "rejected")
+    return r.queryProducts(ctx, "rejected", "")
 }
 
-func (r *ProductRepository) ListProducts(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
-    return r.queryProducts(ctx, string(status))
+func (r *ProductRepository) ListProducts(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
+    return r.queryProducts(ctx, string(status), category)
 }
 
 func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
@@ -357,15 +359,25 @@ func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([
     return products, nil
 }
 
-func (r *ProductRepository) queryProducts(ctx context.Context, status string) ([]*domain.Product, error) {
+func (r *ProductRepository) queryProducts(ctx context.Context, status string, category string) ([]*domain.Product, error) {
     query := `
         SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, version
         FROM product`
-    args := []interface{}{}
+    var conds []string
+    var args []interface{}
 
     if status != "" {
-        query += ` WHERE status = $1`
         args = append(args, status)
+        conds = append(conds, fmt.Sprintf("status = $%d", len(args)))
+    }
+
+    if category != "" {
+        args = append(args, category)
+        conds = append(conds, fmt.Sprintf("category = $%d", len(args)))
+    }
+
+    if len(conds) > 0 {
+        query += " WHERE " + strings.Join(conds, " AND ")
     }
 
     rows, err := r.pool.Query(ctx, query, args...)
