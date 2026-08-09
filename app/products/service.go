@@ -676,13 +676,14 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return err
     }
 
+    var currentName string
     var currentStatus string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT status, version
+        SELECT name, status, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentStatus, &currentVersion)
+    `, parsedProductID).Scan(&currentName, &currentStatus, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -717,6 +718,22 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    deletedPayload, err := json.Marshal(map[string]string{
+        "name":   currentName,
+        "reason": params.Reason,
+    })
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductDeleted, string(deletedPayload))
+    if err != nil {
+        return err
     }
 
     if err := tx.Commit(ctx); err != nil {
