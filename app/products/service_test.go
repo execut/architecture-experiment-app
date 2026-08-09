@@ -1130,6 +1130,51 @@ func TestProductServiceListSortByCreatedAt(t *testing.T) {
 	})
 }
 
+func TestProductServiceModerationStatistics(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	approvedID := uuid.NewString()
+	rejectedID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, []string{approvedID, rejectedID})
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, []string{approvedID, rejectedID})
+	})
+
+	t.Run("when_get_moderation_stats_then_counts", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "StatsApproved"})
+		require.NoError(t, err)
+
+		err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "StatsRejected"})
+		require.NoError(t, err)
+
+		err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+		require.NoError(t, err)
+
+		err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: uuid.NewString()})
+		require.NoError(t, err)
+
+		stats, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{DateFrom: "2024-01-01", DateTo: "2030-12-31"})
+
+		require.NoError(t, err)
+		require.NotEmpty(t, stats.PeriodStart)
+		require.NotEmpty(t, stats.PeriodEnd)
+		require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+		require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+		require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+	})
+}
+
 func TestProductServiceUnblockProduct(t *testing.T) {
 	t.Parallel()
 

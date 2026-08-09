@@ -451,5 +451,16 @@ func hasHistoryID(payload interface{}) bool {
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-	return contract.ModerationStats{}, nil
+	created, approved, rejected, err := s.repository.ModerationStats(ctx, params.DateFrom, params.DateTo)
+	if err != nil {
+		return contract.ModerationStats{}, s.mapper.Map(err)
+	}
+
+	return contract.ModerationStats{
+		PeriodStart:   params.DateFrom,
+		PeriodEnd:     params.DateTo,
+		TotalCreated:  created,
+		TotalApproved: approved,
+		TotalRejected: rejected,
+	}, nil
 }

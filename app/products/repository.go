@@ -325,6 +325,42 @@ func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain
 	return products, nil
 }
 
+// ModerationStats возвращает количество созданных, одобренных и отклонённых товаров за период.
+func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string, dateTo string) (uint64, uint64, uint64, error) {
+	query := `
+		SELECT
+			COUNT(*) FILTER (WHERE event = $1),
+			COUNT(*) FILTER (WHERE event = $2),
+			COUNT(*) FILTER (WHERE event = $3)
+		FROM event`
+	var conditions []string
+	var args []interface{} = []interface{}{
+		domain.EventTypeProductCreated,
+		domain.EventTypeProductApproved,
+		domain.EventTypeProductRejected,
+	}
+
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		conditions = append(conditions, fmt.Sprintf("created_at >= $%d", len(args)))
+	}
+	if dateTo != "" {
+		args = append(args, dateTo)
+		conditions = append(conditions, fmt.Sprintf("created_at <= $%d", len(args)))
+	}
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	var created, approved, rejected uint64
+	err := r.pool.QueryRow(ctx, query, args...).Scan(&created, &approved, &rejected)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+
+	return created, approved, rejected, nil
+}
+
 // Events возвращает все бизнес-события товара в порядке возникновения.
 func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]domain.EventRecord, error) {
 	rows, err := r.pool.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC, id ASC`, id.String())
