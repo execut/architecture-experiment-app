@@ -3,6 +3,7 @@ package domain
 import (
     "errors"
     "strings"
+    "unicode/utf8"
 
     pevent "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 )
@@ -14,6 +15,7 @@ var ErrProductAlreadyRejected = errors.New("product already rejected")
 var ErrProductAlreadyDeleted = errors.New("product already deleted")
 var ErrProductPriceRequired = errors.New("product price is required")
 var ErrProductQuantityRequired = errors.New("product quantity is required")
+var ErrProductNameTooLong = errors.New("product name too long")
 
 var _ pevent.Entity = (*Product)(nil)
 
@@ -120,6 +122,10 @@ func (p *Product) Create(userID UserID, name string, category string, price uint
         return ErrProductNameRequired
     }
 
+    if err := validateName(name); err != nil {
+        return err
+    }
+
     if requirePriceQuantity {
         if price == 0 {
             return ErrProductPriceRequired
@@ -165,6 +171,15 @@ func (p *Product) UpdateName(name string) error {
 // normalizeName — убирает лишние пробелы в названии товара.
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
+}
+
+// validateName — проверяет корректность названия товара.
+func validateName(name string) error {
+    if utf8.RuneCountInString(name) > 200 {
+        return ErrProductNameTooLong
+    }
+
+    return nil
 }
 
 // Delete — удаление товара.

@@ -261,6 +261,24 @@ func TestProductCreateWhenRequireQuantityAndZeroQuantityThenError(t *testing.T) 
     require.ErrorIs(t, err, domain.ErrProductQuantityRequired)
 }
 
+func TestProductCreateWhenNameTooLongThenError(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    longName := "A" + string(make([]byte, 200))
+
+    err = product.Create(userID, longName, "", 0, 0, false)
+
+    require.ErrorIs(t, err, domain.ErrProductNameTooLong)
+}
+
 func TestProductUpdateNameWhenHasExtraSpacesThenNormalized(t *testing.T) {
     t.Parallel()
 
