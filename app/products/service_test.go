@@ -571,6 +571,28 @@ func TestProductServiceUnblock(t *testing.T) {
     require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
 }
 
+func TestProductServiceSearchByName(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "UniqueSearchName"})
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 
@@ -910,11 +932,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
     ctx := context.Background()
     application, err := app.NewApplication(ctx)
     require.NoError(t, err)
-
-    t.Run("search_products", func(t *testing.T) {
-        _, err := application.SearchProducts(ctx, contract.SearchProducts{})
-        require.NoError(t, err)
-    })
 
     t.Run("moderation_statistics", func(t *testing.T) {
         _, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{})

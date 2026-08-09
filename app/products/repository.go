@@ -329,6 +329,34 @@ func (r *ProductRepository) ListProducts(ctx context.Context, status domain.Prod
     return r.queryProducts(ctx, string(status))
 }
 
+func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, version
+        FROM product
+        WHERE name ILIKE $1`, "%"+query+"%")
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []*domain.Product
+
+    for rows.Next() {
+        product, err := scanProductRow(rows)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
 func (r *ProductRepository) queryProducts(ctx context.Context, status string) ([]*domain.Product, error) {
     query := `
         SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, version
