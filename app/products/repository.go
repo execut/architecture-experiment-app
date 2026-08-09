@@ -443,8 +443,22 @@ func (r *ProductRepository) Timestamps(ctx context.Context, id domain.ProductID)
 }
 
 // Events возвращает все бизнес-события товара в порядке возникновения.
-func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID) ([]domain.EventRecord, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at ASC, id ASC`, id.String())
+func (r *ProductRepository) Events(ctx context.Context, id domain.ProductID, dateFrom string, dateTo string) ([]domain.EventRecord, error) {
+	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
+	args := []interface{}{id.String()}
+
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+	}
+	if dateTo != "" {
+		args = append(args, dateTo)
+		query += fmt.Sprintf(" AND created_at <= $%d", len(args))
+	}
+
+	query += " ORDER BY created_at ASC, id ASC"
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
