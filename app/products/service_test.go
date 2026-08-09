@@ -663,6 +663,49 @@ func TestServiceListProductsFilterByCreatedDate(t *testing.T) {
 	require.Empty(t, products)
 }
 
+func TestServiceSearchProductsInDescription(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	otherPid := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		for _, id := range []string{pid, otherPid} {
+			cleanupProduct(ctx, t, id)
+		}
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID:   pid,
+		UserID:      userID,
+		Name:        "SearchDesc",
+		Description: "This is a unique description",
+	})
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID:   otherPid,
+		UserID:      userID,
+		Name:        "OtherProduct",
+		Description: "Some other description",
+	})
+	require.NoError(t, err)
+
+	products, err := application.SearchProducts(ctx, contract.SearchProducts{
+		Query:    "unique",
+		SearchIn: "description",
+	})
+	require.NoError(t, err)
+	require.Len(t, products, 1)
+	require.Equal(t, pid, products[0].ID)
+}
+
 func TestServiceLowStockNotification(t *testing.T) {
 	t.Parallel()
 

@@ -522,13 +522,21 @@ func (r *Repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo 
 	return stats, nil
 }
 
-func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *Repository) ListSearch(ctx context.Context, query string, searchIn string) ([]domain.Product, error) {
+	condition := "name ILIKE '%' || $1 || '%'"
+	switch searchIn {
+	case "description":
+		condition = "description ILIKE '%' || $1 || '%'"
+	case "all":
+		condition = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+	}
+
+	rows, err := r.pool.Query(ctx, fmt.Sprintf(`
 		SELECT id::text, name, user_id::text, category, price, quantity, description
 		FROM product
-		WHERE name ILIKE '%' || $1 || '%'
+		WHERE %s
 		ORDER BY created_at
-	`, query)
+	`, condition), query)
 	if err != nil {
 		return nil, err
 	}
