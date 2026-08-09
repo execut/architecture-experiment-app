@@ -556,7 +556,7 @@ func (s *Service) ProductHistory(
 		return nil, contract.ErrInvalidProductID
 	}
 
-	history, err := s.repo.GetHistory(ctx, productID.Value())
+	history, err := s.repo.GetHistory(ctx, productID.Value(), string(params.EventType))
 	if err != nil {
 		return nil, err
 	}

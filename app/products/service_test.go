@@ -706,6 +706,34 @@ func TestServiceSearchProductsInDescription(t *testing.T) {
 	require.Equal(t, pid, products[0].ID)
 }
 
+func TestServiceProductHistoryFilterByEvent(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "EventFilter"})
+	require.NoError(t, err)
+	require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{
+		ProductID: productID,
+		EventType: contract.EventProductCreated,
+	})
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, contract.EventProductCreated, history[0].Event)
+}
+
 func TestServiceLowStockNotification(t *testing.T) {
 	t.Parallel()
 

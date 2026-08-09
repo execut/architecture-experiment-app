@@ -794,13 +794,22 @@ func mapCreateProductError(err error) error {
 func (r *Repository) GetHistory(
 	ctx context.Context,
 	id string,
+	eventType string,
 ) ([]domain.ProductHistoryRow, error) {
-	rows, err := r.pool.Query(ctx, `
+	query := `
 		SELECT id::text, event, payload
 		FROM event
-		WHERE entry_id = $1
-		ORDER BY created_at, ctid
-	`, id)
+		WHERE entry_id = $1`
+	args := []any{id}
+
+	if eventType != "" {
+		args = append(args, eventType)
+		query += fmt.Sprintf(" AND event = $%d", len(args))
+	}
+
+	query += " ORDER BY created_at, ctid"
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
