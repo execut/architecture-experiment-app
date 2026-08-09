@@ -285,11 +285,22 @@ func (r *ProductRepository) RejectedProducts(ctx context.Context) ([]*domain.Pro
     return r.queryProducts(ctx, "rejected")
 }
 
+func (r *ProductRepository) ListProducts(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+    return r.queryProducts(ctx, string(status))
+}
+
 func (r *ProductRepository) queryProducts(ctx context.Context, status string) ([]*domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+    query := `
         SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
-        FROM product
-        WHERE status = $1`, status)
+        FROM product`
+    args := []interface{}{}
+
+    if status != "" {
+        query += ` WHERE status = $1`
+        args = append(args, status)
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
