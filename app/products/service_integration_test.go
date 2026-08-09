@@ -134,7 +134,7 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
         product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
 
         require.NoError(t, err)
-        require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
     })
 
     t.Run("history", func(t *testing.T) {
