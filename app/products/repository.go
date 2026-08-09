@@ -543,7 +543,70 @@ func (r *ProductRepository) ModerationStatistics(ctx context.Context, dateFrom s
         return domain.ModerationStats{}, err
     }
 
+    byModerator, err := r.moderatorBreakdown(ctx, from, to)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+    stats.ByModerator = byModerator
+
     return stats, nil
+}
+
+func (r *ProductRepository) moderatorBreakdown(ctx context.Context, from time.Time, to time.Time) ([]domain.ModeratorStat, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, payload FROM event
+        WHERE event IN ('product_approved', 'product_rejected')
+          AND created_at >= $1 AND created_at <= $2`, from, to)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    byModerator := map[string]*domain.ModeratorStat{}
+
+    for rows.Next() {
+        var eventName string
+        var payload []byte
+
+        if err := rows.Scan(&eventName, &payload); err != nil {
+            return nil, err
+        }
+
+        if eventName == "product_approved" {
+            var e domain.ProductApproved
+            if err := json.Unmarshal(payload, &e); err != nil {
+                return nil, err
+            }
+            stat := byModerator[e.ModeratorID.String()]
+            if stat == nil {
+                stat = &domain.ModeratorStat{ModeratorID: e.ModeratorID.String()}
+                byModerator[e.ModeratorID.String()] = stat
+            }
+            stat.TotalApproved++
+        } else if eventName == "product_rejected" {
+            var e domain.ProductRejected
+            if err := json.Unmarshal(payload, &e); err != nil {
+                return nil, err
+            }
+            stat := byModerator[e.ModeratorID.String()]
+            if stat == nil {
+                stat = &domain.ModeratorStat{ModeratorID: e.ModeratorID.String()}
+                byModerator[e.ModeratorID.String()] = stat
+            }
+            stat.TotalRejected++
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    result := make([]domain.ModeratorStat, 0, len(byModerator))
+    for _, stat := range byModerator {
+        result = append(result, *stat)
+    }
+
+    return result, nil
 }
 
 func parseDate(value string, fallback time.Time) time.Time {
