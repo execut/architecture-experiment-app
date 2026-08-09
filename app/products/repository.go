@@ -223,6 +223,38 @@ func (r *productRepository) ListByStatus(ctx context.Context, status contract.Pr
     return products, rows.Err()
 }
 
+func (r *productRepository) ListByStatusPaginated(
+    ctx context.Context,
+    status contract.ProductStatus,
+    page, limit uint64,
+) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),
+            COALESCE(category, ''), price, quantity
+         FROM product WHERE status = $1 ORDER BY created_at LIMIT $2 OFFSET $3`,
+        string(status), limit, (page-1)*limit,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+
+    for rows.Next() {
+        var product contract.Product
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
 func (r *productRepository) ListByCategory(ctx context.Context, category string) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),

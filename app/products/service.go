@@ -41,6 +41,7 @@ type ProductRepository interface {
     SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
     ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
+    ListByStatusPaginated(ctx context.Context, status contract.ProductStatus, page, limit uint64) ([]contract.Product, error)
     ListByCategory(ctx context.Context, category string) ([]contract.Product, error)
     ListByPriceRange(ctx context.Context, from, to uint64) ([]contract.Product, error)
     ListByPriceSort(ctx context.Context, order string) ([]contract.Product, error)
@@ -395,6 +396,10 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
+    if params.Limit > 0 {
+        return s.productRepository.ListByStatusPaginated(ctx, contract.ProductStatusPending, params.Page, params.Limit)
+    }
+
     return s.productRepository.ListByStatus(ctx, contract.ProductStatusPending)
 }
 

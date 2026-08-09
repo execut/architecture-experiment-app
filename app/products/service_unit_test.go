@@ -1236,6 +1236,28 @@ func TestServiceGetProduct_WhenIncludeTimestamps_ThenTimestampsKept(t *testing.T
     require.NotEmpty(t, product.UpdatedAt)
 }
 
+func TestServicePendingProducts_WhenPagination_ThenRepositoryListByStatusPaginatedCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().ListByStatusPaginated(gomock.Any(), contract.ProductStatusPending, uint64(1), uint64(1)).Return([]contract.Product{
+        {ID: productID, Name: "Pagination1", Status: contract.ProductStatusPending},
+    }, nil)
+
+    productsList, err := service.PendingProducts(context.Background(), contract.PendingProducts{Page: 1, Limit: 1})
+
+    require.NoError(t, err)
+    require.Len(t, productsList, 1)
+    require.Equal(t, productID, productsList[0].ID)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

@@ -188,6 +188,21 @@ func (mr *MockProductRepositoryMockRecorder) ListByStatus(ctx, status any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByStatus", reflect.TypeOf((*MockProductRepository)(nil).ListByStatus), ctx, status)
 }
 
+// ListByStatusPaginated mocks base method.
+func (m *MockProductRepository) ListByStatusPaginated(ctx context.Context, status contract.ProductStatus, page, limit uint64) ([]contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByStatusPaginated", ctx, status, page, limit)
+	ret0, _ := ret[0].([]contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByStatusPaginated indicates an expected call of ListByStatusPaginated.
+func (mr *MockProductRepositoryMockRecorder) ListByStatusPaginated(ctx, status, page, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByStatusPaginated", reflect.TypeOf((*MockProductRepository)(nil).ListByStatusPaginated), ctx, status, page, limit)
+}
+
 // ListEvents mocks base method.
 func (m *MockProductRepository) ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error) {
 	m.ctrl.T.Helper()

@@ -1296,6 +1296,35 @@ func TestServiceGetProductTimestamps_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServicePendingProductsPagination_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{pid1, pid2} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid1, UserID: userID, Name: "Pagination1",
+    }))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid2, UserID: userID, Name: "Pagination2",
+    }))
+
+    products, err := service.PendingProducts(ctx, contract.PendingProducts{Page: 1, Limit: 1})
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
