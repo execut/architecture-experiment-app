@@ -4,19 +4,61 @@ import (
     "context"
 
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
 )
 
 var _ contract.Application = (*Service)(nil)
 
-type Service struct {
+type ProductRepository interface {
+    Create(ctx context.Context, productID, userID, name string, version int) error
 }
 
-func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+type Service struct {
+    productRepository ProductRepository
+}
+
+type ServiceOption func(*Service)
+
+func WithProductRepository(repository ProductRepository) ServiceOption {
+    return func(s *Service) {
+        s.productRepository = repository
+    }
+}
+
+func NewService(ctx context.Context, databaseURL string, options ...ServiceOption) (*Service, error) {
+    service := &Service{}
+
+    for _, option := range options {
+        option(service)
+    }
+
+    if service.productRepository == nil {
+        productRepository, err := newProductRepository(ctx, databaseURL)
+        if err != nil {
+            return nil, err
+        }
+
+        service.productRepository = productRepository
+    }
+
+    return service, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    return s.productRepository.Create(ctx, params.ProductID, params.UserID, params.Name, 1)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
