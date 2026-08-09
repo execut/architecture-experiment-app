@@ -36,6 +36,17 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, "Tea", product.Name())
         require.Equal(t, int64(2), product.Version())
     })
+
+    t.Run("approve", func(t *testing.T) {
+        moderatorID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
+        require.Equal(t, int64(3), product.Version())
+    })
 }
 
 func TestProductUpdateNameWhenNotChangedThenError(t *testing.T) {

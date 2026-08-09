@@ -46,10 +46,12 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
     newVersion := product.Version()
 
     tag, err := r.pool.Exec(ctx, `
-        UPDATE product SET name = $2, version = $3
-        WHERE id = $1 AND version = $4`,
+        UPDATE product SET name = $2, status = $3, approve_reason = $4, version = $5
+        WHERE id = $1 AND version = $6`,
         product.ID().String(),
         product.Name(),
+        string(product.Status()),
+        string(product.ApproveReason()),
         newVersion,
         newVersion-1,
     )
@@ -106,8 +108,11 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
         }
 
         eventName := "product_updated"
-        if _, ok := event.Payload().(domain.ProductCreated); ok {
+        switch event.Payload().(type) {
+        case domain.ProductCreated:
             eventName = "product_created"
+        case domain.ProductApproved:
+            eventName = "product_approved"
         }
 
         if _, err := r.pool.Exec(ctx, `
@@ -130,14 +135,16 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
 func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) error {
     var name string
     var userID string
+    var status string
+    var approveReason string
     var version int64
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, version
+        SELECT name, user_id, status, COALESCE(approve_reason, ''), version
         FROM product
         WHERE id = $1`,
         product.ID().String(),
-    ).Scan(&name, &userID, &version)
+    ).Scan(&name, &userID, &status, &approveReason, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -154,6 +161,13 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
         UserID: uid,
         Name:   name,
     }))
+
+    if status == string(domain.ProductStatusApproved) {
+        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductApproved{
+            ApproveReason: domain.ProductApproveReason(approveReason),
+        }))
+    }
+
     product.CleanEventList()
 
     return nil

@@ -63,6 +63,19 @@ func TestProductServiceLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, "Tea", product.Name)
     })
+
+    t.Run("approve", func(t *testing.T) {
+        err := application.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+    })
 }
 
 func TestProductServiceGetWhenNotFoundThenError(t *testing.T) {
@@ -88,6 +101,21 @@ func TestProductServiceUpdateWhenNotFoundThenError(t *testing.T) {
         ProductID: uuid.NewString(),
         UserID:    uuid.NewString(),
         Name:      "NewName",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestProductServiceApproveWhenNotFoundThenError(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   uuid.NewString(),
+        ModeratorID: uuid.NewString(),
     })
 
     require.ErrorIs(t, err, contract.ErrProductNotFound)
@@ -199,11 +227,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
 
     t.Run("update_product_quantity", func(t *testing.T) {
         err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 5})
-        require.NoError(t, err)
-    })
-
-    t.Run("approve_product", func(t *testing.T) {
-        err := application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
         require.NoError(t, err)
     })
 

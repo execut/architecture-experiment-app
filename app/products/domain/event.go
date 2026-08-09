@@ -10,3 +10,9 @@ type ProductCreated struct {
 type ProductUpdated struct {
     Name string
 }
+
+// ProductApproved — бизнес-событие об одобрении товара.
+type ProductApproved struct {
+    ModeratorID   UserID
+    ApproveReason ProductApproveReason
+}

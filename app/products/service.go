@@ -78,7 +78,27 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
-    return nil
+    id, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    moderatorID, err := domain.NewUserID(params.ModeratorID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product := domain.NewProduct(id)
+
+    if err := s.repo.Load(ctx, product); err != nil {
+        return err
+    }
+
+    if err := product.Approve(moderatorID, domain.ProductApproveReasonModerator); err != nil {
+        return s.mapper.Map(err)
+    }
+
+    return s.repo.Save(ctx, product)
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
@@ -114,10 +134,11 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     return contract.Product{
-        ID:     product.ID().String(),
-        Name:   product.Name(),
-        UserID: product.UserID().String(),
-        Status: contract.ProductStatus(product.Status()),
+        ID:            product.ID().String(),
+        Name:          product.Name(),
+        UserID:        product.UserID().String(),
+        Status:        contract.ProductStatus(product.Status()),
+        ApproveReason: contract.ProductApproveReason(product.ApproveReason()),
     }, nil
 }
 

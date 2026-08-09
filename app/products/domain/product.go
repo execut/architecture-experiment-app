@@ -15,17 +15,26 @@ var _ pevent.Entity = (*Product)(nil)
 type ProductStatus string
 
 const (
-    ProductStatusPending ProductStatus = "pending"
+    ProductStatusPending  ProductStatus = "pending"
+    ProductStatusApproved ProductStatus = "approved"
+)
+
+// ProductApproveReason — причина одобрения товара.
+type ProductApproveReason string
+
+const (
+    ProductApproveReasonModerator ProductApproveReason = "Moderator"
 )
 
 // Product — агрегат товара.
 type Product struct {
-    id      ProductID
-    userID  UserID
-    name    string
-    status  ProductStatus
-    version int64
-    events  []pevent.Event
+    id            ProductID
+    userID        UserID
+    name          string
+    status        ProductStatus
+    approveReason ProductApproveReason
+    version       int64
+    events        []pevent.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -50,6 +59,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Status() ProductStatus {
     return p.status
+}
+
+func (p *Product) ApproveReason() ProductApproveReason {
+    return p.approveReason
 }
 
 func (p *Product) Version() int64 {
@@ -83,6 +96,16 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
+// Approve — одобрение товара модератором с указанной причиной.
+func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductApproved{
+        ModeratorID:   moderatorID,
+        ApproveReason: reason,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []pevent.Event {
     return p.events
 }
@@ -98,6 +121,10 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.version = event.Version()
     case ProductUpdated:
         p.name = payload.Name
+        p.version = event.Version()
+    case ProductApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = payload.ApproveReason
         p.version = event.Version()
     }
 }
