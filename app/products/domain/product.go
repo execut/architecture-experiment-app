@@ -34,6 +34,25 @@ func (p *Product) Create(name string, user User) error {
 	return nil
 }
 
+func (p *Product) Rename(name string, user User) error {
+	newName, err := NewProductName(name)
+	if err != nil {
+		return err
+	}
+
+	if p.name.Value() == newName.Value() {
+		return ErrProductNameNotChanged
+	}
+
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductRenamedPayload{
+		OldName: p.name.Value(),
+		NewName: newName.Value(),
+		User:    user.Value(),
+	}))
+
+	return nil
+}
+
 func (p *Product) EventList() []biz.Event {
 	return p.events
 }
@@ -48,6 +67,9 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.name = name
 		p.user, _ = NewUser(payload.User)
 		p.status = ProductStatusPending
+	case ProductRenamedPayload:
+		name, _ := NewProductName(payload.NewName)
+		p.name = name
 	}
 }
 

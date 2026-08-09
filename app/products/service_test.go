@@ -2,6 +2,9 @@ package products_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"sync"
 	"testing"
 
 	"architecture-bricks/app"
@@ -48,6 +51,19 @@ func TestServiceProductLifecycle(t *testing.T) {
 		}, product)
 	})
 
+	t.Run("rename", func(t *testing.T) {
+		err := application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Tea",
+		})
+		require.NoError(t, err)
+
+		updated, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, "Tea", updated.Name)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,
@@ -68,6 +84,70 @@ func TestServiceGetProductWhenNotFoundThenError(t *testing.T) {
 
 	_, err = application.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
 	require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceConcurrentUpdate(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Coffee",
+	})
+	require.NoError(t, err)
+
+	const goroutines = 10
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	successCount := 0
+	conflictCount := 0
+	failed := false
+
+	for i := range goroutines {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+
+			err := application.UpdateProduct(ctx, contract.UpdateProduct{
+				ProductID: productID,
+				UserID:    userID,
+				Name:      fmt.Sprintf("Name-%d", idx),
+			})
+
+			mu.Lock()
+			switch {
+			case err == nil:
+				successCount++
+			case errors.Is(err, contract.ErrProductAlreadyChanged):
+				conflictCount++
+			default:
+				failed = true
+				t.Error(err)
+			}
+			mu.Unlock()
+		}(i)
+	}
+
+	wg.Wait()
+
+	if failed {
+		t.FailNow()
+	}
+	require.GreaterOrEqual(t, successCount, 1)
+	require.GreaterOrEqual(t, conflictCount, 1)
+	require.Equal(t, goroutines, successCount+conflictCount)
 }
 
 func cleanupProduct(ctx context.Context, t *testing.T, productID string) {

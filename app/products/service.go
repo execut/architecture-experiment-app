@@ -53,7 +53,44 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
-	return nil
+	productID, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return contract.ErrInvalidProductID
+	}
+
+	user, err := domain.NewUser(params.UserID)
+	if err != nil {
+		return contract.ErrInvalidUserID
+	}
+
+	product := domain.NewProduct(productID)
+
+	if err = s.repo.Load(ctx, product); err != nil {
+		if errors.Is(err, domain.ErrProductNotFound) {
+			return contract.ErrProductNotFound
+		}
+
+		return err
+	}
+
+	if err = product.Rename(params.Name, user); err != nil {
+		if errors.Is(err, domain.ErrProductNameNotChanged) {
+			return contract.ErrProductNameNotChanged
+		}
+
+		if errors.Is(err, domain.ErrProductNameRequired) {
+			return contract.ErrProductNameRequired
+		}
+
+		return err
+	}
+
+	err = s.repo.Save(ctx, product)
+	if errors.Is(err, domain.ErrProductAlreadyChanged) {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	return err
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {

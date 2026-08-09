@@ -34,10 +34,38 @@ func TestProductLifecycle(t *testing.T) {
 		require.Len(t, product.EventList(), 1)
 	})
 
+	t.Run("rename", func(t *testing.T) {
+		err := product.Rename("Tea", user)
+		require.NoError(t, err)
+
+		require.Equal(t, "Tea", product.Name())
+		require.Equal(t, domain.ProductStatusPending, product.Status())
+		require.Len(t, product.EventList(), 2)
+	})
+
 	t.Run("clean_event_list", func(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())
 	})
+}
+
+func TestProductRenameWhenNameNotChangedThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+
+	require.NoError(t, product.Create("Coffee", user))
+	product.CleanEventList()
+
+	err = product.Rename("Coffee", user)
+	require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+	require.Empty(t, product.EventList())
 }
 
 func TestProductCreateWhenNameRequiredThenError(t *testing.T) {
