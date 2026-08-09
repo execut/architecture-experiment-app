@@ -104,14 +104,18 @@ func (p *Product) Approve(moderator Moderator, reason string) error {
 	return nil
 }
 
-func (p *Product) Reject(moderator Moderator) error {
+func (p *Product) Reject(moderator Moderator, reason string) error {
 	if p.status == ProductStatusRejected {
 		return ErrProductAlreadyRejected
 	}
 
+	if reason == "" {
+		reason = string(ProductRejectionReasonModerator)
+	}
+
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductRejectedPayload{
 		ModeratorID:     moderator.Value(),
-		RejectionReason: string(ProductRejectionReasonModerator),
+		RejectionReason: reason,
 	}))
 
 	return nil

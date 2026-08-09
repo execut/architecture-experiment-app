@@ -159,7 +159,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return err
 	}
 
-	if err = product.Reject(moderator); err != nil {
+	if err = product.Reject(moderator, params.Reason); err != nil {
 		if errors.Is(err, domain.ErrProductAlreadyRejected) {
 			return contract.ErrProductAlreadyRejected
 		}

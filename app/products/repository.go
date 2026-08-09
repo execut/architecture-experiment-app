@@ -476,7 +476,7 @@ func (r *Repository) GetHistory(
 		SELECT id::text, event, payload
 		FROM event
 		WHERE entry_id = $1
-		ORDER BY created_at
+		ORDER BY created_at, ctid
 	`, id)
 	if err != nil {
 		return nil, err

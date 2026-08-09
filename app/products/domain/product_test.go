@@ -59,7 +59,7 @@ func TestProductLifecycle(t *testing.T) {
 		moderator, err := domain.NewModerator(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Reject(moderator)
+		err = product.Reject(moderator, "")
 		require.NoError(t, err)
 
 		require.Equal(t, domain.ProductStatusRejected, product.Status())
@@ -191,10 +191,10 @@ func TestProductRejectWhenAlreadyRejectedThenError(t *testing.T) {
 	product := domain.NewProduct(productID)
 	require.NoError(t, product.Create("Coffee", user))
 	product.CleanEventList()
-	require.NoError(t, product.Reject(moderator))
+	require.NoError(t, product.Reject(moderator, ""))
 	product.CleanEventList()
 
-	err = product.Reject(moderator)
+	err = product.Reject(moderator, "")
 	require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
 	require.Empty(t, product.EventList())
 }
@@ -245,4 +245,26 @@ func TestProductApproveWithCustomReason(t *testing.T) {
 
 	require.Equal(t, domain.ProductStatusApproved, product.Status())
 	require.Equal(t, domain.ProductApproveReason("All looks good"), product.ApproveReason())
+}
+
+func TestProductRejectWithCustomReason(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user))
+
+	err = product.Reject(moderator, "Wrong category")
+	require.NoError(t, err)
+
+	require.Equal(t, domain.ProductStatusRejected, product.Status())
+	require.Equal(t, domain.ProductRejectionReason("Wrong category"), product.RejectionReason())
 }

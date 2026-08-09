@@ -360,6 +360,41 @@ func TestServiceApproveWithCustomReason(t *testing.T) {
 	require.Equal(t, contract.ProductApproveReason(customReason), product.ApproveReason)
 }
 
+func TestServiceRejectWithCustomReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "CustomReject",
+	})
+	require.NoError(t, err)
+
+	customReason := "Wrong category"
+	require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{
+		ProductID:   productID,
+		ModeratorID: uuid.NewString(),
+		Reason:      customReason,
+	}))
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusRejected, product.Status)
+	require.Equal(t, contract.ProductRejectionReason(customReason), product.RejectionReason)
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 
