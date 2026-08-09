@@ -1676,3 +1676,27 @@ func TestService_UpdateProductPrice_ExceedsMax(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
     })
 }
+
+func TestService_ApproveOwnProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_approve_own_product_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+        ownerID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, UserID: ownerID, Status: contract.ProductStatusPending}, 1, nil)
+
+        err := s.ApproveProduct(context.Background(), contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: ownerID,
+        })
+
+        require.ErrorIs(t, err, contract.ErrSelfModeration)
+    })
+}
