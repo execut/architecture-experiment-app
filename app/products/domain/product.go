@@ -53,6 +53,23 @@ func NewProduct(id ProductID) *Product {
 	}
 }
 
+// RestoreProduct восстанавливает товар из текущего состояния хранилища.
+func RestoreProduct(id ProductID, name Name, userID UserID, category Category, price Price, quantity Quantity, description Description, status Status, approveReason ApproveReason, rejectionReason RejectionReason, version version.Version) *Product {
+	return &Product{
+		id:              id,
+		name:            name,
+		userID:          userID,
+		category:        category,
+		price:           price,
+		quantity:        quantity,
+		description:     description,
+		status:          status,
+		approveReason:   approveReason,
+		rejectionReason: rejectionReason,
+		version:         version,
+	}
+}
+
 // Create создаёт товар и порождает событие создания.
 func (p *Product) Create(name Name, userID UserID, category Category, price Price, quantity Quantity, description Description) {
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductCreated{

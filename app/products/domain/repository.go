@@ -24,7 +24,7 @@ type Repository interface {
 	Events(ctx context.Context, id ProductID) ([]EventRecord, error)
 	Pending(ctx context.Context, page uint64, limit uint64) ([]*Product, error)
 	Rejected(ctx context.Context) ([]*Product, error)
-	List(ctx context.Context, status Status, category Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
+	List(ctx context.Context, status Status, category Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*Product, error)
 	Search(ctx context.Context, query string) ([]*Product, error)
 	ModerationStats(ctx context.Context, dateFrom string, dateTo string) (created uint64, approved uint64, rejected uint64, err error)
 	Timestamps(ctx context.Context, id ProductID) (createdAt string, updatedAt string, err error)

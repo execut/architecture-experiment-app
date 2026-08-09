@@ -181,7 +181,7 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 
 // Pending возвращает товары, ожидающие модерации, с поддержкой пагинации.
 func (r *ProductRepository) Pending(ctx context.Context, page uint64, limit uint64) ([]*domain.Product, error) {
-	query := `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`
+	query := `SELECT ` + productSelectColumns + ` FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`
 	args := []interface{}{string(domain.StatusPending)}
 
 	if limit > 0 {
@@ -193,60 +193,21 @@ func (r *ProductRepository) Pending(ctx context.Context, page uint64, limit uint
 		query += fmt.Sprintf(" OFFSET $%d", len(args))
 	}
 
-	rows, err := r.pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var ids []domain.ProductID
-
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-
-		productID, err := domain.NewProductID(id)
-		if err != nil {
-			return nil, err
-		}
-
-		ids = append(ids, productID)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	products := make([]*domain.Product, 0, len(ids))
-	for _, id := range ids {
-		product, err := r.Load(ctx, id)
-		if errors.Is(err, domain.ErrProductNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-
-		products = append(products, product)
-	}
-
-	return products, nil
+	return r.queryProducts(ctx, query, args...)
 }
 
 // Rejected возвращает отклонённые товары.
 func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusRejected, "", 0, 0, "", "")
+	return r.listByStatus(ctx, domain.StatusRejected, "", 0, 0, "", "", "", "")
 }
 
 // List возвращает товары, опционально отфильтрованные и отсортированные.
-func (r *ProductRepository) List(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, status, category, priceFrom, priceTo, sortBy, sortOrder)
+func (r *ProductRepository) List(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, status, category, priceFrom, priceTo, sortBy, sortOrder, createdFrom, createdTo)
 }
 
-func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
-	query := `SELECT id FROM product`
+func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*domain.Product, error) {
+	query := `SELECT ` + productSelectColumns + ` FROM product`
 	var conditions []string
 	var args []interface{}
 
@@ -268,6 +229,16 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Stat
 	if priceTo > 0 {
 		args = append(args, priceTo)
 		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
+	}
+
+	if createdFrom != "" {
+		args = append(args, createdFrom)
+		conditions = append(conditions, fmt.Sprintf("created_at >= $%d", len(args)))
+	}
+
+	if createdTo != "" {
+		args = append(args, createdTo)
+		conditions = append(conditions, fmt.Sprintf("created_at <= $%d", len(args)))
 	}
 
 	if len(conditions) > 0 {
@@ -292,17 +263,24 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Stat
 
 	query += " ORDER BY " + orderBy
 
+	return r.queryProducts(ctx, query, args...)
+}
+
+// queryProducts выполняет запрос выборки id и восстанавливает товары из таблицы product.
+func (r *ProductRepository) queryProducts(ctx context.Context, query string, args ...interface{}) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var ids []domain.ProductID
+	var products []*domain.Product
 
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var id, name, userID, status, approveReason, rejectionReason, category, description string
+		var price, quantity uint64
+		var versionValue int
+		if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &category, &price, &quantity, &description, &versionValue); err != nil {
 			return nil, err
 		}
 
@@ -310,72 +288,39 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Stat
 		if err != nil {
 			return nil, err
 		}
-
-		ids = append(ids, productID)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	products := make([]*domain.Product, 0, len(ids))
-	for _, id := range ids {
-		product, err := r.Load(ctx, id)
-		if errors.Is(err, domain.ErrProductNotFound) {
-			continue
+		productName, err := domain.NewName(name)
+		if err != nil {
+			return nil, err
 		}
+		productUserID, err := domain.NewUserID(userID)
+		if err != nil {
+			return nil, err
+		}
+		ver, err := version.NewVersion(versionValue)
 		if err != nil {
 			return nil, err
 		}
 
-		products = append(products, product)
+		products = append(products, domain.RestoreProduct(
+			productID, productName, productUserID,
+			domain.Category(category), domain.NewPrice(price), domain.NewQuantity(quantity),
+			domain.Description(description), domain.Status(status),
+			domain.ApproveReason(approveReason), domain.RejectionReason(rejectionReason), ver,
+		))
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return products, nil
 }
 
+const productSelectColumns = `id, name, user_id, status, COALESCE(approve_reason,''), COALESCE(rejection_reason,''), category, price, quantity, description, version`
+
 // Search возвращает товары, название которых содержит переданную строку.
 func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at ASC, id ASC`, query)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var ids []domain.ProductID
-
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-
-		productID, err := domain.NewProductID(id)
-		if err != nil {
-			return nil, err
-		}
-
-		ids = append(ids, productID)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	products := make([]*domain.Product, 0, len(ids))
-	for _, id := range ids {
-		product, err := r.Load(ctx, id)
-		if errors.Is(err, domain.ErrProductNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-
-		products = append(products, product)
-	}
-
-	return products, nil
+	return r.queryProducts(ctx, `SELECT `+productSelectColumns+` FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at ASC, id ASC`, query)
 }
 
 // ModerationStats возвращает количество созданных, одобренных и отклонённых товаров за период.
