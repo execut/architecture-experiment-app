@@ -17,6 +17,7 @@ var ErrProductPriceRequired = errors.New("product price is required")
 var ErrProductQuantityRequired = errors.New("product quantity is required")
 var ErrProductNameTooLong = errors.New("product name too long")
 var ErrProductPriceExceeded = errors.New("product price exceeds maximum")
+var ErrSelfModeration = errors.New("cannot moderate own product")
 
 const maxProductPrice uint64 = 10_000_000
 
@@ -280,6 +281,10 @@ func (p *Product) Unblock() error {
 
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
+    if moderatorID == p.userID {
+        return ErrSelfModeration
+    }
+
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
     }
@@ -295,6 +300,10 @@ func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error
 
 // Reject — отклонение товара модератором с указанной причиной.
 func (p *Product) Reject(moderatorID UserID, reason ProductRejectionReason) error {
+    if moderatorID == p.userID {
+        return ErrSelfModeration
+    }
+
     if p.status == ProductStatusRejected {
         return ErrProductAlreadyRejected
     }

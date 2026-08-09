@@ -127,6 +127,26 @@ func TestProductApproveWhenAlreadyApprovedThenErrorAndNoEvent(t *testing.T) {
     require.Len(t, product.EventList(), 2)
 }
 
+func TestProductApproveWhenOwnProductThenError(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee", "", 0, 0, false, "")
+    require.NoError(t, err)
+
+    err = product.Approve(userID, domain.ProductApproveReasonModerator)
+
+    require.ErrorIs(t, err, domain.ErrSelfModeration)
+    require.Len(t, product.EventList(), 1)
+}
+
 func TestProductRejectWhenAlreadyRejectedThenErrorAndNoEvent(t *testing.T) {
     t.Parallel()
 
