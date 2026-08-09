@@ -679,6 +679,70 @@ func TestServiceUpdateProductQuantity_WhenValidParams_ThenRepositoryUpdateQuanti
     require.NoError(t, err)
 }
 
+func TestServiceBlockProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.BlockProduct(context.Background(), contract.BlockProduct{
+        ProductID:   "not-a-uuid",
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestServiceBlockProduct_WhenProductNotFound_ThenErrProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+    err = service.BlockProduct(context.Background(), contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceBlockProduct_WhenValidParams_ThenRepositoryBlockCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().Block(gomock.Any(), productID, 1).Return(nil)
+
+    err = service.BlockProduct(context.Background(), contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

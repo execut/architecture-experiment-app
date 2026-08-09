@@ -55,6 +55,20 @@ func (mr *MockProductRepositoryMockRecorder) Approve(ctx, productID, version, ap
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Approve", reflect.TypeOf((*MockProductRepository)(nil).Approve), ctx, productID, version, approveReason)
 }
 
+// Block mocks base method.
+func (m *MockProductRepository) Block(ctx context.Context, productID string, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Block", ctx, productID, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Block indicates an expected call of Block.
+func (mr *MockProductRepositoryMockRecorder) Block(ctx, productID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Block", reflect.TypeOf((*MockProductRepository)(nil).Block), ctx, productID, version)
+}
+
 // Create mocks base method.
 func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name, category string, price, quantity uint64, version int, status contract.ProductStatus, approveReason contract.ProductApproveReason) error {
 	m.ctrl.T.Helper()

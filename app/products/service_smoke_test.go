@@ -32,7 +32,6 @@ func TestServiceSmoke_StubMethods(t *testing.T) {
     ctx := context.Background()
     id := uuid.NewString()
 
-    require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
     require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
 }
 
