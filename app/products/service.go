@@ -320,7 +320,7 @@ func (s *Service) toContractProducts(products []domain.Product) []contract.Produ
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	products, err := s.repo.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder)
+	products, err := s.repo.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder, params.CreatedFrom, params.CreatedTo)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

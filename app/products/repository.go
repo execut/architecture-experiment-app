@@ -412,8 +412,8 @@ func (r *Repository) Rejected(ctx context.Context, page, limit uint64) ([]domain
 }
 
 // List возвращает товары, опционально фильтруя по статусу, категории,
-// диапазону цен и сортировке.
-func (r *Repository) List(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
+// диапазону цен, дате создания и сортировке.
+func (r *Repository) List(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder, createdFrom, createdTo string) ([]domain.Product, error) {
 	query := `SELECT id, name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product`
 	args := []interface{}{}
@@ -433,6 +433,14 @@ func (r *Repository) List(ctx context.Context, status, category string, priceFro
 	if priceTo > 0 {
 		conditions = append(conditions, fmt.Sprintf(`price <= $%d`, len(args)+1))
 		args = append(args, priceTo)
+	}
+	if createdFrom != "" {
+		conditions = append(conditions, fmt.Sprintf(`created_at >= $%d::timestamptz`, len(args)+1))
+		args = append(args, createdFrom)
+	}
+	if createdTo != "" {
+		conditions = append(conditions, fmt.Sprintf(`created_at <= $%d::timestamptz`, len(args)+1))
+		args = append(args, createdTo)
 	}
 	if len(conditions) > 0 {
 		query += ` WHERE ` + strings.Join(conditions, " AND ")

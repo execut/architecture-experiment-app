@@ -1313,6 +1313,30 @@ func TestPendingProductsPagination(t *testing.T) {
 	require.Len(t, products, 1)
 }
 
+func TestListProductsFilterByCreatedDate(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DateFilter"})
+	require.NoError(t, err)
+
+	products, err := service.ListProducts(ctx, contract.ListProducts{
+		CreatedFrom: "2099-01-01",
+		CreatedTo:   "2099-12-31",
+	})
+	require.NoError(t, err)
+	require.Empty(t, products)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {
