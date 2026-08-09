@@ -28,6 +28,8 @@ func (m *ErrorMapper) Map(err error) error {
         return contract.ErrProductAlreadyApproved
     case errors.Is(err, domain.ErrProductAlreadyRejected):
         return contract.ErrProductAlreadyRejected
+    case errors.Is(err, domain.ErrProductAlreadyDeleted):
+        return contract.ErrProductAlreadyDeleted
     default:
         return err
     }

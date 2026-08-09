@@ -11,6 +11,7 @@ var ErrProductNameRequired = errors.New("product name is required")
 var ErrProductNameNotChanged = errors.New("product name has not changed")
 var ErrProductAlreadyApproved = errors.New("product already approved")
 var ErrProductAlreadyRejected = errors.New("product already rejected")
+var ErrProductAlreadyDeleted = errors.New("product already deleted")
 
 var _ pevent.Entity = (*Product)(nil)
 
@@ -137,6 +138,10 @@ func normalizeName(name string) string {
 
 // Delete — удаление товара.
 func (p *Product) Delete() error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductDeleted{}))
 
     return nil
