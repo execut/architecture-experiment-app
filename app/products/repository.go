@@ -49,7 +49,22 @@ func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
 
 	entity.Restore(name, userID, category, description, price, quantity, status, approveReason, rejectionReason, createdAt, updatedAt, version)
 
+	rejectCount, err := r.countRejectEvents(ctx, entity.ID())
+	if err != nil {
+		return err
+	}
+	entity.SetRejectCount(rejectCount)
+
 	return nil
+}
+
+func (r *Repository) countRejectEvents(ctx context.Context, productID string) (int, error) {
+	var count int
+	err := r.pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM event WHERE entry_id = $1 AND event = 'product_rejected'`,
+		productID,
+	).Scan(&count)
+	return count, err
 }
 
 // Save сохраняет агрегат, разбирая накопленные бизнес-события, затем чистит

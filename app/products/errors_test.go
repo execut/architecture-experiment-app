@@ -70,6 +70,12 @@ func TestMapper(t *testing.T) {
 		require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
 	})
 
+	t.Run("when_second_reject_reason_too_short_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrSecondRejectReasonTooShort)
+
+		require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+	})
+
 	t.Run("when_already_exists_then_mapped", func(t *testing.T) {
 		err := mapper.Map(domain.ErrProductAlreadyExists)
 

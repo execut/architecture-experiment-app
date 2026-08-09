@@ -1663,6 +1663,63 @@ func TestAutoApproveNotAppliedForHighPrice(t *testing.T) {
 	})
 }
 
+func TestRejectAgain(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	t.Run("when_reject_again_short_reason_then_error", func(t *testing.T) {
+		productID := uuid.NewString()
+		userID := uuid.NewString()
+		moderatorID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, productID)
+		})
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShort"})
+		require.NoError(t, err)
+
+		err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Первое отклонение с причиной"})
+		require.NoError(t, err)
+
+		err = service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShortFixed"})
+		require.NoError(t, err)
+
+		err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Второе отклонение коротко"})
+
+		require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+	})
+
+	t.Run("when_reject_again_long_reason_then_rejected", func(t *testing.T) {
+		productID := uuid.NewString()
+		userID := uuid.NewString()
+		moderatorID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, productID)
+		})
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainFifty"})
+		require.NoError(t, err)
+
+		err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Первое отклонение с причиной"})
+		require.NoError(t, err)
+
+		err = service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainFiftyFixed"})
+		require.NoError(t, err)
+
+		longReason := "Причина отклонения должна содержать не менее пятидесяти символов."
+		err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: longReason})
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusRejected, product.Status)
+		require.Equal(t, contract.ProductRejectionReason(longReason), product.RejectionReason)
+	})
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

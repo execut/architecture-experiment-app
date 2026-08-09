@@ -199,6 +199,19 @@ func TestProductReject(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
 		require.Len(t, product.EventList(), 1, "короткая причина не должна добавлять событие")
 	})
+
+	t.Run("when_reject_again_with_short_reason_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
+		require.NoError(t, product.Reject(uuid.NewString(), "Первое отклонение с причиной"))
+		require.NoError(t, product.UpdateName("Fixed"))
+		product.SetRejectCount(1)
+
+		err = product.Reject(uuid.NewString(), "Второе отклонение коротко")
+
+		require.ErrorIs(t, err, domain.ErrSecondRejectReasonTooShort)
+	})
 }
 
 func TestProductApprove(t *testing.T) {

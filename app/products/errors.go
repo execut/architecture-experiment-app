@@ -37,6 +37,8 @@ func (m *Mapper) Map(err error) error {
 		return contract.ErrSelfModeration
 	case errors.Is(err, domain.ErrRejectReasonTooShort):
 		return contract.ErrRejectReasonTooShort
+	case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+		return contract.ErrSecondRejectReasonTooShort
 	case errors.Is(err, domain.ErrProductNameNotChanged):
 		return contract.ErrProductNameNotChanged
 	case errors.Is(err, domain.ErrProductAlreadyExists):

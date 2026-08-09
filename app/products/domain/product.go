@@ -17,27 +17,31 @@ const maxProductNameLength = 200
 const maxProductPrice = 10_000_000
 
 var (
-	ErrInvalidProductID        = errors.New("invalid product id")
-	ErrInvalidUserID           = errors.New("invalid user id")
-	ErrProductNameRequired     = errors.New("product name is required")
-	ErrProductNameNotChanged   = errors.New("product name has not changed")
-	ErrProductAlreadyExists    = errors.New("product already exists")
-	ErrProductNotFound         = errors.New("product not found")
-	ErrProductAlreadyChanged   = errors.New("product already changed by other request")
-	ErrProductAlreadyApproved  = errors.New("product already approved")
-	ErrProductAlreadyRejected  = errors.New("product already rejected")
-	ErrProductAlreadyDeleted   = errors.New("product already deleted")
-	ErrProductPriceRequired    = errors.New("product price is required")
-	ErrProductQuantityRequired = errors.New("product quantity is required")
-	ErrProductNameTooLong      = errors.New("product name too long")
-	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
-	ErrSelfModeration          = errors.New("cannot moderate own product")
-	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
-	ErrProductBlocked          = errors.New("product blocked")
+	ErrInvalidProductID           = errors.New("invalid product id")
+	ErrInvalidUserID              = errors.New("invalid user id")
+	ErrProductNameRequired        = errors.New("product name is required")
+	ErrProductNameNotChanged      = errors.New("product name has not changed")
+	ErrProductAlreadyExists       = errors.New("product already exists")
+	ErrProductNotFound            = errors.New("product not found")
+	ErrProductAlreadyChanged      = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved     = errors.New("product already approved")
+	ErrProductAlreadyRejected     = errors.New("product already rejected")
+	ErrProductAlreadyDeleted      = errors.New("product already deleted")
+	ErrProductPriceRequired       = errors.New("product price is required")
+	ErrProductQuantityRequired    = errors.New("product quantity is required")
+	ErrProductNameTooLong         = errors.New("product name too long")
+	ErrProductPriceExceeded       = errors.New("product price exceeds maximum")
+	ErrSelfModeration             = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort       = errors.New("reject reason must be at least 10 characters")
+	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+	ErrProductBlocked             = errors.New("product blocked")
 )
 
-// minRejectReasonLength — минимальная длина причины отклонения.
+// minRejectReasonLength — минимальная длина причины первого отклонения.
 const minRejectReasonLength = 10
+
+// secondMinRejectReasonLength — минимальная длина причины повторного отклонения.
+const secondMinRejectReasonLength = 50
 
 // Product — агрегат товара. Создание и изменение состояния производится
 // только через события (бизнес-события).
@@ -55,6 +59,7 @@ type Product struct {
 	moderatorID     string
 	reason          string
 	idempotencyKey  string
+	rejectCount     int
 	createdAt       string
 	updatedAt       string
 	version         int64
@@ -272,6 +277,11 @@ func (p *Product) IdempotencyKey() string {
 	return p.idempotencyKey
 }
 
+// SetRejectCount устанавливает количество предыдущих отклонений товара.
+func (p *Product) SetRejectCount(count int) {
+	p.rejectCount = count
+}
+
 func (p *Product) ModeratorID() string {
 	return p.moderatorID
 }
@@ -319,6 +329,10 @@ func (p *Product) Reject(moderatorID, reason string) error {
 	}
 	if reason == "" {
 		reason = "Moderator"
+	} else if p.rejectCount > 0 {
+		if len(reason) < secondMinRejectReasonLength {
+			return ErrSecondRejectReasonTooShort
+		}
 	} else if len(reason) < minRejectReasonLength {
 		return ErrRejectReasonTooShort
 	}
@@ -327,6 +341,7 @@ func (p *Product) Reject(moderatorID, reason string) error {
 	}
 
 	p.moderatorID = moderatorID
+	p.rejectCount++
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
 		ModeratorID: moderatorID,
