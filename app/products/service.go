@@ -208,6 +208,19 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductAlreadyChanged
     }
 
+    updatedPayload, err := json.Marshal(map[string]string{"name": newName})
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductUpdated, string(updatedPayload))
+    if err != nil {
+        return err
+    }
+
     if err := tx.Commit(ctx); err != nil {
         return err
     }
@@ -236,12 +249,13 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
+    var currentName string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT version
+        SELECT name, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentVersion)
+    `, parsedProductID).Scan(&currentName, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -274,6 +288,23 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyChanged
     }
 
+    approvedPayload, err := json.Marshal(map[string]string{
+        "name":           currentName,
+        "moderator_id":   params.ModeratorID,
+        "approve_reason": string(contract.ProductApproveReasonModerator),
+    })
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductApproved, string(approvedPayload))
+    if err != nil {
+        return err
+    }
+
     if err := tx.Commit(ctx); err != nil {
         return err
     }
@@ -294,12 +325,13 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return err
     }
 
+    var currentName string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT version
+        SELECT name, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentVersion)
+    `, parsedProductID).Scan(&currentName, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -330,6 +362,23 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    rejectedPayload, err := json.Marshal(map[string]string{
+        "name":             currentName,
+        "moderator_id":     params.ModeratorID,
+        "rejection_reason": string(contract.ProductRejectionReasonModerator),
+    })
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductRejected, string(rejectedPayload))
+    if err != nil {
+        return err
     }
 
     if err := tx.Commit(ctx); err != nil {

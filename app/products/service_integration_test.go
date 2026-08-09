@@ -31,9 +31,12 @@ func TestProductLifecycle(t *testing.T) {
 
     productID := uuid.NewString()
     userID := uuid.NewString()
+    moderatorID := uuid.NewString()
     productName := "Coffee"
+    updatedName := "Tea"
 
     t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
         _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
     })
 
@@ -83,8 +86,6 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("update", func(t *testing.T) {
-        updatedName := "Tea"
-
         err := svc.UpdateProduct(ctx, contract.UpdateProduct{
             ProductID: productID,
             UserID:    userID,
@@ -108,8 +109,6 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("approve", func(t *testing.T) {
-        moderatorID := uuid.NewString()
-
         err := svc.ApproveProduct(ctx, contract.ApproveProduct{
             ProductID:   productID,
             ModeratorID: moderatorID,
@@ -131,8 +130,6 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("reject", func(t *testing.T) {
-        moderatorID := uuid.NewString()
-
         err := svc.RejectProduct(ctx, contract.RejectProduct{
             ProductID:   productID,
             ModeratorID: moderatorID,
@@ -151,6 +148,38 @@ func TestProductLifecycle(t *testing.T) {
             ModeratorID: uuid.NewString(),
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("history", func(t *testing.T) {
+        history, err := svc.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Len(t, history, 4)
+        for i := range history {
+            require.NotEmpty(t, history[i].ID)
+            history[i].ID = ""
+        }
+        require.Equal(t, []contract.ProductHistoryRow{
+            {
+                Event: contract.EventProductCreated,
+                Name:  productName,
+            },
+            {
+                Event: contract.EventProductUpdated,
+                Name:  updatedName,
+            },
+            {
+                Event:         contract.EventProductApproved,
+                ModeratorID:   moderatorID,
+                Name:          updatedName,
+                ApproveReason: contract.ProductApproveReasonModerator,
+            },
+            {
+                Event:           contract.EventProductRejected,
+                ModeratorID:     moderatorID,
+                Name:            updatedName,
+                RejectionReason: contract.ProductRejectionReasonModerator,
+            },
+        }, history)
     })
 }
 
