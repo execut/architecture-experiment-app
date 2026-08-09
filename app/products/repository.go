@@ -30,14 +30,15 @@ func newProductRepository(ctx context.Context, databaseURL string) (*productRepo
 func (r *productRepository) Create(
     ctx context.Context,
     productID, userID, name, category string,
+    price uint64,
     version int,
     status contract.ProductStatus,
     approveReason contract.ProductApproveReason,
 ) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, user_id, name, category, status, approve_reason, version)
-         VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)`,
-        productID, userID, name, category, status, approveReason, version,
+        `INSERT INTO product (id, user_id, name, category, price, status, approve_reason, version)
+         VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8)`,
+        productID, userID, name, category, price, status, approveReason, version,
     )
     if err != nil {
         var pgErr *pgconn.PgError
@@ -118,11 +119,11 @@ func (r *productRepository) Get(ctx context.Context, productID string) (contract
 
     err := r.pool.QueryRow(ctx,
         `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),
-            COALESCE(category, ''), version
+            COALESCE(category, ''), price, version
          FROM product WHERE id = $1`,
         productID,
     ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status,
-        &product.ApproveReason, &product.RejectionReason, &product.Category, &version)
+        &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.Product{}, 0, contract.ErrProductNotFound
@@ -136,7 +137,8 @@ func (r *productRepository) Get(ctx context.Context, productID string) (contract
 
 func (r *productRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),
+            COALESCE(category, ''), price
          FROM product WHERE status = $1`,
         string(status),
     )
@@ -151,7 +153,7 @@ func (r *productRepository) ListByStatus(ctx context.Context, status contract.Pr
         var product contract.Product
 
         if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status,
-            &product.ApproveReason, &product.RejectionReason); err != nil {
+            &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price); err != nil {
             return nil, err
         }
 
