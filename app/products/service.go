@@ -331,18 +331,23 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
 
     var currentName string
+    var currentStatus string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT name, version
+        SELECT name, status, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentName, &currentVersion)
+    `, parsedProductID).Scan(&currentName, &currentStatus, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
         }
 
         return err
+    }
+
+    if currentStatus == string(contract.ProductStatusRejected) {
+        return contract.ErrProductAlreadyRejected
     }
 
     tx, err := s.pool.Begin(ctx)
