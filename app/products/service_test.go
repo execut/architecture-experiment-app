@@ -440,6 +440,42 @@ func TestServiceApproveProduct(t *testing.T) {
     })
 }
 
+func TestServiceApproveProductCustomReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_approve_product_with_custom_reason_then_reason_saved", func(t *testing.T) {
+        customReason := "All looks good"
+
+        err := service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+            Reason:      customReason,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReason(customReason), product.ApproveReason)
+    })
+}
+
 func TestServiceRejectProduct(t *testing.T) {
     t.Parallel()
 

@@ -206,9 +206,14 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
+    approveReason := contract.ProductApproveReason(params.Reason)
+    if approveReason == "" {
+        approveReason = contract.ProductApproveReasonModerator
+    }
+
     tag, err := tx.Exec(ctx,
         `UPDATE product SET status = 'approved', approve_reason = $1 WHERE id = $2`,
-        contract.ProductApproveReasonModerator, params.ProductID,
+        approveReason, params.ProductID,
     )
     if err != nil {
         return err
@@ -223,7 +228,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         map[string]any{
             "name":           name,
             "moderator_id":   params.ModeratorID,
-            "approve_reason": contract.ProductApproveReasonModerator,
+            "approve_reason": approveReason,
         },
     ); err != nil {
         return err
