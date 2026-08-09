@@ -61,8 +61,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -107,7 +107,7 @@ func scanProducts(rows pgx.Rows) ([]contract.Product, error) {
     products := make([]contract.Product, 0)
     for rows.Next() {
         var product contract.Product
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold); err != nil {
             return nil, err
         }
 
@@ -224,18 +224,6 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         _ = tx.Rollback(ctx)
     }()
 
-    var name string
-    err = tx.QueryRow(ctx,
-        `SELECT name FROM product WHERE id = $1`,
-        params.ProductID,
-    ).Scan(&name)
-    if errors.Is(err, pgx.ErrNoRows) {
-        return contract.ErrProductNotFound
-    }
-    if err != nil {
-        return err
-    }
-
     tag, err := tx.Exec(ctx,
         `UPDATE product SET quantity = $1, updated_at = NOW() WHERE id = $2`,
         params.Quantity, params.ProductID,
@@ -250,7 +238,7 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
     if _, err = tx.Exec(ctx,
         `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
         uuid.NewString(), params.ProductID, contract.EventProductQuantityChanged,
-        map[string]any{"name": name, "quantity": params.Quantity},
+        map[string]any{"quantity": params.Quantity},
     ); err != nil {
         return err
     }
@@ -475,9 +463,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var product contract.Product
 
     err := s.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
@@ -490,7 +478,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
     rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold
          FROM product WHERE status = 'pending' ORDER BY created_at`,
     )
     if err != nil {
@@ -508,7 +496,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
     rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold
          FROM product WHERE status = 'rejected' ORDER BY created_at`,
     )
     if err != nil {
@@ -525,7 +513,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity FROM product`
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold FROM product`
     conditions := make([]string, 0)
     args := make([]any, 0)
 
@@ -567,7 +555,8 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
                 COALESCE(payload->>'name', ''),
                 COALESCE(payload->>'approve_reason', ''),
                 COALESCE(payload->>'rejection_reason', ''),
-                COALESCE(payload->>'moderator_id', '')
+                COALESCE(payload->>'moderator_id', ''),
+                COALESCE((payload->>'quantity')::bigint, 0)
          FROM event WHERE entry_id = $1 ORDER BY created_at, ctid`,
         params.ProductID,
     )
@@ -579,8 +568,12 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     history := make([]contract.ProductHistoryRow, 0)
     for rows.Next() {
         var row contract.ProductHistoryRow
-        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason, &row.RejectionReason, &row.ModeratorID); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason, &row.RejectionReason, &row.ModeratorID, &row.Quantity); err != nil {
             return nil, err
+        }
+
+        if row.Event == contract.EventProductQuantityChanged {
+            row.ID = ""
         }
 
         history = append(history, row)

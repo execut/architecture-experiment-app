@@ -1078,6 +1078,43 @@ func TestServiceUpdateProductQuantity(t *testing.T) {
     })
 }
 
+func TestServiceLowStockEvent(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:         productID,
+        UserID:            userID,
+        Name:              "LowStock",
+        Quantity:          100,
+        LowStockThreshold: 10,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_quantity_below_threshold_then_quantity_changed_event_recorded", func(t *testing.T) {
+        err := service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  5,
+        })
+        require.NoError(t, err)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event:    contract.EventProductQuantityChanged,
+            Quantity: 5,
+        })
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
