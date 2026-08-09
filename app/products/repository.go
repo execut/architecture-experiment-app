@@ -91,8 +91,8 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) insert(ctx context.Context, product *domain.Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, category, price, quantity, status, approve_reason, rejection_reason, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        INSERT INTO product (id, name, user_id, category, price, quantity, status, approve_reason, rejection_reason, description, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         product.ID().String(),
         product.Name(),
         product.UserID().String(),
@@ -102,6 +102,7 @@ func (r *ProductRepository) insert(ctx context.Context, product *domain.Product)
         string(product.Status()),
         string(product.ApproveReason()),
         string(product.RejectionReason()),
+        product.Description(),
         product.Version(),
     )
     if err != nil {
@@ -266,6 +267,7 @@ func mapHistoryEvent(eventID string, eventName string, payload []byte) (domain.P
 func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) error {
     var name string
     var category string
+    var description string
     var userID string
     var status string
     var approveReason string
@@ -275,11 +277,11 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
     var version int64
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, version
+        SELECT name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, description, version
         FROM product
         WHERE id = $1`,
         product.ID().String(),
-    ).Scan(&name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &quantity, &version)
+    ).Scan(&name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &quantity, &description, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -293,11 +295,12 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
     }
 
     product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductCreated{
-        UserID:   uid,
-        Name:     name,
-        Category: category,
-        Price:    price,
-        Quantity: quantity,
+        UserID:      uid,
+        Name:        name,
+        Category:    category,
+        Description: description,
+        Price:       price,
+        Quantity:    quantity,
     }))
 
     switch domain.ProductStatus(status) {
@@ -334,7 +337,7 @@ func (r *ProductRepository) ListProducts(ctx context.Context, status domain.Prod
 
 func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, version
+        SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, description, version
         FROM product
         WHERE name ILIKE $1`, "%"+query+"%")
     if err != nil {
@@ -362,7 +365,7 @@ func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([
 
 func (r *ProductRepository) queryProducts(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
     query := `
-        SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, version
+        SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, description, version
         FROM product`
     var conds []string
     var args []interface{}
@@ -420,12 +423,12 @@ func (r *ProductRepository) queryProducts(ctx context.Context, status string, ca
 }
 
 func scanProductRow(row pgx.Row) (*domain.Product, error) {
-    var id, name, category, userID, status, approveReason, rejectionReason string
+    var id, name, category, description, userID, status, approveReason, rejectionReason string
     var price uint64
     var quantity uint64
     var version int64
 
-    if err := row.Scan(&id, &name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &quantity, &version); err != nil {
+    if err := row.Scan(&id, &name, &category, &userID, &status, &approveReason, &rejectionReason, &price, &quantity, &description, &version); err != nil {
         return nil, err
     }
 
@@ -441,11 +444,12 @@ func scanProductRow(row pgx.Row) (*domain.Product, error) {
 
     product := domain.NewProduct(pid)
     product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductCreated{
-        UserID:   uid,
-        Name:     name,
-        Category: category,
-        Price:    price,
-        Quantity: quantity,
+        UserID:      uid,
+        Name:        name,
+        Category:    category,
+        Description: description,
+        Price:       price,
+        Quantity:    quantity,
     }))
 
     switch domain.ProductStatus(status) {

@@ -56,6 +56,7 @@ type Product struct {
     userID          UserID
     name            string
     category        string
+    description     string
     price           uint64
     quantity        uint64
     status          ProductStatus
@@ -89,6 +90,10 @@ func (p *Product) Category() string {
     return p.category
 }
 
+func (p *Product) Description() string {
+    return p.description
+}
+
 func (p *Product) Price() uint64 {
     return p.price
 }
@@ -113,8 +118,8 @@ func (p *Product) Version() int64 {
     return p.version
 }
 
-// Create — создание товара с указанным идентификатором пользователя, названием, категорией, ценой и количеством.
-func (p *Product) Create(userID UserID, name string, category string, price uint64, quantity uint64, requirePriceQuantity bool) error {
+// Create — создание товара с указанным идентификатором пользователя, названием, категорией, ценой, количеством и описанием.
+func (p *Product) Create(userID UserID, name string, category string, price uint64, quantity uint64, requirePriceQuantity bool, description string) error {
     name = normalizeName(name)
     category = normalizeName(category)
 
@@ -136,11 +141,12 @@ func (p *Product) Create(userID UserID, name string, category string, price uint
     }
 
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductCreated{
-        UserID:   userID,
-        Name:     name,
-        Category: category,
-        Price:    price,
-        Quantity: quantity,
+        UserID:      userID,
+        Name:        name,
+        Category:    category,
+        Price:       price,
+        Quantity:    quantity,
+        Description: description,
     }))
 
     if name == autoApproveNameCat || name == autoApproveNameDog {
@@ -274,6 +280,7 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.userID = payload.UserID
         p.name = payload.Name
         p.category = payload.Category
+        p.description = payload.Description
         p.price = payload.Price
         p.quantity = payload.Quantity
         p.status = ProductStatusPending
