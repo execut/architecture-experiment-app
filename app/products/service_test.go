@@ -1335,3 +1335,101 @@ func TestService_BlockProduct(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_UnblockProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_invalid_product_id_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.UnblockProduct(context.Background(), contract.UnblockProduct{
+            ProductID:   "not-a-uuid",
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
+    t.Run("when_product_not_found_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+        err := s.UnblockProduct(context.Background(), contract.UnblockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_product_not_blocked_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+
+        err := s.UnblockProduct(context.Background(), contract.UnblockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotBlocked)
+    })
+
+    t.Run("when_unblock_conflict_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusBlocked}, 1, nil)
+        repo.EXPECT().Unblock(gomock.Any(), productID, 1).Return(contract.ErrProductAlreadyChanged)
+
+        err := s.UnblockProduct(context.Background(), contract.UnblockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
+    })
+
+    t.Run("when_product_unblocked_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusBlocked}, 1, nil)
+        repo.EXPECT().Unblock(gomock.Any(), productID, 1).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.UnblockProduct(context.Background(), contract.UnblockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+    })
+}

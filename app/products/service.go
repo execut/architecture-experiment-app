@@ -339,7 +339,32 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.ModeratorID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    product, version, err := s.productRepository.GetWithVersion(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    if product.Status != contract.ProductStatusBlocked {
+        return contract.ErrProductNotBlocked
+    }
+
+    err = s.productRepository.Unblock(ctx, params.ProductID, version)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
+        Type:    contract.EventProductUnblocked,
+        Payload: contract.ProductEventPayload{ModeratorID: params.ModeratorID},
+    })
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

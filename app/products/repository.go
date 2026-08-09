@@ -33,6 +33,7 @@ type ProductRepository interface {
     Delete(ctx context.Context, productID string, version int) error
     Restore(ctx context.Context, productID string, version int) error
     Block(ctx context.Context, productID string, version int) error
+    Unblock(ctx context.Context, productID string, version int) error
 }
 
 var _ ProductRepository = (*postgresProductRepository)(nil)
@@ -373,6 +374,26 @@ func (r *postgresProductRepository) Block(ctx context.Context, productID string,
         SET status = $1, blocked_at = NOW(), version = version + 1, updated_at = NOW()
         WHERE id = $2 AND version = $3`,
         contract.ProductStatusBlocked, productID, version)
+
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
+// Unblock возвращает заблокированный товар в статус pending (повторная модерация).
+// Обновление выполняется с проверкой версии (оптимистичная блокировка).
+func (r *postgresProductRepository) Unblock(ctx context.Context, productID string, version int) error {
+    tag, err := r.pool.Exec(ctx, `
+        UPDATE product
+        SET status = $1, blocked_at = NULL, version = version + 1, updated_at = NOW()
+        WHERE id = $2 AND version = $3`,
+        contract.ProductStatusPending, productID, version)
 
     if err != nil {
         return err

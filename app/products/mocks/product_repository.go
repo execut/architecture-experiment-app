@@ -230,6 +230,20 @@ func (mr *MockProductRepositoryMockRecorder) Restore(ctx, productID, version any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Restore", reflect.TypeOf((*MockProductRepository)(nil).Restore), ctx, productID, version)
 }
 
+// Unblock mocks base method.
+func (m *MockProductRepository) Unblock(ctx context.Context, productID string, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Unblock", ctx, productID, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Unblock indicates an expected call of Unblock.
+func (mr *MockProductRepositoryMockRecorder) Unblock(ctx, productID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unblock", reflect.TypeOf((*MockProductRepository)(nil).Unblock), ctx, productID, version)
+}
+
 // UpdateName mocks base method.
 func (m *MockProductRepository) UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error {
 	m.ctrl.T.Helper()

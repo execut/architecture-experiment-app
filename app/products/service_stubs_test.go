@@ -17,14 +17,6 @@ func TestService_StubMethods(t *testing.T) {
     s := &Service{}
     ctx := context.Background()
 
-    t.Run("when_unblock_product_then_no_error", func(t *testing.T) {
-        t.Parallel()
-
-        err := s.UnblockProduct(ctx, contract.UnblockProduct{})
-
-        require.NoError(t, err)
-    })
-
     t.Run("when_search_products_then_no_error", func(t *testing.T) {
         t.Parallel()
 
