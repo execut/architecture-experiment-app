@@ -1354,6 +1354,31 @@ func TestServiceBlockProduct_WhenProductDeleted_ThenErrProductAlreadyDeleted(t *
     require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
 }
 
+func TestServiceDeleteProduct_WhenProductBlocked_ThenErrProductBlocked(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusBlocked,
+    }, 1, nil)
+
+    err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductBlocked)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

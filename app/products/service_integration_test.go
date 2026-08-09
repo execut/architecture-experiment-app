@@ -1369,14 +1369,14 @@ func TestServiceSearchProductsInDescription_Lifecycle(t *testing.T) {
     })
 
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
-        ProductID: pid, UserID: userID, Name: "SearchDesc1", Description: "UniqSearchXYZ unique",
+        ProductID: pid, UserID: userID, Name: "SearchDesc1", Description: "UniqSearchXYZabc",
     }))
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
         ProductID: otherPid, UserID: userID, Name: "OtherProduct1", Description: "Some other description",
     }))
 
     products, err := service.SearchProducts(ctx, contract.SearchProducts{
-        Query:    "uniqsearchxyz",
+        Query:    "uniqsearchxyzabc",
         SearchIn: "description",
     })
 
@@ -1402,13 +1402,13 @@ func TestServiceSearchCaseInsensitive_Lifecycle(t *testing.T) {
     })
 
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
-        ProductID: pid, UserID: userID, Name: "UniqCaseSensitiveX",
+        ProductID: pid, UserID: userID, Name: "ZxqCaseInsensitive",
     }))
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
         ProductID: otherPid, UserID: userID, Name: "OtherProduct",
     }))
 
-    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "uniqcasesensitivex"})
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "zxqcaseinsensitive"})
 
     require.NoError(t, err)
     require.Len(t, products, 1)
