@@ -318,9 +318,17 @@ func (r *ProductRepository) queryProducts(ctx context.Context, query string, arg
 
 const productSelectColumns = `id, name, user_id, status, COALESCE(approve_reason,''), COALESCE(rejection_reason,''), category, price, quantity, description, version`
 
-// Search возвращает товары, название которых содержит переданную строку.
-func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
-	return r.queryProducts(ctx, `SELECT `+productSelectColumns+` FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at ASC, id ASC`, query)
+// Search возвращает товары, название или описание которых содержит переданную строку.
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]*domain.Product, error) {
+	condition := "name ILIKE '%' || $1 || '%'"
+	switch searchIn {
+	case "description":
+		condition = "description ILIKE '%' || $1 || '%'"
+	case "all":
+		condition = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+	}
+
+	return r.queryProducts(ctx, `SELECT `+productSelectColumns+` FROM product WHERE `+condition+` ORDER BY created_at ASC, id ASC`, query)
 }
 
 // ModerationStats возвращает количество созданных, одобренных и отклонённых товаров за период.
