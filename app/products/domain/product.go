@@ -20,6 +20,7 @@ var ErrProductNameTooLong = errors.New("product name too long")
 var ErrProductPriceExceeded = errors.New("product price exceeds maximum")
 var ErrSelfModeration = errors.New("cannot moderate own product")
 var ErrRejectReasonTooShort = errors.New("reject reason must be at least 10 characters")
+var ErrProductBlocked = errors.New("product blocked")
 
 const maxProductPrice uint64 = 10_000_000
 
@@ -241,6 +242,10 @@ func validateName(name string) error {
 func (p *Product) Delete(reason string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
+    }
+
+    if p.status == ProductStatusBlocked {
+        return ErrProductBlocked
     }
 
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductDeleted{
