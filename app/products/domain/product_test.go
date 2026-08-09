@@ -101,8 +101,9 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("change_price", func(t *testing.T) {
-        product.ChangePrice(2500)
+        err := product.ChangePrice(2500)
 
+        require.NoError(t, err)
         require.Equal(t, uint64(2500), product.Price())
     })
 
@@ -390,6 +391,27 @@ func TestProductNameTooLong(t *testing.T) {
         _, err = domain.NewProduct(productID, userID, longName, "", "", 0, 0, false)
 
         require.ErrorIs(t, err, domain.ErrProductNameTooLong)
+    })
+}
+
+func TestProductPriceExceeded(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_change_price_exceeds_max_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Coffee", "", "", 100, 0, false)
+        require.NoError(t, err)
+
+        err = product.ChangePrice(10_000_001)
+
+        require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
     })
 }
 

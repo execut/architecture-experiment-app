@@ -861,6 +861,24 @@ func TestUpdateProductExtendedFields(t *testing.T) {
     require.Equal(t, uint64(2500), product.Price)
 }
 
+func TestUpdateProductPriceExceedsMax(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "PriceCap"}))
+
+    err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     10_000_001,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

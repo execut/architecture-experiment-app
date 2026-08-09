@@ -92,7 +92,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         product.ChangeCategory(*params.NewCategory)
     }
     if params.NewPrice != nil {
-        product.ChangePrice(*params.NewPrice)
+        err = product.ChangePrice(*params.NewPrice)
+        if err != nil {
+            return s.mapper.Map(err)
+        }
     }
     if params.NewQuantity != nil {
         product.ChangeQuantity(*params.NewQuantity)
@@ -130,7 +133,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return s.mapper.Map(err)
     }
 
-    product.ChangePrice(params.Price)
+    err = product.ChangePrice(params.Price)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
 
     events := []domain.ProductHistoryRow{
         {

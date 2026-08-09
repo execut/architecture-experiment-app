@@ -120,6 +120,14 @@ func TestMapper(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNameTooLong)
     })
 
+    t.Run("when_product_price_exceeded_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := m.Map(domain.ErrProductPriceExceeded)
+
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
+
     t.Run("when_unknown_error_then_passthrough", func(t *testing.T) {
         t.Parallel()
 

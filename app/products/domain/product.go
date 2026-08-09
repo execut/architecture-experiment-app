@@ -18,7 +18,10 @@ var (
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
+    ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 )
+
+const maxProductPrice = 10_000_000
 
 type ProductStatus string
 
@@ -65,6 +68,9 @@ func NewProduct(id ProductID, userID UserID, name string, category string, descr
     }
     if utf8.RuneCountInString(name) > 200 {
         return nil, ErrProductNameTooLong
+    }
+    if price > maxProductPrice {
+        return nil, ErrProductPriceExceeded
     }
     if requirePriceQuantity {
         if price == 0 {
@@ -189,8 +195,14 @@ func (p *Product) Reject(moderatorID string, reason string) error {
     return nil
 }
 
-func (p *Product) ChangePrice(price uint64) {
+func (p *Product) ChangePrice(price uint64) error {
+    if price > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.price = price
+
+    return nil
 }
 
 func (p *Product) ChangeQuantity(quantity uint64) {
