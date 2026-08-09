@@ -1373,6 +1373,48 @@ func TestProductServiceBlockDeleted(t *testing.T) {
 	})
 }
 
+func TestProductServiceDeleteWithReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_delete_with_reason_then_reason_in_history", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DeleteReason"})
+		require.NoError(t, err)
+
+		err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID, Reason: "No longer needed"})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusDeleted, product.Status)
+
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Len(t, history, 2)
+		require.Equal(t, contract.EventProductDeleted, history[1].Event)
+		require.Equal(t, "No longer needed", history[1].Reason)
+	})
+}
+
 func TestProductServiceSearch(t *testing.T) {
 	t.Parallel()
 

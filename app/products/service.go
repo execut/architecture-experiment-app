@@ -234,7 +234,7 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 		return s.mapper.Map(err)
 	}
 
-	if err := product.Delete(); err != nil {
+	if err := product.Delete(params.Reason); err != nil {
 		return s.mapper.Map(err)
 	}
 
@@ -466,6 +466,7 @@ func mapHistoryRow(event businessevents.Event) contract.ProductHistoryRow {
 	case domain.EventProductDeleted:
 		row.Event = contract.EventProductDeleted
 		row.Name = payload.Name.String()
+		row.Reason = payload.Reason
 	case domain.EventProductRestored:
 		row.Event = contract.EventProductRestored
 		row.Name = payload.Name.String()

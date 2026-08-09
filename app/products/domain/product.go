@@ -165,13 +165,14 @@ func IsAutoApprovable(name Name) bool {
 }
 
 // Delete удаляет товар и порождает событие удаления.
-func (p *Product) Delete() error {
+func (p *Product) Delete(reason string) error {
 	if p.status == StatusDeleted {
 		return ErrProductAlreadyDeleted
 	}
 
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductDeleted{
-		Name: p.name,
+		Name:   p.name,
+		Reason: reason,
 	}))
 
 	return nil
