@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -39,6 +40,7 @@ var (
 	ErrRejectReasonTooShort       = errors.New("reject reason must be at least 10 characters")
 	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 	ErrProductBlocked             = errors.New("product blocked")
+	ErrProductCannotBeApproved    = errors.New("product cannot be approved")
 )
 
 // minRejectReasonLength — минимальная длина причины первого отклонения.
@@ -108,6 +110,26 @@ func (p *Product) Create(userID, name, category, description string, price, quan
 		Price:          price,
 		Quantity:       quantity,
 		IdempotencyKey: idempotencyKey,
+	}))
+
+	if containsFraudulentKeyword(description) {
+		return p.autoReject()
+	}
+
+	return nil
+}
+
+// containsFraudulentKeyword проверяет, содержит ли описание мошеннические
+// ключевые слова.
+func containsFraudulentKeyword(description string) bool {
+	lower := strings.ToLower(description)
+	return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
+}
+
+// autoReject автоматически отклоняет товар.
+func (p *Product) autoReject() error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductRejected{
+		Reason: "Auto",
 	}))
 
 	return nil
@@ -194,6 +216,10 @@ func (p *Product) Update(name string, category *string, price *uint64, quantity 
 		Price:       newPrice,
 		Quantity:    newQuantity,
 	}))
+
+	if containsFraudulentKeyword(newDescription) {
+		return p.autoReject()
+	}
 
 	return nil
 }
@@ -375,6 +401,9 @@ func (p *Product) Reject(moderatorID, reason string) error {
 func (p *Product) Approve(moderatorID, reason string) error {
 	if p.status == "approved" {
 		return ErrProductAlreadyApproved
+	}
+	if p.status == "rejected" && p.rejectionReason == "Auto" {
+		return ErrProductCannotBeApproved
 	}
 	if p.userID == moderatorID {
 		return ErrSelfModeration

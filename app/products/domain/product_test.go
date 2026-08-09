@@ -251,6 +251,42 @@ func TestProductApprove(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrSelfModeration)
 		require.Len(t, product.EventList(), 1, "самоодобрение не должно добавлять событие")
 	})
+
+	t.Run("when_create_with_fraudulent_description_then_auto_rejected", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+
+		err = product.Create(uuid.NewString(), testProductName, "", "Получите подарок бесплатно", 0, 0, false, "")
+
+		require.NoError(t, err)
+		require.Equal(t, "rejected", product.Status())
+		require.Equal(t, "Auto", product.RejectionReason())
+	})
+
+	t.Run("when_approve_auto_rejected_product_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "Товар бесплатно", 0, 0, false, ""))
+
+		err = product.Approve(uuid.NewString(), "Moderator")
+
+		require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+	})
+
+	t.Run("when_update_description_with_fraudulent_keyword_then_auto_rejected", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
+		require.NoError(t, product.Approve(uuid.NewString(), "Moderator"))
+		require.Equal(t, "approved", product.Status())
+
+		desc := "бесплатно"
+		err = product.Update("", nil, nil, nil, &desc)
+
+		require.NoError(t, err)
+		require.Equal(t, "rejected", product.Status())
+		require.Equal(t, "Auto", product.RejectionReason())
+	})
 }
 
 func TestProductDelete(t *testing.T) {

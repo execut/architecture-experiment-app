@@ -1749,6 +1749,56 @@ func TestUpdatePriceOver30PercentReturnsToModeration(t *testing.T) {
 	require.Empty(t, product.ApproveReason)
 }
 
+func TestAutoRejectFraudulentDescription(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	t.Run("when_create_with_free_keyword_then_auto_rejected", func(t *testing.T) {
+		productID := uuid.NewString()
+		userID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, productID)
+		})
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{
+			ProductID:   productID,
+			UserID:      userID,
+			Name:        "FreeKeyword",
+			Description: "Получите подарок бесплатно при покупке",
+		})
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusRejected, product.Status)
+		require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+	})
+
+	t.Run("when_approve_auto_rejected_then_error", func(t *testing.T) {
+		productID := uuid.NewString()
+		userID := uuid.NewString()
+		moderatorID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, productID)
+		})
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{
+			ProductID:   productID,
+			UserID:      userID,
+			Name:        "NoManualApprove",
+			Description: "Товар бесплатно",
+		})
+		require.NoError(t, err)
+
+		err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+
+		require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+	})
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {
