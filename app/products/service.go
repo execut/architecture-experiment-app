@@ -593,6 +593,16 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
     }
 
+    if params.PriceFrom > 0 {
+        args = append(args, params.PriceFrom)
+        conditions = append(conditions, fmt.Sprintf("price >= $%d", len(args)))
+    }
+
+    if params.PriceTo > 0 {
+        args = append(args, params.PriceTo)
+        conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
+    }
+
     if len(conditions) > 0 {
         query += " WHERE " + strings.Join(conditions, " AND ")
     }
