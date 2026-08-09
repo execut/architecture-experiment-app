@@ -924,6 +924,12 @@ func TestServiceListProducts(t *testing.T) {
         require.Contains(t, approved, contract.Product{ID: approvedProductID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
         require.NotContains(t, approved, contract.Product{ID: pendingProductID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
     })
+
+    t.Run("when_list_products_without_filters_then_all_returned", func(t *testing.T) {
+        products, err := service.ListProducts(ctx, contract.ListProducts{})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    })
 }
 
 func TestServiceCreateProductCategory(t *testing.T) {
@@ -1313,6 +1319,31 @@ func TestServiceUnblockProduct(t *testing.T) {
     })
 }
 
+func TestServiceSearchProducts(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    productID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "UniqueSearchName",
+    })
+    require.NoError(t, err)
+
+    t.Run("when_search_products_by_name_then_matching_products_returned", func(t *testing.T) {
+        products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -1320,10 +1351,6 @@ func TestServiceStubMethods(t *testing.T) {
     service := newTestService(t, ctx)
 
     t.Run("when_call_stub_methods_then_no_error", func(t *testing.T) {
-        search, err := service.SearchProducts(ctx, contract.SearchProducts{})
-        require.NoError(t, err)
-        require.Nil(t, search)
-
         stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
         require.NoError(t, err)
         require.Equal(t, contract.ModerationStats{}, stats)
