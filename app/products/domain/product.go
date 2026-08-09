@@ -46,6 +46,7 @@ type Product struct {
 
 const maxProductNameLength = 200
 const maxProductPrice = 10000000
+const minRejectReasonLength = 10
 
 func NewProduct(id string, userID string, name string, categories ...string) (*Product, error) {
     if err := uuid.Validate(id); err != nil {
@@ -182,6 +183,8 @@ func (p *Product) Reject(reason string) error {
 
     if reason == "" {
         reason = string(ProductRejectionReasonModerator)
+    } else if len(reason) < minRejectReasonLength {
+        return ErrRejectReasonTooShort
     }
 
     p.Status = ProductStatusRejected

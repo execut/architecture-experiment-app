@@ -1123,6 +1123,28 @@ func TestServiceApproveOwnProduct(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrSelfModeration)
 }
 
+func TestServiceRejectProductShortReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ShortReject"})
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Short"})
+    require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
