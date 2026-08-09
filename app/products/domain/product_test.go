@@ -126,8 +126,9 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("block", func(t *testing.T) {
-        product.Block("moderator-1")
+        err := product.Block("moderator-1")
 
+        require.NoError(t, err)
         require.Equal(t, domain.ProductStatusBlocked, product.Status())
     })
 
@@ -464,6 +465,24 @@ func mustUserID(t *testing.T) domain.UserID {
     require.NoError(t, err)
 
     return id
+}
+
+func TestProductBlockDeleted(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_block_deleted_product_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "BlockDeleted", "", "", 100, 0, false)
+        require.NoError(t, err)
+
+        err = product.Delete("user-1")
+        require.NoError(t, err)
+
+        err = product.Block("moderator-1")
+
+        require.Error(t, err)
+    })
 }
 
 func TestProductAutoApproveIfEligible(t *testing.T) {

@@ -240,8 +240,14 @@ func (p *Product) ChangeDescription(description string) {
     p.description = description
 }
 
-func (p *Product) Block(moderatorID string) {
+func (p *Product) Block(moderatorID string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.status = ProductStatusBlocked
+
+    return nil
 }
 
 func (p *Product) Unblock(moderatorID string) {

@@ -1055,6 +1055,25 @@ func TestBlockProductWithReason(t *testing.T) {
     require.Equal(t, "Violates policy", history[1].Reason)
 }
 
+func TestBlockDeletedProduct(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "BlockDeleted"}))
+    require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
+
+    err := service.BlockProduct(ctx, contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+
+    require.Error(t, err)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

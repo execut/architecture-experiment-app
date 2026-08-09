@@ -335,7 +335,10 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return s.mapper.Map(err)
     }
 
-    product.Block(params.ModeratorID)
+    err = product.Block(params.ModeratorID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
 
     events := []domain.ProductHistoryRow{
         {
