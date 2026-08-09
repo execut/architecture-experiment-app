@@ -1142,6 +1142,26 @@ func TestProductBlockLifecycle(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("unblock", func(t *testing.T) {
+        err := svc.UnblockProduct(ctx, contract.UnblockProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+    })
+
+    t.Run("unblock_not_found", func(t *testing.T) {
+        err := svc.UnblockProduct(ctx, contract.UnblockProduct{
+            ProductID:   uuid.NewString(),
+            ModeratorID: moderatorID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
 }
 
 func TestProductConcurrentUpdate(t *testing.T) {

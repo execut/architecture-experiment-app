@@ -750,6 +750,65 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    parsedProductID, err := parseUUID(params.ProductID, contract.ErrInvalidProductID)
+    if err != nil {
+        return err
+    }
+
+    _, err = parseUUID(params.ModeratorID, contract.ErrInvalidUserID)
+    if err != nil {
+        return err
+    }
+
+    var currentStatus string
+    var currentVersion int
+    err = s.pool.QueryRow(ctx, `
+        SELECT status, version
+        FROM product
+        WHERE id = $1
+    `, parsedProductID).Scan(&currentStatus, &currentVersion)
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    if currentStatus != string(contract.ProductStatusBlocked) {
+        return contract.ErrProductNotBlocked
+    }
+
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    committed := false
+    defer func() {
+        if !committed {
+            _ = tx.Rollback(ctx)
+        }
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET status = $1, blocked_at = NULL, version = version + 1
+        WHERE id = $2 AND version = $3
+    `, string(contract.ProductStatusPending), parsedProductID, currentVersion)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    committed = true
+
     return nil
 }
 
