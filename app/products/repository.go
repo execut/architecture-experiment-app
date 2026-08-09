@@ -437,6 +437,32 @@ func marshalEventPayload(fields map[string]any) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
+func (r *Repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (domain.ModerationStats, error) {
+	from := dateFrom
+	if from == "" {
+		from = "1970-01-01"
+	}
+	to := dateTo
+	if to == "" {
+		to = "9999-12-31"
+	}
+
+	var stats domain.ModerationStats
+	err := r.pool.QueryRow(ctx, `
+		SELECT
+			COUNT(*) FILTER (WHERE event = 'product_created'),
+			COUNT(*) FILTER (WHERE event = 'product_approved' OR event = 'product_auto_approved'),
+			COUNT(*) FILTER (WHERE event = 'product_rejected')
+		FROM event
+		WHERE created_at >= $1::timestamptz AND created_at <= $2::timestamptz
+	`, from, to).Scan(&stats.TotalCreated, &stats.TotalApproved, &stats.TotalRejected)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+
+	return stats, nil
+}
+
 func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id::text, name, user_id::text, category, price, quantity
