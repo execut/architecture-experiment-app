@@ -2,12 +2,13 @@ package domain
 
 // ProductCreated — бизнес-событие, возникающее при создании товара.
 type ProductCreated struct {
-	UserID      string
-	Name        string
-	Category    string
-	Description string
-	Price       uint64
-	Quantity    uint64
+	UserID         string
+	Name           string
+	Category       string
+	Description    string
+	Price          uint64
+	Quantity       uint64
+	IdempotencyKey string
 }
 
 // ProductUpdated — бизнес-событие, возникающее при обновлении товара.

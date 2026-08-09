@@ -54,6 +54,7 @@ type Product struct {
 	rejectionReason string
 	moderatorID     string
 	reason          string
+	idempotencyKey  string
 	createdAt       string
 	updatedAt       string
 	version         int64
@@ -71,7 +72,7 @@ func NewProduct(id string) (*Product, error) {
 }
 
 // Create создаёт товар: валидирует данные и порождает событие ProductCreated.
-func (p *Product) Create(userID, name, category, description string, price, quantity uint64, requirePriceQuantity bool) error {
+func (p *Product) Create(userID, name, category, description string, price, quantity uint64, requirePriceQuantity bool, idempotencyKey string) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
@@ -91,12 +92,13 @@ func (p *Product) Create(userID, name, category, description string, price, quan
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
-		UserID:      userID,
-		Name:        name,
-		Category:    category,
-		Description: description,
-		Price:       price,
-		Quantity:    quantity,
+		UserID:         userID,
+		Name:           name,
+		Category:       category,
+		Description:    description,
+		Price:          price,
+		Quantity:       quantity,
+		IdempotencyKey: idempotencyKey,
 	}))
 
 	return nil
@@ -266,6 +268,10 @@ func (p *Product) Reason() string {
 	return p.reason
 }
 
+func (p *Product) IdempotencyKey() string {
+	return p.idempotencyKey
+}
+
 func (p *Product) ModeratorID() string {
 	return p.moderatorID
 }
@@ -389,6 +395,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.description = payload.Description
 		p.price = payload.Price
 		p.quantity = payload.Quantity
+		p.idempotencyKey = payload.IdempotencyKey
 	case ProductUpdated:
 		p.name = payload.Name
 		p.category = payload.Category

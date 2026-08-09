@@ -1592,6 +1592,37 @@ func TestUpdateProductOnlyCategory(t *testing.T) {
 	require.Equal(t, "New", product.Category)
 }
 
+func TestCreateProductIdempotency(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	params := contract.CreateProduct{
+		ProductID:      productID,
+		UserID:         userID,
+		Name:           "Idempotent",
+		IdempotencyKey: "key-42",
+	}
+
+	err = service.CreateProduct(ctx, params)
+	require.NoError(t, err)
+
+	err = service.CreateProduct(ctx, params)
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, "Idempotent", product.Name)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

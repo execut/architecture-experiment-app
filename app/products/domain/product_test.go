@@ -22,7 +22,7 @@ func TestProductLifecycle(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("when_create_then_product_created", func(t *testing.T) {
-		err := product.Create(userID, testProductName, "", "", 0, 0, false)
+		err := product.Create(userID, testProductName, "", "", 0, 0, false, "")
 
 		require.NoError(t, err)
 		require.Equal(t, id, product.ID())
@@ -36,7 +36,7 @@ func TestProductLifecycle(t *testing.T) {
 		catProduct, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = catProduct.Create(userID, "Tea", "Drinks", "", 0, 0, false)
+		err = catProduct.Create(userID, "Tea", "Drinks", "", 0, 0, false, "")
 
 		require.NoError(t, err)
 		require.Equal(t, "Drinks", catProduct.Category())
@@ -133,7 +133,7 @@ func TestProductLifecycle(t *testing.T) {
 	t.Run("when_delete_blocked_product_then_error", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
 		require.NoError(t, product.Block(uuid.NewString(), "Reason"))
 		require.Len(t, product.EventList(), 2)
 
@@ -146,7 +146,7 @@ func TestProductLifecycle(t *testing.T) {
 	t.Run("when_block_deleted_product_then_error", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
 		require.NoError(t, product.Delete(""))
 		require.Len(t, product.EventList(), 2)
 
@@ -192,7 +192,7 @@ func TestProductReject(t *testing.T) {
 	t.Run("when_reject_short_reason_then_error", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
 
 		err = product.Reject(uuid.NewString(), "Short")
 
@@ -230,7 +230,7 @@ func TestProductApprove(t *testing.T) {
 		userID := uuid.NewString()
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Create(userID, testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Create(userID, testProductName, "", "", 0, 0, false, ""))
 		require.Len(t, product.EventList(), 1)
 
 		err = product.Approve(userID, "Moderator")
@@ -246,7 +246,7 @@ func TestProductDelete(t *testing.T) {
 	t.Run("when_delete_already_deleted_then_error", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
 		require.NoError(t, product.Delete(""))
 		require.Len(t, product.EventList(), 2)
 
@@ -263,7 +263,7 @@ func TestProductUpdateName(t *testing.T) {
 	t.Run("when_name_unchanged_then_error", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
 		require.Len(t, product.EventList(), 1)
 
 		err = product.UpdateName(testProductName)
@@ -275,7 +275,7 @@ func TestProductUpdateName(t *testing.T) {
 	t.Run("when_update_approved_product_name_then_status_reset", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, ""))
 		require.NoError(t, product.Approve(uuid.NewString(), "Moderator"))
 		require.Equal(t, "approved", product.Status())
 
@@ -312,7 +312,7 @@ func TestProductCreate(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Create("not-a-uuid", testProductName, "", "", 0, 0, false)
+		err = product.Create("not-a-uuid", testProductName, "", "", 0, 0, false, "")
 
 		require.ErrorIs(t, err, domain.ErrInvalidUserID)
 		require.Empty(t, product.EventList())
@@ -322,7 +322,7 @@ func TestProductCreate(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Create(uuid.NewString(), "", "", "", 0, 0, false)
+		err = product.Create(uuid.NewString(), "", "", "", 0, 0, false, "")
 
 		require.ErrorIs(t, err, domain.ErrProductNameRequired)
 		require.Empty(t, product.EventList())
@@ -332,7 +332,7 @@ func TestProductCreate(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Create(uuid.NewString(), testProductName, "", "", 0, 100, true)
+		err = product.Create(uuid.NewString(), testProductName, "", "", 0, 100, true, "")
 
 		require.ErrorIs(t, err, domain.ErrProductPriceRequired)
 		require.Empty(t, product.EventList())
@@ -342,7 +342,7 @@ func TestProductCreate(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Create(uuid.NewString(), testProductName, "", "", 100, 0, true)
+		err = product.Create(uuid.NewString(), testProductName, "", "", 100, 0, true, "")
 
 		require.ErrorIs(t, err, domain.ErrProductQuantityRequired)
 		require.Empty(t, product.EventList())
@@ -352,7 +352,7 @@ func TestProductCreate(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Create(uuid.NewString(), "A"+string(make([]byte, 200)), "", "", 0, 0, false)
+		err = product.Create(uuid.NewString(), "A"+string(make([]byte, 200)), "", "", 0, 0, false, "")
 
 		require.ErrorIs(t, err, domain.ErrProductNameTooLong)
 		require.Empty(t, product.EventList())
@@ -372,7 +372,7 @@ func TestProductCreate(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false)
+		err = product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false, "")
 		require.NoError(t, err)
 		require.Len(t, product.EventList(), 1)
 

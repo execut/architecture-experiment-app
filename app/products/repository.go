@@ -394,8 +394,26 @@ func (r *Repository) unblockProduct(ctx context.Context, entity *domain.Product,
 }
 
 func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, version int64) error {
-	const query = `INSERT INTO product (id, name, user_id, category, description, price, quantity, status, version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8)`
+	if key := entity.IdempotencyKey(); key != "" {
+		var exists bool
+		if err := r.pool.QueryRow(ctx,
+			`SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)`,
+			key,
+		).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return nil
+		}
+	}
+
+	const query = `INSERT INTO product (id, name, user_id, category, description, price, quantity, idempotency_key, status, version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)`
+
+	var idempotencyKey interface{}
+	if k := entity.IdempotencyKey(); k != "" {
+		idempotencyKey = k
+	}
 
 	_, err := r.pool.Exec(ctx, query,
 		entity.ID(),
@@ -405,6 +423,7 @@ func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, 
 		entity.Description(),
 		entity.Price(),
 		entity.Quantity(),
+		idempotencyKey,
 		version,
 	)
 	if err != nil {
