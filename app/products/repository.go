@@ -36,8 +36,8 @@ func (r *productRepository) Create(
     approveReason contract.ProductApproveReason,
 ) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, user_id, name, category, description, price, quantity, status, approve_reason, version)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10)`,
+        `INSERT INTO product (id, user_id, name, category, description, price, quantity, status, approve_reason, version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NOW())`,
         productID, userID, name, category, description, price, quantity, status, approveReason, version,
     )
     if err != nil {
@@ -177,12 +177,13 @@ func (r *productRepository) Get(ctx context.Context, productID string) (contract
 
     err := r.pool.QueryRow(ctx,
         `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),
-            COALESCE(category, ''), price, quantity, COALESCE(description, ''), version
+            COALESCE(category, ''), price, quantity, COALESCE(description, ''),
+            COALESCE(created_at::text, ''), COALESCE(updated_at::text, ''), version
          FROM product WHERE id = $1`,
         productID,
     ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status,
         &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity,
-        &product.Description, &version)
+        &product.Description, &product.CreatedAt, &product.UpdatedAt, &version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.Product{}, 0, contract.ErrProductNotFound

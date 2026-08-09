@@ -1207,6 +1207,35 @@ func TestServiceRejectProduct_WhenReasonTooShort_ThenErrRejectReasonTooShort(t *
     require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
 }
 
+func TestServiceGetProduct_WhenIncludeTimestamps_ThenTimestampsKept(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:        productID,
+        Name:      testhelper.TestProductName,
+        Status:    contract.ProductStatusPending,
+        CreatedAt: "2024-01-01 10:00:00",
+        UpdatedAt: "2024-01-01 10:00:00",
+    }, 1, nil)
+
+    product, err := service.GetProduct(context.Background(), contract.GetProduct{
+        ProductID:         productID,
+        IncludeTimestamps: true,
+    })
+
+    require.NoError(t, err)
+    require.NotEmpty(t, product.CreatedAt)
+    require.NotEmpty(t, product.UpdatedAt)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

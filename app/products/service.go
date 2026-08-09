@@ -386,6 +386,11 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, err
     }
 
+    if !params.IncludeTimestamps {
+        product.CreatedAt = ""
+        product.UpdatedAt = ""
+    }
+
     return product, nil
 }
 

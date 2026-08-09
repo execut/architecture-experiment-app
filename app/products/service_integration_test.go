@@ -1261,6 +1261,41 @@ func TestServiceExtendedUpdate_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceGetProductTimestamps_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Timestamps",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("get_with_timestamps", func(t *testing.T) {
+        product, err := service.GetProduct(ctx, contract.GetProduct{
+            ProductID:         productID,
+            IncludeTimestamps: true,
+        })
+
+        require.NoError(t, err)
+        require.NotEmpty(t, product.CreatedAt)
+        require.NotEmpty(t, product.UpdatedAt)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
