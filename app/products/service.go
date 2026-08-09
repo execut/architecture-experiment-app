@@ -971,12 +971,24 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    rows, err := s.pool.Query(ctx, `
+    query := `
         SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason
         FROM product
         WHERE status = $1
         ORDER BY created_at
-    `, string(contract.ProductStatusPending))
+    `
+    args := []any{string(contract.ProductStatusPending)}
+
+    if params.Limit > 0 {
+        query += fmt.Sprintf(" LIMIT $%d", len(args)+1)
+        args = append(args, params.Limit)
+        if params.Page > 0 {
+            query += fmt.Sprintf(" OFFSET $%d", len(args)+1)
+            args = append(args, (params.Page-1)*params.Limit)
+        }
+    }
+
+    rows, err := s.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
