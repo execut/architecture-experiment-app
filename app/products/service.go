@@ -2,20 +2,106 @@ package products
 
 import (
     "context"
+    "errors"
+    "strings"
+    "time"
 
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
+    "github.com/jackc/pgx/v5/pgconn"
+    "github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    pool *pgxpool.Pool
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    pool, err := newDBConnection(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{pool: pool}, nil
+}
+
+func newDBConnection(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+    const attempts = 20
+    const delay = 500 * time.Millisecond
+
+    var err error
+    for attempt := 0; attempt < attempts; attempt++ {
+        var pool *pgxpool.Pool
+        pool, err = pgxpool.New(ctx, databaseURL)
+        if err == nil {
+            err = pool.Ping(ctx)
+            if err == nil {
+                return pool, nil
+            }
+
+            pool.Close()
+        }
+
+        select {
+        case <-ctx.Done():
+            return nil, ctx.Err()
+        case <-time.After(delay):
+        }
+    }
+
+    if err == nil {
+        err = errors.New("could not connect to database")
+    }
+
+    return nil, err
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    parsedProductID, err := parseUUID(params.ProductID, contract.ErrInvalidProductID)
+    if err != nil {
+        return err
+    }
+
+    parsedUserID, err := parseUUID(params.UserID, contract.ErrInvalidUserID)
+    if err != nil {
+        return err
+    }
+
+    if strings.TrimSpace(params.Name) == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    committed := false
+    defer func() {
+        if !committed {
+            _ = tx.Rollback(ctx)
+        }
+    }()
+
+    name := strings.TrimSpace(params.Name)
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO product (id, name, user_id, status)
+        VALUES ($1, $2, $3, $4)
+    `, parsedProductID, name, parsedUserID, string(contract.ProductStatusPending))
+    if err != nil {
+        return mapCreateProductError(err)
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    committed = true
+
     return nil
 }
 
@@ -81,4 +167,22 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
     return contract.ModerationStats{}, nil
+}
+
+func parseUUID(value string, err error) (string, error) {
+    parsed, parseErr := uuid.Parse(value)
+    if parseErr != nil {
+        return "", err
+    }
+
+    return parsed.String(), nil
+}
+
+func mapCreateProductError(err error) error {
+    var pgErr *pgconn.PgError
+    if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+        return contract.ErrProductAlreadyExists
+    }
+
+    return err
 }
