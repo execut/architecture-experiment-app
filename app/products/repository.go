@@ -525,6 +525,33 @@ func (r *Repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo 
 		return domain.ModerationStats{}, err
 	}
 
+	rows, err := r.pool.Query(ctx, `
+		SELECT COALESCE(payload->>'moderator_id', ''),
+			COUNT(*) FILTER (WHERE event = 'product_approved' OR event = 'product_auto_approved'),
+			COUNT(*) FILTER (WHERE event = 'product_rejected')
+		FROM event
+		WHERE created_at >= $1::timestamptz AND created_at <= $2::timestamptz
+		GROUP BY payload->>'moderator_id'
+		ORDER BY payload->>'moderator_id'
+	`, from, to)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var m domain.ModeratorStat
+		if err := rows.Scan(&m.ModeratorID, &m.TotalApproved, &m.TotalRejected); err != nil {
+			return domain.ModerationStats{}, err
+		}
+
+		stats.ByModerator = append(stats.ByModerator, m)
+	}
+
+	if err := rows.Err(); err != nil {
+		return domain.ModerationStats{}, err
+	}
+
 	return stats, nil
 }
 

@@ -18,6 +18,13 @@ type ModerationStats struct {
 	TotalCreated  uint64
 	TotalApproved uint64
 	TotalRejected uint64
+	ByModerator   []ModeratorStat
+}
+
+type ModeratorStat struct {
+	ModeratorID   string
+	TotalApproved uint64
+	TotalRejected uint64
 }
 
 type Repository interface {
