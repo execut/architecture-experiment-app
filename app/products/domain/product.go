@@ -278,8 +278,10 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 }
 
 // Block — блокировка товара.
-func (p *Product) Block() error {
-    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductBlocked{}))
+func (p *Product) Block(reason string) error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductBlocked{
+        Reason: reason,
+    }))
 
     return nil
 }

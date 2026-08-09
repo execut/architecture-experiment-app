@@ -12,6 +12,7 @@ type ProductHistoryRow struct {
     RejectionReason ProductRejectionReason
     Price           uint64
     Quantity        uint64
+    Reason          string
 }
 
 // ModerationStats — статистика модерации за период.

@@ -263,6 +263,12 @@ func mapHistoryEvent(eventID string, eventName string, payload []byte) (domain.P
         row.ModeratorID = e.ModeratorID.String()
         row.Name = e.Name
         row.RejectionReason = e.RejectionReason
+    case "product_blocked":
+        var e domain.ProductBlocked
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.Reason = e.Reason
     }
 
     if eventName != "product_quantity_changed" && eventName != "product_price_changed" {

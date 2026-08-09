@@ -489,7 +489,7 @@ func TestProductBlock(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Block()
+    err = product.Block("Violates policy")
 
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
@@ -509,7 +509,7 @@ func TestProductUnblock(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Block()
+    err = product.Block("Violates policy")
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
 
