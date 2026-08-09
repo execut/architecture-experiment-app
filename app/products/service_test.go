@@ -815,6 +815,13 @@ func TestServiceProductBlock(t *testing.T) {
     product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
     require.NoError(t, err)
     require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+    err = application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    product, err = application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
 }
 
 func cleanupProduct(ctx context.Context, productID string) {

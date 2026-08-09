@@ -276,6 +276,20 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    product, err := s.productRepo.Get(ctx, params.ProductID)
+    if err != nil {
+        return mapError(err)
+    }
+
+    expectedVersion := product.Version
+    if err := product.Unblock(); err != nil {
+        return mapError(err)
+    }
+
+    if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
+        return mapError(err)
+    }
+
     return nil
 }
 

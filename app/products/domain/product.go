@@ -179,3 +179,10 @@ func (p *Product) Block() error {
 
     return nil
 }
+
+func (p *Product) Unblock() error {
+    p.Status = ProductStatusPending
+    p.Version++
+
+    return nil
+}

@@ -328,6 +328,26 @@ func TestProductBlock(t *testing.T) {
     })
 }
 
+func TestProductUnblock(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_unblock_blocked_then_not_blocked", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Block()
+        require.NoError(t, err)
+
+        err = product.Unblock()
+
+        require.NoError(t, err)
+        require.NotEqual(t, domain.ProductStatusBlocked, product.Status)
+        require.Equal(t, domain.ProductStatusPending, product.Status)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 
