@@ -100,6 +100,33 @@ func TestProductCreateWhenAutoApproveNameThenAutoApproved(t *testing.T) {
     require.Len(t, product.EventList(), 2)
 }
 
+func TestProductApproveWhenAlreadyApprovedThenErrorAndNoEvent(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    moderatorID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee")
+    require.NoError(t, err)
+
+    err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
+    require.NoError(t, err)
+    require.Len(t, product.EventList(), 2)
+
+    err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
+
+    require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
+    require.Len(t, product.EventList(), 2)
+}
+
 func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
     t.Parallel()
 

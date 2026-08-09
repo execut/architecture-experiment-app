@@ -8,6 +8,7 @@ import (
 
 var ErrProductNameRequired = errors.New("product name is required")
 var ErrProductNameNotChanged = errors.New("product name has not changed")
+var ErrProductAlreadyApproved = errors.New("product already approved")
 
 var _ pevent.Entity = (*Product)(nil)
 
@@ -124,6 +125,10 @@ func (p *Product) UpdateName(name string) error {
 
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
+    if p.status == ProductStatusApproved {
+        return ErrProductAlreadyApproved
+    }
+
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductApproved{
         Name:          p.name,
         ModeratorID:   moderatorID,
