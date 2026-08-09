@@ -154,6 +154,9 @@ func (p *Product) Rename(name string) error {
     }
 
     p.name = name
+    p.status = ProductStatusPending
+    p.approveReason = ""
+    p.rejectionReason = ""
 
     return nil
 }
