@@ -376,7 +376,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    return s.productRepository.Search(ctx, params.Query)
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

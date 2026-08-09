@@ -17,14 +17,6 @@ func TestService_StubMethods(t *testing.T) {
     s := &Service{}
     ctx := context.Background()
 
-    t.Run("when_search_products_then_no_error", func(t *testing.T) {
-        t.Parallel()
-
-        products, err := s.SearchProducts(ctx, contract.SearchProducts{})
-
-        require.NoError(t, err)
-        require.Nil(t, products)
-    })
 
     t.Run("when_moderation_statistics_then_zero_value_and_no_error", func(t *testing.T) {
         t.Parallel()

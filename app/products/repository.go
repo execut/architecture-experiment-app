@@ -30,6 +30,7 @@ type ProductRepository interface {
     Pending(ctx context.Context) ([]contract.Product, error)
     Rejected(ctx context.Context) ([]contract.Product, error)
     List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
+    Search(ctx context.Context, query string) ([]contract.Product, error)
     Delete(ctx context.Context, productID string, version int) error
     Restore(ctx context.Context, productID string, version int) error
     Block(ctx context.Context, productID string, version int) error
@@ -315,6 +316,35 @@ func (r *postgresProductRepository) List(ctx context.Context, params contract.Li
         var product contract.Product
         if err := rows.Scan(
             &product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.ApproveReason, &product.RejectionReason,
+        ); err != nil {
+            return nil, err
+        }
+        result = append(result, product)
+    }
+
+    return result, rows.Err()
+}
+
+// Search возвращает товары, название которых содержит искомую подстроку.
+func (r *postgresProductRepository) Search(ctx context.Context, query string) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, category, price, quantity,
+               COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        FROM product
+        WHERE name ILIKE '%' || $1 || '%'
+        ORDER BY created_at`, query)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    result := make([]contract.Product, 0)
+    for rows.Next() {
+        var product contract.Product
+        if err := rows.Scan(
+            &product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.Category, &product.Price, &product.Quantity,
             &product.ApproveReason, &product.RejectionReason,
         ); err != nil {
             return nil, err
