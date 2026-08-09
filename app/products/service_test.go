@@ -1538,6 +1538,60 @@ func TestModerationStatisticsByModerator(t *testing.T) {
 	require.True(t, found)
 }
 
+func TestProductHistoryDateRange(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DateRange"})
+	require.NoError(t, err)
+
+	history, err := service.ProductHistory(ctx, contract.ProductHistory{
+		ProductID: productID,
+		DateFrom:  "2020-01-01",
+		DateTo:    "2020-12-31",
+	})
+	require.NoError(t, err)
+	require.Empty(t, history)
+}
+
+func TestUpdateProductOnlyCategory(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "CatOnly", Category: "Old"})
+	require.NoError(t, err)
+
+	newCategory := "New"
+	err = service.UpdateProduct(ctx, contract.UpdateProduct{
+		ProductID:   productID,
+		UserID:      userID,
+		NewCategory: &newCategory,
+	})
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, "New", product.Category)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

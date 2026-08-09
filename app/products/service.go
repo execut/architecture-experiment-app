@@ -342,7 +342,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 		return nil, s.mapper.Map(err)
 	}
 
-	items, err := s.repo.History(ctx, params.ProductID, string(params.EventType))
+	items, err := s.repo.History(ctx, params.ProductID, string(params.EventType), params.DateFrom, params.DateTo)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

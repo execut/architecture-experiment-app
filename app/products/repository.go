@@ -110,13 +110,22 @@ func (r *Repository) Save(ctx context.Context, entity *domain.Product) error {
 	return nil
 }
 
-// History возвращает историю событий товара, опционально фильтруя по типу.
-func (r *Repository) History(ctx context.Context, productID, eventType string) ([]domain.HistoryItem, error) {
+// History возвращает историю событий товара, опционально фильтруя по типу
+// и диапазону дат.
+func (r *Repository) History(ctx context.Context, productID, eventType, dateFrom, dateTo string) ([]domain.HistoryItem, error) {
 	query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
 	args := []interface{}{productID}
 	if eventType != "" {
-		query += ` AND event = $2`
+		query += fmt.Sprintf(` AND event = $%d`, len(args)+1)
 		args = append(args, eventType)
+	}
+	if dateFrom != "" {
+		query += fmt.Sprintf(` AND created_at >= $%d::timestamptz`, len(args)+1)
+		args = append(args, dateFrom)
+	}
+	if dateTo != "" {
+		query += fmt.Sprintf(` AND created_at <= $%d::timestamptz`, len(args)+1)
+		args = append(args, dateTo)
 	}
 	query += ` ORDER BY created_at ASC`
 

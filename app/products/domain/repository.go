@@ -36,7 +36,7 @@ type ModerationStats struct {
 type Repository interface {
 	Load(ctx context.Context, entity *Product) error
 	Save(ctx context.Context, entity *Product) error
-	History(ctx context.Context, productID, eventType string) ([]HistoryItem, error)
+	History(ctx context.Context, productID, eventType, dateFrom, dateTo string) ([]HistoryItem, error)
 	Pending(ctx context.Context, page, limit uint64) ([]Product, error)
 	Rejected(ctx context.Context, page, limit uint64) ([]Product, error)
 	List(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder, createdFrom, createdTo string) ([]Product, error)
