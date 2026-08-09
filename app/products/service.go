@@ -964,7 +964,11 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         }
         query += " ORDER BY price " + order
     } else {
-        query += " ORDER BY created_at"
+        order := "ASC"
+        if strings.EqualFold(params.SortOrder, "desc") {
+            order = "DESC"
+        }
+        query += " ORDER BY created_at " + order
     }
 
     rows, err := s.pool.Query(ctx, query, args...)
