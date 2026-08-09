@@ -28,8 +28,35 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, "Coffee", product.Name())
         require.Equal(t, domain.ProductStatusPending, product.Status())
         require.Equal(t, int64(1), product.Version())
-        require.Len(t, product.EventList(), 1)
     })
+
+    t.Run("update_name", func(t *testing.T) {
+        err := product.UpdateName("Tea")
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name())
+        require.Equal(t, int64(2), product.Version())
+    })
+}
+
+func TestProductUpdateNameWhenNotChangedThenError(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee")
+    require.NoError(t, err)
+
+    err = product.UpdateName("Coffee")
+
+    require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+    require.Equal(t, "Coffee", product.Name())
+    require.Len(t, product.EventList(), 1)
 }
 
 func TestProductCreateWhenNameEmptyThenError(t *testing.T) {

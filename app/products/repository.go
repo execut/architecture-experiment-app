@@ -30,6 +30,53 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
 }
 
 func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) error {
+    events := product.EventList()
+    if len(events) == 0 {
+        return r.writeEvents(ctx, product)
+    }
+
+    if _, ok := events[len(events)-1].Payload().(domain.ProductCreated); ok {
+        return r.insert(ctx, product)
+    }
+
+    return r.update(ctx, product)
+}
+
+func (r *ProductRepository) update(ctx context.Context, product *domain.Product) error {
+    newVersion := product.Version()
+
+    tag, err := r.pool.Exec(ctx, `
+        UPDATE product SET name = $2, version = $3
+        WHERE id = $1 AND version = $4`,
+        product.ID().String(),
+        product.Name(),
+        newVersion,
+        newVersion-1,
+    )
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() > 0 {
+        return r.writeEvents(ctx, product)
+    }
+
+    var exists bool
+    if err := r.pool.QueryRow(ctx, `
+        SELECT EXISTS(SELECT 1 FROM product WHERE id = $1)`,
+        product.ID().String(),
+    ).Scan(&exists); err != nil {
+        return err
+    }
+
+    if exists {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return contract.ErrProductNotFound
+}
+
+func (r *ProductRepository) insert(ctx context.Context, product *domain.Product) error {
     _, err := r.pool.Exec(ctx, `
         INSERT INTO product (id, name, user_id, status, version)
         VALUES ($1, $2, $3, $4, $5)`,
@@ -48,10 +95,19 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
         return err
     }
 
+    return r.writeEvents(ctx, product)
+}
+
+func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Product) error {
     for _, event := range product.EventList() {
         payload, err := json.Marshal(event.Payload())
         if err != nil {
             return err
+        }
+
+        eventName := "product_updated"
+        if _, ok := event.Payload().(domain.ProductCreated); ok {
+            eventName = "product_created"
         }
 
         if _, err := r.pool.Exec(ctx, `
@@ -59,7 +115,7 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
             VALUES ($1, $2, $3, $4)`,
             uuid.NewString(),
             product.ID().String(),
-            "product_created",
+            eventName,
             payload,
         ); err != nil {
             return err

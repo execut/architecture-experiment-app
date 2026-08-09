@@ -2,6 +2,9 @@ package products_test
 
 import (
     "context"
+    "errors"
+    "strconv"
+    "sync"
     "testing"
 
     "architecture-bricks/app"
@@ -47,6 +50,19 @@ func TestProductServiceLifecycle(t *testing.T) {
             Status: contract.ProductStatusPending,
         }, product)
     })
+
+    t.Run("update_name", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name)
+    })
 }
 
 func TestProductServiceGetWhenNotFoundThenError(t *testing.T) {
@@ -59,6 +75,80 @@ func TestProductServiceGetWhenNotFoundThenError(t *testing.T) {
     _, err = application.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
 
     require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestProductServiceUpdateWhenNotFoundThenError(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "NewName",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestProductServiceUpdateWhenConflictThenError(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Coffee",
+    })
+    require.NoError(t, err)
+
+    const goroutines = 10
+    var wg sync.WaitGroup
+    var mu sync.Mutex
+    successCount := 0
+    conflictCount := 0
+
+    for i := range goroutines {
+        wg.Add(1)
+        go func(idx int) {
+            defer wg.Done()
+
+            err := application.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      "Name-" + strconv.Itoa(idx),
+            })
+
+            mu.Lock()
+            switch {
+            case err == nil:
+                successCount++
+            case errors.Is(err, contract.ErrProductAlreadyChanged):
+                conflictCount++
+            default:
+                t.Error(err)
+            }
+            mu.Unlock()
+        }(i)
+    }
+
+    wg.Wait()
+
+    require.GreaterOrEqual(t, successCount, 1)
+    require.GreaterOrEqual(t, conflictCount, 1)
+    require.Equal(t, goroutines, successCount+conflictCount)
 }
 
 func TestProductServiceCreateWhenAlreadyExistsThenError(t *testing.T) {
@@ -101,11 +191,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
     productID := uuid.NewString()
     userID := uuid.NewString()
     moderatorID := uuid.NewString()
-
-    t.Run("update_product", func(t *testing.T) {
-        err := application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "Tea"})
-        require.NoError(t, err)
-    })
 
     t.Run("update_product_price", func(t *testing.T) {
         err := application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID, Price: 100})

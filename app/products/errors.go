@@ -22,6 +22,8 @@ func (m *ErrorMapper) Map(err error) error {
         return contract.ErrInvalidUserID
     case errors.Is(err, domain.ErrProductNameRequired):
         return contract.ErrProductNameRequired
+    case errors.Is(err, domain.ErrProductNameNotChanged):
+        return contract.ErrProductNameNotChanged
     default:
         return err
     }

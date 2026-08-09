@@ -7,6 +7,7 @@ import (
 )
 
 var ErrProductNameRequired = errors.New("product name is required")
+var ErrProductNameNotChanged = errors.New("product name has not changed")
 
 var _ pevent.Entity = (*Product)(nil)
 
@@ -69,6 +70,19 @@ func (p *Product) Create(userID UserID, name string) error {
     return nil
 }
 
+// UpdateName — изменение названия товара.
+func (p *Product) UpdateName(name string) error {
+    if name == p.name {
+        return ErrProductNameNotChanged
+    }
+
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductUpdated{
+        Name: name,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []pevent.Event {
     return p.events
 }
@@ -81,6 +95,9 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.userID = payload.UserID
         p.name = payload.Name
         p.status = ProductStatusPending
+        p.version = event.Version()
+    case ProductUpdated:
+        p.name = payload.Name
         p.version = event.Version()
     }
 }
