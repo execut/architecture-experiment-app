@@ -435,6 +435,8 @@ func (r *Repository) List(ctx context.Context, status, category string, priceFro
 	query += ` ORDER BY `
 	if sortBy == "price" {
 		query += "price " + sortDirection(sortOrder)
+	} else if sortBy == "created_at" {
+		query += "created_at " + sortDirection(sortOrder)
 	} else {
 		query += "created_at ASC"
 	}
