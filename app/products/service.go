@@ -764,6 +764,14 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         args = append(args, params.EventType)
         query += fmt.Sprintf(" AND event = $%d", len(args))
     }
+    if params.DateFrom != "" {
+        args = append(args, params.DateFrom)
+        query += fmt.Sprintf(" AND created_at >= $%d::date", len(args))
+    }
+    if params.DateTo != "" {
+        args = append(args, params.DateTo)
+        query += fmt.Sprintf(" AND created_at <= $%d::date", len(args))
+    }
     query += " ORDER BY created_at, ctid"
 
     rows, err := s.pool.Query(ctx, query, args...)

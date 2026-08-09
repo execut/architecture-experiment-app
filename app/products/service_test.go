@@ -795,6 +795,35 @@ func TestServiceProductHistoryEventFilter(t *testing.T) {
     })
 }
 
+func TestServiceProductHistoryDateFilter(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "DateRange",
+    })
+    require.NoError(t, err)
+
+    t.Run("when_get_product_history_with_date_range_then_filtered", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{
+            ProductID: productID,
+            DateFrom:  "2020-01-01",
+            DateTo:    "2020-12-31",
+        })
+        require.NoError(t, err)
+        require.Empty(t, history)
+    })
+}
+
 func TestServicePendingProducts(t *testing.T) {
     t.Parallel()
 
