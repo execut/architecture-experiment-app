@@ -586,6 +586,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return err
     }
 
+    if params.Reason != "" && len([]rune(NormalizeName(params.Reason))) < 10 {
+        return contract.ErrRejectReasonTooShort
+    }
+
     var currentName string
     var currentStatus string
     var currentVersion int
