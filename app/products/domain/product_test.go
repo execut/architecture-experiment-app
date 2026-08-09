@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+    "strings"
     "testing"
 
     "architecture-bricks/app/products/domain"
@@ -356,6 +357,26 @@ func TestProductRequirePriceQuantity(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, uint64(100), product.Price())
         require.Equal(t, uint64(50), product.Quantity())
+    })
+}
+
+func TestProductNameTooLong(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_name_longer_than_200_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        longName := "A" + strings.Repeat("a", 200)
+
+        _, err = domain.NewProduct(productID, userID, longName, "", 0, 0, false)
+
+        require.ErrorIs(t, err, domain.ErrProductNameTooLong)
     })
 }
 

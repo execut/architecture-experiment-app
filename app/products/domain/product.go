@@ -3,6 +3,7 @@ package domain
 import (
     "errors"
     "strings"
+    "unicode/utf8"
 )
 
 var (
@@ -16,6 +17,7 @@ var (
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
+    ErrProductNameTooLong     = errors.New("product name too long")
 )
 
 type ProductStatus string
@@ -59,6 +61,9 @@ func NewProduct(id ProductID, userID UserID, name string, category string, price
     name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
+    }
+    if utf8.RuneCountInString(name) > 200 {
+        return nil, ErrProductNameTooLong
     }
     if requirePriceQuantity {
         if price == 0 {

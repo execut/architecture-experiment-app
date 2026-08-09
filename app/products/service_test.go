@@ -4,6 +4,7 @@ import (
     "context"
     "errors"
     "fmt"
+    "strings"
     "sync"
     "testing"
 
@@ -793,6 +794,21 @@ func TestCreateProductRequirePriceQuantity(t *testing.T) {
     })
 
     require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+}
+
+func TestCreateProductNameTooLong(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid,
+        UserID:    userID,
+        Name:      "A" + strings.Repeat("a", 200),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNameTooLong)
 }
 
 func TestUpdateProductAlreadyChanged(t *testing.T) {
