@@ -179,20 +179,20 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 
 // Pending возвращает товары, ожидающие модерации.
 func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusPending, "")
+	return r.listByStatus(ctx, domain.StatusPending, "", 0, 0)
 }
 
 // Rejected возвращает отклонённые товары.
 func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusRejected, "")
+	return r.listByStatus(ctx, domain.StatusRejected, "", 0, 0)
 }
 
-// List возвращает товары, опционально отфильтрованные по статусу и категории (пустые значения — без фильтра).
-func (r *ProductRepository) List(ctx context.Context, status domain.Status, category domain.Category) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, status, category)
+// List возвращает товары, опционально отфильтрованные по статусу, категории и диапазону цен.
+func (r *ProductRepository) List(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, status, category, priceFrom, priceTo)
 }
 
-func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status, category domain.Category) ([]*domain.Product, error) {
+func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
 	query := `SELECT id FROM product`
 	var conditions []string
 	var args []interface{}
@@ -205,6 +205,16 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Stat
 	if category != "" {
 		args = append(args, string(category))
 		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+
+	if priceFrom > 0 {
+		args = append(args, priceFrom)
+		conditions = append(conditions, fmt.Sprintf("price >= $%d", len(args)))
+	}
+
+	if priceTo > 0 {
+		args = append(args, priceTo)
+		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
 	}
 
 	if len(conditions) > 0 {
