@@ -121,6 +121,29 @@ func TestProductRenameResetsModeration(t *testing.T) {
         require.Equal(t, domain.ProductStatusPending, product.Status())
         require.Empty(t, product.ApproveReason())
     })
+
+    t.Run("when_rejected_product_renamed_then_returns_to_pending", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Old")
+        require.NoError(t, err)
+
+        err = product.Reject("moderator-1")
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+
+        err = product.Rename("New")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+        require.Empty(t, product.RejectionReason())
+    })
 }
 
 func TestProductAutoApproveIfEligible(t *testing.T) {
