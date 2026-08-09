@@ -333,13 +333,12 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
     }
 
     var currentQuantity uint64
-    var lowStockThreshold uint64
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT quantity, low_stock_threshold, version
+        SELECT quantity, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentQuantity, &lowStockThreshold, &currentVersion)
+    `, parsedProductID).Scan(&currentQuantity, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -372,19 +371,17 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         return contract.ErrProductAlreadyChanged
     }
 
-    if params.Quantity < lowStockThreshold {
-        payload, err := json.Marshal(map[string]uint64{"quantity": params.Quantity})
-        if err != nil {
-            return err
-        }
+    payload, err := json.Marshal(map[string]uint64{"quantity": params.Quantity})
+    if err != nil {
+        return err
+    }
 
-        _, err = tx.Exec(ctx, `
-            INSERT INTO event (id, entry_id, event, payload)
-            VALUES ($1, $2, $3, $4::jsonb)
-        `, uuid.NewString(), parsedProductID, contract.EventProductQuantityChanged, string(payload))
-        if err != nil {
-            return err
-        }
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductQuantityChanged, string(payload))
+    if err != nil {
+        return err
     }
 
     if err := tx.Commit(ctx); err != nil {
