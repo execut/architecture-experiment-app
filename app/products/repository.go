@@ -27,7 +27,7 @@ type ProductRepository interface {
     Reject(ctx context.Context, productID string, version int, reason contract.ProductRejectionReason) error
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
     History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
-    Pending(ctx context.Context) ([]contract.Product, error)
+    Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error)
     Rejected(ctx context.Context) ([]contract.Product, error)
     List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
     Search(ctx context.Context, query string) ([]contract.Product, error)
@@ -531,13 +531,25 @@ func (r *postgresProductRepository) Unblock(ctx context.Context, productID strin
     return nil
 }
 
-func (r *postgresProductRepository) Pending(ctx context.Context) ([]contract.Product, error) {
-    rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, status,
+func (r *postgresProductRepository) Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error) {
+    query := `
+        SELECT id, name, user_id, status, category, price, quantity,
                COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
         WHERE status = $1
-        ORDER BY created_at`, contract.ProductStatusPending)
+        ORDER BY created_at`
+    args := []interface{}{contract.ProductStatusPending}
+
+    if limit > 0 {
+        if page < 1 {
+            page = 1
+        }
+        offset := (page - 1) * limit
+        query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
+        args = append(args, limit, offset)
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
@@ -548,6 +560,7 @@ func (r *postgresProductRepository) Pending(ctx context.Context) ([]contract.Pro
         var product contract.Product
         if err := rows.Scan(
             &product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.Category, &product.Price, &product.Quantity,
             &product.ApproveReason, &product.RejectionReason,
         ); err != nil {
             return nil, err

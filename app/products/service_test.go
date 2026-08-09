@@ -676,7 +676,7 @@ func TestService_PendingProducts(t *testing.T) {
         expected := []contract.Product{
             {ID: uuid.NewString(), Name: "Pending", UserID: uuid.NewString(), Status: contract.ProductStatusPending},
         }
-        repo.EXPECT().Pending(gomock.Any()).Return(expected, nil)
+        repo.EXPECT().Pending(gomock.Any(), uint64(0), uint64(0)).Return(expected, nil)
 
         products, err := s.PendingProducts(context.Background(), contract.PendingProducts{})
 
@@ -691,7 +691,7 @@ func TestService_PendingProducts(t *testing.T) {
         repo := mocks.NewMockProductRepository(ctrl)
         s := &Service{productRepository: repo}
 
-        repo.EXPECT().Pending(gomock.Any()).Return([]contract.Product{}, nil)
+        repo.EXPECT().Pending(gomock.Any(), uint64(0), uint64(0)).Return([]contract.Product{}, nil)
 
         products, err := s.PendingProducts(context.Background(), contract.PendingProducts{})
 
