@@ -267,6 +267,12 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return mapError(err)
     }
 
+    if err := s.productRepo.AddEvent(ctx, product.ID, domain.EventProductDeleted, map[string]string{
+        "reason": params.Reason,
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 

@@ -11,6 +11,7 @@ const (
     EventProductQuantityChanged  ProductEventType = "product_quantity_changed"
     EventProductPriceChanged     ProductEventType = "product_price_changed"
     EventProductBlocked          ProductEventType = "product_blocked"
+    EventProductDeleted          ProductEventType = "product_deleted"
 )
 
 type ProductEvent struct {
