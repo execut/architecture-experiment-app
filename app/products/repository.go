@@ -111,12 +111,20 @@ func (r *ProductRepository) Get(ctx context.Context, id domain.ProductID) (*doma
 }
 
 func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+    return r.listByStatus(ctx, string(domain.ProductStatusPending))
+}
+
+func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
+    return r.listByStatus(ctx, string(domain.ProductStatusRejected))
+}
+
+func (r *ProductRepository) listByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id::text, user_id::text, name, status, approve_reason, rejection_reason, version
         FROM product
-        WHERE status = 'pending'
+        WHERE status = $1
         ORDER BY created_at
-    `)
+    `, status)
     if err != nil {
         return nil, err
     }
@@ -127,16 +135,16 @@ func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product,
         var productID string
         var userID string
         var name string
-        var status string
+        var productStatus string
         var approveReason *string
         var rejectionReason *string
         var version int
 
-        if err := rows.Scan(&productID, &userID, &name, &status, &approveReason, &rejectionReason, &version); err != nil {
+        if err := rows.Scan(&productID, &userID, &name, &productStatus, &approveReason, &rejectionReason, &version); err != nil {
             return nil, err
         }
 
-        product, err := r.buildProduct(productID, userID, name, status, approveReason, rejectionReason, version)
+        product, err := r.buildProduct(productID, userID, name, productStatus, approveReason, rejectionReason, version)
         if err != nil {
             return nil, err
         }

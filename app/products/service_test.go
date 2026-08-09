@@ -302,6 +302,29 @@ func TestProductNameWhitespaceNormalization(t *testing.T) {
     require.Equal(t, "Green Tea", product.Name)
 }
 
+func TestRejectedProducts(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    rejectedID := uuid.NewString()
+    approvedID := uuid.NewString()
+    cleanupProduct(t, ctx, rejectedID)
+    cleanupProduct(t, ctx, approvedID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "RejectedList"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "ApprovedList"}))
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: moderatorID}))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID}))
+
+    products, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: rejectedID, Name: "RejectedList", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+    require.NotContains(t, products, contract.Product{ID: approvedID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -419,12 +442,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
     t.Run("unblock_product", func(t *testing.T) {
         err := service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
         require.NoError(t, err)
-    })
-
-    t.Run("rejected_products", func(t *testing.T) {
-        products, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
-        require.NoError(t, err)
-        require.Nil(t, products)
     })
 
     t.Run("list_products", func(t *testing.T) {
