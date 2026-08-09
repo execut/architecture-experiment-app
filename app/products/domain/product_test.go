@@ -28,7 +28,7 @@ func TestProductLifecycle(t *testing.T) {
 		require.NoError(t, err)
 
 		product = domain.NewProduct(id)
-		product.Create(name, userID, "Drinks", domain.NewPrice(1500))
+		product.Create(name, userID, "Drinks", domain.NewPrice(1500), domain.NewQuantity(100))
 
 		require.Equal(t, id.String(), product.ID().String())
 		require.Equal(t, name.String(), product.Name().String())
@@ -36,6 +36,7 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, domain.StatusPending, product.Status())
 		require.Equal(t, domain.Category("Drinks"), product.Category())
 		require.Equal(t, uint64(1500), product.Price().Value())
+		require.Equal(t, uint64(100), product.Quantity().Value())
 		require.Equal(t, 1, product.Version().Value())
 		require.Len(t, product.EventList(), 1)
 	})
@@ -116,7 +117,7 @@ func TestProductUpdateNameNotChanged(t *testing.T) {
 		require.NoError(t, err)
 
 		product := domain.NewProduct(id)
-		product.Create(name, userID, "", domain.NewPrice(0))
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0))
 
 		err = product.UpdateName(name)
 
@@ -140,7 +141,7 @@ func TestProductAutoApprove(t *testing.T) {
 		require.NoError(t, err)
 
 		product := domain.NewProduct(id)
-		product.Create(name, userID, "", domain.NewPrice(0))
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0))
 		product.ApproveAuto()
 
 		require.Equal(t, domain.StatusApproved, product.Status())
@@ -194,7 +195,7 @@ func TestProductApproveAlreadyApproved(t *testing.T) {
 		require.NoError(t, err)
 
 		product := domain.NewProduct(id)
-		product.Create(name, userID, "", domain.NewPrice(0))
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0))
 		err = product.Approve(moderatorID, domain.ApproveReasonModerator)
 		require.NoError(t, err)
 
@@ -223,7 +224,7 @@ func TestProductRejectAlreadyRejected(t *testing.T) {
 		require.NoError(t, err)
 
 		product := domain.NewProduct(id)
-		product.Create(name, userID, "", domain.NewPrice(0))
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0))
 		err = product.Reject(moderatorID, domain.RejectionReasonModerator)
 		require.NoError(t, err)
 
@@ -249,7 +250,7 @@ func TestProductDeleteAlreadyDeleted(t *testing.T) {
 		require.NoError(t, err)
 
 		product := domain.NewProduct(id)
-		product.Create(name, userID, "", domain.NewPrice(0))
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0))
 		err = product.Delete()
 		require.NoError(t, err)
 
@@ -278,7 +279,7 @@ func TestProductUpdateApprovedResetsToPending(t *testing.T) {
 		require.NoError(t, err)
 
 		product := domain.NewProduct(id)
-		product.Create(name, userID, "", domain.NewPrice(0))
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0))
 		err = product.Approve(moderatorID, domain.ApproveReasonModerator)
 		require.NoError(t, err)
 		require.Equal(t, domain.StatusApproved, product.Status())
@@ -314,7 +315,7 @@ func TestProductUpdateRejectedResetsToPending(t *testing.T) {
 		require.NoError(t, err)
 
 		product := domain.NewProduct(id)
-		product.Create(name, userID, "", domain.NewPrice(0))
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0))
 		err = product.Reject(moderatorID, domain.RejectionReasonModerator)
 		require.NoError(t, err)
 		require.Equal(t, domain.StatusRejected, product.Status())

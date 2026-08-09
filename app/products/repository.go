@@ -32,8 +32,8 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	id := product.ID().String()
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-		id, product.Name().String(), product.UserID().String(), product.Status().String(), product.ApproveReason().String(), product.Category().String(), product.Price().Value(), product.Version().Value())
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		id, product.Name().String(), product.UserID().String(), product.Status().String(), product.ApproveReason().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), product.Version().Value())
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
