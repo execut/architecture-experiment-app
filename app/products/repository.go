@@ -34,12 +34,12 @@ func NewRepository(ctx context.Context, databaseURL string) (*Repository, error)
 
 // Load загружает текущее состояние агрегата из БД по идентификатору.
 func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
-	const query = `SELECT name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`
+	const query = `SELECT name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`
 
-	var name, userID, category, status, approveReason, rejectionReason string
+	var name, userID, category, description, status, approveReason, rejectionReason string
 	var price, quantity uint64
 	var version int64
-	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &category, &price, &quantity, &status, &approveReason, &rejectionReason, &version)
+	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &category, &description, &price, &quantity, &status, &approveReason, &rejectionReason, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrProductNotFound
 	}
@@ -47,7 +47,7 @@ func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
 		return err
 	}
 
-	entity.Restore(name, userID, category, price, quantity, status, approveReason, rejectionReason, version)
+	entity.Restore(name, userID, category, description, price, quantity, status, approveReason, rejectionReason, version)
 
 	return nil
 }
@@ -368,14 +368,15 @@ func (r *Repository) unblockProduct(ctx context.Context, entity *domain.Product,
 }
 
 func (r *Repository) createProduct(ctx context.Context, entity *domain.Product, version int64) error {
-	const query = `INSERT INTO product (id, name, user_id, category, price, quantity, status, version)
-		VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7)`
+	const query = `INSERT INTO product (id, name, user_id, category, description, price, quantity, status, version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8)`
 
 	_, err := r.pool.Exec(ctx, query,
 		entity.ID(),
 		entity.Name(),
 		entity.UserID(),
 		entity.Category(),
+		entity.Description(),
 		entity.Price(),
 		entity.Quantity(),
 		version,
@@ -408,7 +409,7 @@ func (r *Repository) Rejected(ctx context.Context) ([]domain.Product, error) {
 // List возвращает товары, опционально фильтруя по статусу, категории,
 // диапазону цен и сортировке.
 func (r *Repository) List(ctx context.Context, status, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
-	query := `SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+	query := `SELECT id, name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product`
 	args := []interface{}{}
 	conditions := []string{}
@@ -460,7 +461,7 @@ func sortDirection(order string) string {
 // Search возвращает товары, у которых название содержит query.
 func (r *Repository) Search(ctx context.Context, query string) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		`SELECT id, name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product WHERE name ILIKE $1 ORDER BY created_at ASC`,
 		"%"+query+"%",
 	)
@@ -475,10 +476,10 @@ func (r *Repository) Search(ctx context.Context, query string) ([]domain.Product
 func (r *Repository) scanProducts(rows pgx.Rows) ([]domain.Product, error) {
 	var products []domain.Product
 	for rows.Next() {
-		var id, name, userID, category, status, approveReason, rejectionReason string
+		var id, name, userID, category, description, status, approveReason, rejectionReason string
 		var price, quantity uint64
 		var version int64
-		if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &status, &approveReason, &rejectionReason, &version); err != nil {
+		if err := rows.Scan(&id, &name, &userID, &category, &description, &price, &quantity, &status, &approveReason, &rejectionReason, &version); err != nil {
 			return nil, err
 		}
 
@@ -486,7 +487,7 @@ func (r *Repository) scanProducts(rows pgx.Rows) ([]domain.Product, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.Restore(name, userID, category, price, quantity, status, approveReason, rejectionReason, version)
+		p.Restore(name, userID, category, description, price, quantity, status, approveReason, rejectionReason, version)
 		products = append(products, *p)
 	}
 
@@ -494,7 +495,7 @@ func (r *Repository) scanProducts(rows pgx.Rows) ([]domain.Product, error) {
 }
 
 func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.Product, error) {
-	query := `SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+	query := `SELECT id, name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product`
 	args := []interface{}{}
 	if status != "" {

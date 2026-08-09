@@ -35,7 +35,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
 	name := normalizeName(params.Name)
 
-	err = product.Create(params.UserID, name, params.Category, params.Price, params.Quantity, params.RequirePriceQuantity)
+	err = product.Create(params.UserID, name, params.Category, params.Description, params.Price, params.Quantity, params.RequirePriceQuantity)
 	if err != nil {
 		return s.mapper.Map(err)
 	}
@@ -262,6 +262,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 		Name:            product.Name(),
 		UserID:          product.UserID(),
 		Category:        product.Category(),
+		Description:     product.Description(),
 		Price:           product.Price(),
 		Quantity:        product.Quantity(),
 		Status:          contract.ProductStatus(product.Status()),
@@ -297,6 +298,7 @@ func (s *Service) toContractProducts(products []domain.Product) []contract.Produ
 			Name:            p.Name(),
 			UserID:          p.UserID(),
 			Category:        p.Category(),
+			Description:     p.Description(),
 			Price:           p.Price(),
 			Quantity:        p.Quantity(),
 			Status:          contract.ProductStatus(p.Status()),

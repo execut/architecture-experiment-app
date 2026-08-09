@@ -36,6 +36,7 @@ type Product struct {
 	name            string
 	userID          string
 	category        string
+	description     string
 	price           uint64
 	quantity        uint64
 	status          string
@@ -57,7 +58,7 @@ func NewProduct(id string) (*Product, error) {
 }
 
 // Create создаёт товар: валидирует данные и порождает событие ProductCreated.
-func (p *Product) Create(userID, name, category string, price, quantity uint64, requirePriceQuantity bool) error {
+func (p *Product) Create(userID, name, category, description string, price, quantity uint64, requirePriceQuantity bool) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
@@ -77,11 +78,12 @@ func (p *Product) Create(userID, name, category string, price, quantity uint64, 
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
-		UserID:   userID,
-		Name:     name,
-		Category: category,
-		Price:    price,
-		Quantity: quantity,
+		UserID:      userID,
+		Name:        name,
+		Category:    category,
+		Description: description,
+		Price:       price,
+		Quantity:    quantity,
 	}))
 
 	return nil
@@ -101,6 +103,10 @@ func (p *Product) UserID() string {
 
 func (p *Product) Category() string {
 	return p.category
+}
+
+func (p *Product) Description() string {
+	return p.description
 }
 
 func (p *Product) Price() uint64 {
@@ -258,10 +264,11 @@ func (p *Product) Version() int64 {
 }
 
 // Restore восстанавливает состояние агрегата из строки БД при загрузке.
-func (p *Product) Restore(name, userID, category string, price, quantity uint64, status, approveReason, rejectionReason string, version int64) {
+func (p *Product) Restore(name, userID, category, description string, price, quantity uint64, status, approveReason, rejectionReason string, version int64) {
 	p.name = name
 	p.userID = userID
 	p.category = category
+	p.description = description
 	p.price = price
 	p.quantity = quantity
 	p.status = status
@@ -283,6 +290,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.userID = payload.UserID
 		p.name = payload.Name
 		p.category = payload.Category
+		p.description = payload.Description
 		p.price = payload.Price
 		p.quantity = payload.Quantity
 	case ProductUpdated:
