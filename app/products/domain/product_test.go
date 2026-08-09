@@ -75,10 +75,17 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("reject", func(t *testing.T) {
-        product.Reject("moderator-2")
+        err := product.Reject("moderator-2")
 
+        require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status())
         require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
+    })
+
+    t.Run("reject_again", func(t *testing.T) {
+        err := product.Reject("moderator-2")
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
     })
 
     t.Run("auto_approve", func(t *testing.T) {

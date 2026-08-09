@@ -160,7 +160,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return s.mapper.Map(err)
     }
 
-    product.Reject(params.ModeratorID)
+    err = product.Reject(params.ModeratorID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
 
     events := []domain.ProductHistoryRow{
         {
