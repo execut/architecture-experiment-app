@@ -469,6 +469,29 @@ func TestServiceProductDelete(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
 }
 
+func TestServiceDeleteBlockedProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DeleteBlocked"})
+    require.NoError(t, err)
+    err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+    require.ErrorIs(t, err, contract.ErrProductBlocked)
+}
+
 func TestServiceProductRestore(t *testing.T) {
     t.Parallel()
 

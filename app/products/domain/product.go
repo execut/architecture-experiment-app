@@ -213,6 +213,10 @@ func (p *Product) Delete() error {
         return ErrProductAlreadyDeleted
     }
 
+    if p.Status == ProductStatusBlocked {
+        return ErrProductBlocked
+    }
+
     p.Status = ProductStatusDeleted
     p.Version++
 
