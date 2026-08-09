@@ -24,6 +24,7 @@ type ProductRepository interface {
     Approve(ctx context.Context, productID string, version int) error
     Reject(ctx context.Context, productID string, version int) error
     Delete(ctx context.Context, productID string, version int) error
+    Restore(ctx context.Context, productID string, version int) error
     SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
     ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
@@ -223,7 +224,20 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.Restore(ctx, params.ProductID, version)
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {

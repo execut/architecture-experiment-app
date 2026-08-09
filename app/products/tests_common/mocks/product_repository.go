@@ -143,6 +143,20 @@ func (mr *MockProductRepositoryMockRecorder) Reject(ctx, productID, version any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reject", reflect.TypeOf((*MockProductRepository)(nil).Reject), ctx, productID, version)
 }
 
+// Restore mocks base method.
+func (m *MockProductRepository) Restore(ctx context.Context, productID string, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Restore", ctx, productID, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Restore indicates an expected call of Restore.
+func (mr *MockProductRepositoryMockRecorder) Restore(ctx, productID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Restore", reflect.TypeOf((*MockProductRepository)(nil).Restore), ctx, productID, version)
+}
+
 // SaveEvent mocks base method.
 func (m *MockProductRepository) SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error {
 	m.ctrl.T.Helper()

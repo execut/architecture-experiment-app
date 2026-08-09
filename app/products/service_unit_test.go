@@ -422,6 +422,70 @@ func TestServiceUpdateProduct_WhenRejectedProductEdited_ThenResetToPending(t *te
     require.NoError(t, err)
 }
 
+func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.RestoreProduct(context.Background(), contract.RestoreProduct{
+        ProductID: "not-a-uuid",
+        UserID:    uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestServiceRestoreProduct_WhenProductNotFound_ThenErrProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+    err = service.RestoreProduct(context.Background(), contract.RestoreProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceRestoreProduct_WhenValidParams_ThenRepositoryRestoreCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusDeleted,
+    }, 1, nil)
+    repository.EXPECT().Restore(gomock.Any(), productID, 1).Return(nil)
+
+    err = service.RestoreProduct(context.Background(), contract.RestoreProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceDeleteProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
