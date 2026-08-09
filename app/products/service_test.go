@@ -1046,6 +1046,41 @@ func TestServiceProductDescription(t *testing.T) {
     require.Equal(t, "Freshly brewed coffee beans", product.Description)
 }
 
+func TestServiceExtendedUpdate(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ExtendedUpdate"})
+    require.NoError(t, err)
+
+    newCategory := "Food"
+    newPrice := uint64(2500)
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "Updated",
+        NewCategory: &newCategory,
+        NewPrice:    &newPrice,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Updated", product.Name)
+    require.Equal(t, "Food", product.Category)
+    require.Equal(t, uint64(2500), product.Price)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {

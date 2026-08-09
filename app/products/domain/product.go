@@ -99,6 +99,10 @@ func (p *Product) SetDescription(description string) {
     p.Description = description
 }
 
+func (p *Product) SetCategory(category string) {
+    p.Category = category
+}
+
 func (p *Product) EnsurePriceQuantity(require bool) error {
     if !require {
         return nil

@@ -124,6 +124,13 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return mapError(err)
     }
 
+    if params.NewCategory != nil {
+        product.SetCategory(*params.NewCategory)
+    }
+    if params.NewPrice != nil {
+        product.SetPrice(*params.NewPrice)
+    }
+
     if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
         return mapError(err)
     }

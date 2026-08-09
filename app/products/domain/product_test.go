@@ -298,6 +298,21 @@ func TestProductDescription(t *testing.T) {
     })
 }
 
+func TestProductSetCategory(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_set_category_then_category_saved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        product.SetCategory("Food")
+
+        require.Equal(t, "Food", product.Category)
+    })
+}
+
 func TestProductLowStock(t *testing.T) {
     t.Parallel()
 
