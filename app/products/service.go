@@ -927,7 +927,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
     query := `
-        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason
+        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, category
         FROM product
     `
     conditions := make([]string, 0)
@@ -936,6 +936,11 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
     if params.Status != "" {
         conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)+1))
         args = append(args, string(params.Status))
+    }
+
+    if params.Category != "" {
+        conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)+1))
+        args = append(args, params.Category)
     }
 
     if len(conditions) > 0 {
@@ -955,7 +960,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         var status string
         var approveReason, rejectionReason *string
 
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason, &product.Category); err != nil {
             return nil, err
         }
 
