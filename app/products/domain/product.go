@@ -82,6 +82,10 @@ func (p *Product) AutoApproveIfEligible() {
 }
 
 func (p *Product) Delete(reason string) error {
+	if p.status == ProductStatusBlocked {
+		return ErrProductCannotBeDeleted
+	}
+
 	if p.status == ProductStatusDeleted {
 		return ErrProductAlreadyDeleted
 	}

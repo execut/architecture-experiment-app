@@ -386,3 +386,26 @@ func TestProductBlockWhenDeletedThenError(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrProductCannotBeBlocked)
 	require.Empty(t, product.EventList())
 }
+
+func TestProductDeleteWhenBlockedThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(0), domain.NewProductQuantity(0), domain.NewProductDescription("")))
+	product.CleanEventList()
+	require.NoError(t, product.Block(moderator, "reason"))
+	product.CleanEventList()
+
+	err = product.Delete("reason")
+	require.ErrorIs(t, err, domain.ErrProductCannotBeDeleted)
+	require.Empty(t, product.EventList())
+}
