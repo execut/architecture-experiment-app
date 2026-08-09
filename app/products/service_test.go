@@ -195,6 +195,42 @@ func TestProductServiceApproveAlreadyApproved(t *testing.T) {
 	})
 }
 
+func TestProductServiceApproveCustomReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_approve_with_custom_reason_then_reason_saved", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "CustomApprove"})
+		require.NoError(t, err)
+
+		err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: uuid.NewString(), Reason: "All looks good"})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusApproved, product.Status)
+		require.Equal(t, contract.ProductApproveReason("All looks good"), product.ApproveReason)
+	})
+}
+
 func TestProductServiceRejectAlreadyRejected(t *testing.T) {
 	t.Parallel()
 

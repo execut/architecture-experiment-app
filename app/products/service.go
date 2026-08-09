@@ -110,7 +110,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return s.mapper.Map(err)
 	}
 
-	if err := product.Approve(moderatorID); err != nil {
+	reason := params.Reason
+	if reason == "" {
+		reason = domain.ApproveReasonModerator.String()
+	}
+
+	if err := product.Approve(moderatorID, domain.ApproveReason(reason)); err != nil {
 		return s.mapper.Map(err)
 	}
 

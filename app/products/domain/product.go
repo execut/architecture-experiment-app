@@ -56,8 +56,8 @@ func (p *Product) UpdateName(name Name) error {
 	return nil
 }
 
-// Approve одобряет товар модератором и порождает событие одобрения.
-func (p *Product) Approve(moderatorID UserID) error {
+// Approve одобряет товар модератором с указанной причиной и порождает событие одобрения.
+func (p *Product) Approve(moderatorID UserID, reason ApproveReason) error {
 	if p.status == StatusApproved {
 		return ErrProductAlreadyApproved
 	}
@@ -65,7 +65,7 @@ func (p *Product) Approve(moderatorID UserID) error {
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductApproved{
 		ModeratorID: moderatorID,
 		Name:        p.name,
-		Reason:      ApproveReasonModerator,
+		Reason:      reason,
 	}))
 
 	return nil
