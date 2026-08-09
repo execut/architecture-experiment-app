@@ -39,7 +39,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     product := domain.NewProduct(id)
 
-    if err := product.Create(userID, params.Name, params.Category, params.Price); err != nil {
+    if err := product.Create(userID, params.Name, params.Category, params.Price, params.Quantity); err != nil {
         return s.mapper.Map(err)
     }
 
@@ -202,6 +202,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
         Category:        product.Category(),
         Price:           product.Price(),
+        Quantity:        product.Quantity(),
     }, nil
 }
 
@@ -240,6 +241,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
             Category:        product.Category(),
             Price:           product.Price(),
+            Quantity:        product.Quantity(),
         })
     }
 
@@ -263,6 +265,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
             RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
             Category:        product.Category(),
             Price:           product.Price(),
+            Quantity:        product.Quantity(),
         })
     }
 
