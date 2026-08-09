@@ -152,12 +152,15 @@ func (r *productRepository) ListEvents(
     ctx context.Context,
     entryID string,
     eventType contract.ProductEvent,
+    dateFrom, dateTo string,
 ) ([]contract.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx,
         `SELECT id, event, payload FROM event
          WHERE entry_id = $1 AND ($2 = '' OR event = $2)
+           AND ($3 = '' OR created_at::date >= $3::date)
+           AND ($4 = '' OR created_at::date <= $4::date)
          ORDER BY created_at, id`,
-        entryID, string(eventType),
+        entryID, string(eventType), dateFrom, dateTo,
     )
     if err != nil {
         return nil, err

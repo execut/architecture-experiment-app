@@ -1315,7 +1315,7 @@ func TestServiceProductHistory_WhenEventTypeFilter_ThenRepositoryListEventsWithT
 
     productID := uuid.NewString()
 
-    repository.EXPECT().ListEvents(gomock.Any(), productID, contract.EventProductCreated).Return([]contract.ProductHistoryRow{
+    repository.EXPECT().ListEvents(gomock.Any(), productID, contract.EventProductCreated, "", "").Return([]contract.ProductHistoryRow{
         {Event: contract.EventProductCreated, Name: testhelper.TestProductName},
     }, nil)
 
@@ -1718,7 +1718,7 @@ func TestServiceProductHistory_WhenValidParams_ThenRepositoryListEventsCalled(t 
 
     productID := uuid.NewString()
 
-    repository.EXPECT().ListEvents(gomock.Any(), productID, contract.ProductEvent("")).Return([]contract.ProductHistoryRow{
+    repository.EXPECT().ListEvents(gomock.Any(), productID, contract.ProductEvent(""), "", "").Return([]contract.ProductHistoryRow{
         {Event: contract.EventProductCreated, Name: "Кот"},
         {Event: contract.EventProductAutoApproved, Name: "Кот", ApproveReason: contract.ProductApproveReasonAuto},
     }, nil)

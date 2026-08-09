@@ -219,18 +219,18 @@ func (mr *MockProductRepositoryMockRecorder) ListByStatusPaginated(ctx, status, 
 }
 
 // ListEvents mocks base method.
-func (m *MockProductRepository) ListEvents(ctx context.Context, entryID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error) {
+func (m *MockProductRepository) ListEvents(ctx context.Context, entryID string, eventType contract.ProductEvent, dateFrom, dateTo string) ([]contract.ProductHistoryRow, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEvents", ctx, entryID, eventType)
+	ret := m.ctrl.Call(m, "ListEvents", ctx, entryID, eventType, dateFrom, dateTo)
 	ret0, _ := ret[0].([]contract.ProductHistoryRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListEvents indicates an expected call of ListEvents.
-func (mr *MockProductRepositoryMockRecorder) ListEvents(ctx, entryID, eventType any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) ListEvents(ctx, entryID, eventType, dateFrom, dateTo any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEvents", reflect.TypeOf((*MockProductRepository)(nil).ListEvents), ctx, entryID, eventType)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEvents", reflect.TypeOf((*MockProductRepository)(nil).ListEvents), ctx, entryID, eventType, dateFrom, dateTo)
 }
 
 // ModerationStatistics mocks base method.
