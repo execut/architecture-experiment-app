@@ -116,6 +116,12 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductStatusBlocked, product.Status())
     })
 
+    t.Run("unblock", func(t *testing.T) {
+        product.Unblock("moderator-1")
+
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+    })
+
     t.Run("delete", func(t *testing.T) {
         err := product.Delete(userID.String())
 

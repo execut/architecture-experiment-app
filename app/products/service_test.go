@@ -628,6 +628,29 @@ func TestBlockProduct(t *testing.T) {
     require.Equal(t, contract.ProductStatusBlocked, product.Status)
 }
 
+func TestUnblockProduct(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ToUnblock"}))
+    require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID}))
+
+    err := service.UnblockProduct(ctx, contract.UnblockProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -725,12 +748,6 @@ func newTestService(t *testing.T, ctx context.Context) contract.Application {
 func TestServiceSmokeStubMethods(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
-    productID := uuid.NewString()
-
-    t.Run("unblock_product", func(t *testing.T) {
-        err := service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
-        require.NoError(t, err)
-    })
 
     t.Run("search_products", func(t *testing.T) {
         products, err := service.SearchProducts(ctx, contract.SearchProducts{})

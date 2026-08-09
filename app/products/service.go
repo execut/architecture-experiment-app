@@ -331,7 +331,34 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-    return nil
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    _, err = domain.NewUserID(params.ModeratorID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product, err := s.productRepository.Get(ctx, productID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.Unblock(params.ModeratorID)
+
+    events := []domain.ProductHistoryRow{
+        {
+            ID:    uuid.NewString(),
+            Event: string(contract.EventProductUnblocked),
+            Name:  product.Name(),
+        },
+    }
+
+    err = s.productRepository.Update(ctx, product, events...)
+
+    return s.mapper.Map(err)
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {

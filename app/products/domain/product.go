@@ -179,6 +179,10 @@ func (p *Product) Block(moderatorID string) {
     p.status = ProductStatusBlocked
 }
 
+func (p *Product) Unblock(moderatorID string) {
+    p.status = ProductStatusPending
+}
+
 func (p *Product) Delete(userID string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
