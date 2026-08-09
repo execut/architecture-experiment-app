@@ -760,6 +760,41 @@ func TestServiceProductHistory(t *testing.T) {
     })
 }
 
+func TestServiceProductHistoryEventFilter(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    err = service.DeleteProduct(ctx, contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    userID,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_get_product_history_filter_by_event_type_then_filtered", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{
+            ProductID: productID,
+            EventType: contract.EventProductCreated,
+        })
+        require.NoError(t, err)
+        require.Len(t, history, 1)
+        require.Equal(t, contract.EventProductCreated, history[0].Event)
+    })
+}
+
 func TestServicePendingProducts(t *testing.T) {
     t.Parallel()
 

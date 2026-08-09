@@ -741,17 +741,22 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         return nil, contract.ErrInvalidProductID
     }
 
-    rows, err := s.pool.Query(ctx,
-        `SELECT id, event,
+    query := `SELECT id, event,
                 COALESCE(payload->>'name', ''),
                 COALESCE(payload->>'approve_reason', ''),
                 COALESCE(payload->>'rejection_reason', ''),
                 COALESCE(payload->>'moderator_id', ''),
                 COALESCE((payload->>'quantity')::bigint, 0),
                 COALESCE((payload->>'price')::bigint, 0)
-         FROM event WHERE entry_id = $1 ORDER BY created_at, ctid`,
-        params.ProductID,
-    )
+         FROM event WHERE entry_id = $1`
+    args := []any{params.ProductID}
+    if params.EventType != "" {
+        args = append(args, params.EventType)
+        query += fmt.Sprintf(" AND event = $%d", len(args))
+    }
+    query += " ORDER BY created_at, ctid"
+
+    rows, err := s.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
