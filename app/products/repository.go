@@ -5,6 +5,7 @@ import (
     "encoding/json"
     "errors"
     "strconv"
+    "strings"
 
     "architecture-bricks/app/products/domain"
 
@@ -178,6 +179,48 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status domain.Prod
         `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = $1 ORDER BY created_at`,
         status,
     )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []domain.Product
+    for rows.Next() {
+        var product domain.Product
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Version); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string) ([]domain.Product, error) {
+    query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
+    var conditions []string
+    var args []any
+
+    if status != "" {
+        args = append(args, string(status))
+        conditions = append(conditions, "status = $"+strconv.Itoa(len(args)))
+    }
+    if category != "" {
+        args = append(args, category)
+        conditions = append(conditions, "category = $"+strconv.Itoa(len(args)))
+    }
+
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+    query += " ORDER BY created_at"
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
