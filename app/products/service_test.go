@@ -1470,6 +1470,23 @@ func TestServiceRequirePriceQuantity(t *testing.T) {
     })
 }
 
+func TestServiceCreateProductTooLongName(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    t.Run("when_create_product_with_too_long_name_then_error", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+            Name:      "A" + string(make([]byte, 200)),
+        })
+        require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+    })
+}
+
 func TestServiceSearchProducts(t *testing.T) {
     t.Parallel()
 
