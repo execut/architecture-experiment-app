@@ -290,17 +290,17 @@ func (mr *MockProductRepositoryMockRecorder) Unblock(ctx, productID, version any
 }
 
 // UpdateName mocks base method.
-func (m *MockProductRepository) UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus) error {
+func (m *MockProductRepository) UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus, newCategory *string, newPrice *uint64, newDescription *string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, newName, version, newStatus)
+	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // UpdateName indicates an expected call of UpdateName.
-func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName, version, newStatus any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version, newStatus)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription)
 }
 
 // UpdatePrice mocks base method.

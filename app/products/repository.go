@@ -365,14 +365,20 @@ func (r *productRepository) UpdateName(
     productID, newName string,
     version int,
     newStatus contract.ProductStatus,
+    newCategory *string,
+    newPrice *uint64,
+    newDescription *string,
 ) error {
     result, err := r.pool.Exec(ctx,
         `UPDATE product SET name = $1, status = $2,
             approve_reason = CASE WHEN $2 = $3 THEN NULL ELSE approve_reason END,
             rejection_reason = CASE WHEN $2 = $3 THEN NULL ELSE rejection_reason END,
+            category = COALESCE($4, category),
+            price = COALESCE($5, price),
+            description = COALESCE($6, description),
             version = version + 1, updated_at = NOW()
-         WHERE id = $4 AND version = $5`,
-        newName, newStatus, contract.ProductStatusPending, productID, version,
+         WHERE id = $7 AND version = $8`,
+        newName, newStatus, contract.ProductStatusPending, newCategory, newPrice, newDescription, productID, version,
     )
     if err != nil {
         return err

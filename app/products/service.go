@@ -21,7 +21,15 @@ type ProductRepository interface {
         approveReason contract.ProductApproveReason,
     ) error
     Get(ctx context.Context, productID string) (contract.Product, int, error)
-    UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus) error
+    UpdateName(
+        ctx context.Context,
+        productID, newName string,
+        version int,
+        newStatus contract.ProductStatus,
+        newCategory *string,
+        newPrice *uint64,
+        newDescription *string,
+    ) error
     UpdatePrice(ctx context.Context, productID string, price uint64, version int) error
     UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error
     Approve(ctx context.Context, productID string, version int, approveReason contract.ProductApproveReason) error
@@ -163,7 +171,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         newStatus = contract.ProductStatusPending
     }
 
-    if err := s.productRepository.UpdateName(ctx, params.ProductID, name, version, newStatus); err != nil {
+    if err := s.productRepository.UpdateName(ctx, params.ProductID, name, version, newStatus,
+        params.NewCategory, params.NewPrice, params.NewDescription); err != nil {
         return err
     }
 
