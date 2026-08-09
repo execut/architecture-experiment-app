@@ -479,7 +479,7 @@ func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Pro
 	return products, nil
 }
 
-func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64) ([]domain.Product, error) {
+func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
 	query := `SELECT id::text, name, user_id::text, category, price, quantity, status, approve_reason, rejection_reason FROM product`
 	var conditions []string
 	var args []any
@@ -503,7 +503,16 @@ func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStat
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
-	query += " ORDER BY created_at"
+
+	orderBy := "created_at"
+	direction := "ASC"
+	if sortBy == "price" {
+		orderBy = "price"
+	}
+	if strings.EqualFold(sortOrder, "desc") {
+		direction = "DESC"
+	}
+	query += " ORDER BY " + orderBy + " " + direction
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {

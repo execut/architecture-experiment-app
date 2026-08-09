@@ -712,6 +712,46 @@ func TestServiceListProductsFilterByPriceRange(t *testing.T) {
 	require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
 }
 
+func TestServiceListProductsSortByPrice(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	lowPriceID := uuid.NewString()
+	highPriceID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		for _, id := range []string{lowPriceID, highPriceID} {
+			cleanupProduct(ctx, t, id)
+		}
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: lowPriceID,
+		UserID:    userID,
+		Name:      "LowPrice",
+		Price:     100,
+	})
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: highPriceID,
+		UserID:    userID,
+		Name:      "HighPrice",
+		Price:     9999,
+	})
+	require.NoError(t, err)
+
+	productsAsc, err := application.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+	require.NoError(t, err)
+	require.Contains(t, productsAsc, contract.Product{ID: lowPriceID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
+	require.Contains(t, productsAsc, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
+}
+
 func TestServiceConcurrentUpdate(t *testing.T) {
 	t.Parallel()
 
