@@ -33,6 +33,7 @@ var (
 	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 	ErrSelfModeration          = errors.New("cannot moderate own product")
 	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
+	ErrProductBlocked          = errors.New("product blocked")
 )
 
 // minRejectReasonLength — минимальная длина причины отклонения.
@@ -282,6 +283,9 @@ func (p *Product) AutoApprove(reason string) error {
 func (p *Product) Delete(reason string) error {
 	if p.status == "deleted" {
 		return ErrProductAlreadyDeleted
+	}
+	if p.status == "blocked" {
+		return ErrProductBlocked
 	}
 
 	p.reason = reason

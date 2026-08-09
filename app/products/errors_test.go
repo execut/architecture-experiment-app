@@ -106,6 +106,12 @@ func TestMapper(t *testing.T) {
 		require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
 	})
 
+	t.Run("when_blocked_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrProductBlocked)
+
+		require.ErrorIs(t, err, contract.ErrProductBlocked)
+	})
+
 	t.Run("when_not_found_then_mapped", func(t *testing.T) {
 		err := mapper.Map(domain.ErrProductNotFound)
 
