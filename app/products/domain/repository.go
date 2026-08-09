@@ -22,7 +22,7 @@ type Repository interface {
 	Load(ctx context.Context, id ProductID) (*Product, error)
 	Save(ctx context.Context, product *Product) error
 	Events(ctx context.Context, id ProductID) ([]EventRecord, error)
-	Pending(ctx context.Context) ([]*Product, error)
+	Pending(ctx context.Context, page uint64, limit uint64) ([]*Product, error)
 	Rejected(ctx context.Context) ([]*Product, error)
 	List(ctx context.Context, status Status, category Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
 	Search(ctx context.Context, query string) ([]*Product, error)

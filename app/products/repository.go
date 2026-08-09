@@ -179,9 +179,60 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 	return product, nil
 }
 
-// Pending возвращает товары, ожидающие модерации.
-func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusPending, "", 0, 0, "", "")
+// Pending возвращает товары, ожидающие модерации, с поддержкой пагинации.
+func (r *ProductRepository) Pending(ctx context.Context, page uint64, limit uint64) ([]*domain.Product, error) {
+	query := `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`
+	args := []interface{}{string(domain.StatusPending)}
+
+	if limit > 0 {
+		args = append(args, limit)
+		query += fmt.Sprintf(" LIMIT $%d", len(args))
+	}
+	if limit > 0 && page > 0 {
+		args = append(args, (page-1)*limit)
+		query += fmt.Sprintf(" OFFSET $%d", len(args))
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []domain.ProductID
+
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+
+		productID, err := domain.NewProductID(id)
+		if err != nil {
+			return nil, err
+		}
+
+		ids = append(ids, productID)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	products := make([]*domain.Product, 0, len(ids))
+	for _, id := range ids {
+		product, err := r.Load(ctx, id)
+		if errors.Is(err, domain.ErrProductNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		products = append(products, product)
+	}
+
+	return products, nil
 }
 
 // Rejected возвращает отклонённые товары.

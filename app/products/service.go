@@ -356,7 +356,7 @@ func mapProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	products, err := s.repository.Pending(ctx)
+	products, err := s.repository.Pending(ctx, params.Page, params.Limit)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

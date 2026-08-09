@@ -986,6 +986,41 @@ func TestProductServiceIncludeTimestamps(t *testing.T) {
 	})
 }
 
+func TestProductServicePendingPagination(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pid1 := uuid.NewString()
+	pid2 := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, []string{pid1, pid2})
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, []string{pid1, pid2})
+	})
+
+	t.Run("when_pending_with_limit_then_limit_applied", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "Pagination1"})
+		require.NoError(t, err)
+
+		err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "Pagination2"})
+		require.NoError(t, err)
+
+		products, err := application.PendingProducts(ctx, contract.PendingProducts{Page: 1, Limit: 1})
+
+		require.NoError(t, err)
+		require.Len(t, products, 1)
+	})
+}
+
 func TestProductServiceUpdateQuantity(t *testing.T) {
 	t.Parallel()
 
