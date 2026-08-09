@@ -2052,6 +2052,57 @@ func TestServiceCreateProductDescription(t *testing.T) {
     })
 }
 
+func TestServiceFraudulentDescription(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Run("when_create_product_with_free_keyword_in_description_then_auto_rejected", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, pid)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   pid,
+            UserID:      userID,
+            Name:        "FreeKeyword",
+            Description: "Получите подарок бесплатно при покупке",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+    })
+
+    t.Run("when_approve_auto_rejected_product_then_error", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, pid)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   pid,
+            UserID:      userID,
+            Name:        "NoManualApprove",
+            Description: "Товар бесплатно",
+        })
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: pid, ModeratorID: moderatorID})
+        require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+    })
+}
+
 func TestServiceSearchProducts(t *testing.T) {
     t.Parallel()
 

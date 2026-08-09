@@ -71,11 +71,16 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
+    rejectionReason := contract.ProductRejectionReason("")
     events := []contract.ProductEvent{contract.EventProductCreated}
     if isAutoApprovedName(name) && params.Price <= 5000 {
         status = contract.ProductStatusApproved
         approveReason = contract.ProductApproveReasonAuto
         events = append(events, contract.EventProductAutoApproved)
+    } else if isFraudulent(params.Description) {
+        status = contract.ProductStatusRejected
+        rejectionReason = contract.ProductRejectionReasonAuto
+        events = append(events, contract.EventProductRejected)
     }
 
     tx, err := s.pool.Begin(ctx)
@@ -87,8 +92,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''))`,
-        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.IdempotencyKey,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, low_stock_threshold, description, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))`,
+        params.ProductID, name, params.UserID, status, approveReason, rejectionReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.IdempotencyKey,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -102,6 +107,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         payload := map[string]any{"name": name}
         if approveReason != "" {
             payload["approve_reason"] = approveReason
+        }
+        if rejectionReason != "" {
+            payload["rejection_reason"] = rejectionReason
         }
 
         if _, err = tx.Exec(ctx,
@@ -117,6 +125,12 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
 func isAutoApprovedName(name string) bool {
     return name == "Кот" || name == "Собака"
+}
+
+func isFraudulent(text string) bool {
+    lower := strings.ToLower(text)
+
+    return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func exceeds30Percent(oldPrice, newPrice uint64) bool {
@@ -167,12 +181,13 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }()
 
     var currentName string
+    var currentDescription string
     var version int
 
     err = tx.QueryRow(ctx,
-        `SELECT name, version FROM product WHERE id = $1`,
+        `SELECT name, COALESCE(description, ''), version FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&currentName, &version)
+    ).Scan(&currentName, &currentDescription, &version)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -181,13 +196,23 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     newName := normalizeName(params.Name)
-    if currentName == newName {
+    if currentName == newName && params.NewCategory == nil && params.NewPrice == nil && params.NewQuantity == nil && params.NewDescription == nil {
         return contract.ErrProductNameNotChanged
     }
 
+    newDescription := currentDescription
+    if params.NewDescription != nil {
+        newDescription = *params.NewDescription
+    }
+
     setClauses := []string{"name = $1", "version = version + 1", "updated_at = NOW()",
-        "status = 'pending'", "approve_reason = NULL", "rejection_reason = NULL"}
+        "approve_reason = NULL"}
     args := []any{newName}
+    if isFraudulent(newDescription) {
+        setClauses = append(setClauses, "status = 'rejected'", "rejection_reason = 'Auto'")
+    } else {
+        setClauses = append(setClauses, "status = 'pending'", "rejection_reason = NULL")
+    }
     if params.NewCategory != nil {
         args = append(args, *params.NewCategory)
         setClauses = append(setClauses, fmt.Sprintf("category = $%d", len(args)))
@@ -321,10 +346,11 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     var name string
     var status contract.ProductStatus
     var userID string
+    var rejectionReason string
     err = tx.QueryRow(ctx,
-        `SELECT name, status, user_id FROM product WHERE id = $1`,
+        `SELECT name, status, user_id, COALESCE(rejection_reason, '') FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&name, &status, &userID)
+    ).Scan(&name, &status, &userID, &rejectionReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -334,6 +360,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if userID == params.ModeratorID {
         return contract.ErrSelfModeration
+    }
+
+    if status == contract.ProductStatusRejected && rejectionReason == string(contract.ProductRejectionReasonAuto) {
+        return contract.ErrProductCannotBeApproved
     }
 
     if status == contract.ProductStatusApproved {
