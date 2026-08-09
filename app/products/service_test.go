@@ -1074,6 +1074,29 @@ func TestBlockDeletedProduct(t *testing.T) {
     require.Error(t, err)
 }
 
+func TestDeleteProductWithReason(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DeleteReason"}))
+    require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID, Reason: "No longer needed"}))
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusDeleted, product.Status)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Len(t, history, 2)
+    require.Equal(t, contract.EventProductDeleted, history[1].Event)
+    require.Equal(t, "No longer needed", history[1].Reason)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

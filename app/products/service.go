@@ -277,9 +277,10 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 
     events := []domain.ProductHistoryRow{
         {
-            ID:    uuid.NewString(),
-            Event: string(contract.EventProductDeleted),
-            Name:  product.Name(),
+            ID:     uuid.NewString(),
+            Event:  string(contract.EventProductDeleted),
+            Name:   product.Name(),
+            Reason: params.Reason,
         },
     }
 
