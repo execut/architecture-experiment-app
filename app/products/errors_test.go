@@ -25,6 +25,7 @@ func TestErrorMapper(t *testing.T) {
         {name: "product_name_required", err: domain.ErrProductNameRequired, expected: contract.ErrProductNameRequired},
         {name: "product_name_not_changed", err: domain.ErrProductNameNotChanged, expected: contract.ErrProductNameNotChanged},
         {name: "product_already_approved", err: domain.ErrProductAlreadyApproved, expected: contract.ErrProductAlreadyApproved},
+        {name: "product_already_rejected", err: domain.ErrProductAlreadyRejected, expected: contract.ErrProductAlreadyRejected},
         {name: "unknown_error_passthrough", err: contract.ErrProductAlreadyExists, expected: contract.ErrProductAlreadyExists},
     }
 

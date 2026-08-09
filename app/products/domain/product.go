@@ -9,6 +9,7 @@ import (
 var ErrProductNameRequired = errors.New("product name is required")
 var ErrProductNameNotChanged = errors.New("product name has not changed")
 var ErrProductAlreadyApproved = errors.New("product already approved")
+var ErrProductAlreadyRejected = errors.New("product already rejected")
 
 var _ pevent.Entity = (*Product)(nil)
 
@@ -140,6 +141,10 @@ func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error
 
 // Reject — отклонение товара модератором с указанной причиной.
 func (p *Product) Reject(moderatorID UserID, reason ProductRejectionReason) error {
+    if p.status == ProductStatusRejected {
+        return ErrProductAlreadyRejected
+    }
+
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductRejected{
         Name:            p.name,
         ModeratorID:     moderatorID,
