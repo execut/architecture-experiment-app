@@ -84,6 +84,8 @@ func mapError(err error) error {
         return contract.ErrProductQuantityRequired
     case errors.Is(err, domain.ErrProductNameTooLong):
         return contract.ErrProductNameTooLong
+    case errors.Is(err, domain.ErrProductPriceExceeded):
+        return contract.ErrProductPriceExceeded
     default:
         return err
     }
@@ -152,6 +154,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 
     expectedVersion := product.Version
     product.SetPrice(params.Price)
+
+    if err := product.ValidatePriceLimit(); err != nil {
+        return mapError(err)
+    }
 
     if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
         return mapError(err)

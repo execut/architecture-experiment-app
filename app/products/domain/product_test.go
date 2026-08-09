@@ -419,6 +419,34 @@ func TestProductEnsurePriceQuantity(t *testing.T) {
     })
 }
 
+func TestProductValidatePriceLimit(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_price_exceeds_max_then_price_exceeded_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "PriceCap")
+        require.NoError(t, err)
+        product.SetPrice(10000001)
+
+        err = product.ValidatePriceLimit()
+
+        require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
+    })
+
+    t.Run("when_price_within_limit_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "PriceCap")
+        require.NoError(t, err)
+        product.SetPrice(5000)
+
+        err = product.ValidatePriceLimit()
+
+        require.NoError(t, err)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

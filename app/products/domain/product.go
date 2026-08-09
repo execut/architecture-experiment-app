@@ -45,6 +45,7 @@ type Product struct {
 }
 
 const maxProductNameLength = 200
+const maxProductPrice = 10000000
 
 func NewProduct(id string, userID string, name string, categories ...string) (*Product, error) {
     if err := uuid.Validate(id); err != nil {
@@ -114,6 +115,14 @@ func (p *Product) EnsurePriceQuantity(require bool) error {
 
     if p.Quantity == 0 {
         return ErrProductQuantityRequired
+    }
+
+    return nil
+}
+
+func (p *Product) ValidatePriceLimit() error {
+    if p.Price > maxProductPrice {
+        return ErrProductPriceExceeded
     }
 
     return nil
