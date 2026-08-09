@@ -14,6 +14,8 @@ var (
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
+    ErrProductPriceRequired   = errors.New("product price is required")
+    ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 type ProductStatus string
@@ -53,10 +55,18 @@ type Product struct {
     version         int
 }
 
-func NewProduct(id ProductID, userID UserID, name string, category string, price uint64, quantity uint64) (*Product, error) {
+func NewProduct(id ProductID, userID UserID, name string, category string, price uint64, quantity uint64, requirePriceQuantity bool) (*Product, error) {
     name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
+    }
+    if requirePriceQuantity {
+        if price == 0 {
+            return nil, ErrProductPriceRequired
+        }
+        if quantity == 0 {
+            return nil, ErrProductQuantityRequired
+        }
     }
 
     return &Product{

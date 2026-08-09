@@ -39,7 +39,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return s.mapper.Map(err)
     }
 
-    product, err := domain.NewProduct(productID, userID, params.Name, params.Category, params.Price, params.Quantity)
+    product, err := domain.NewProduct(productID, userID, params.Name, params.Category, params.Price, params.Quantity, params.RequirePriceQuantity)
     if err != nil {
         return s.mapper.Map(err)
     }

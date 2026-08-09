@@ -775,6 +775,26 @@ func TestModerationStatistics(t *testing.T) {
     require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 }
 
+func TestCreateProductRequirePriceQuantity(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    pid := uuid.NewString()
+    cleanupProduct(t, ctx, pid)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:            pid,
+        UserID:               userID,
+        Name:                 "NoPrice",
+        RequirePriceQuantity: true,
+        Price:                0,
+        Quantity:             100,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
