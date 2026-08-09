@@ -206,6 +206,14 @@ func (r *ProductRepository) List(ctx context.Context, params domain.ProductListP
         args = append(args, params.PriceTo)
         query += fmt.Sprintf(" AND price <= $%d", len(args))
     }
+    if params.CreatedFrom != "" {
+        args = append(args, params.CreatedFrom)
+        query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+    }
+    if params.CreatedTo != "" {
+        args = append(args, params.CreatedTo)
+        query += fmt.Sprintf(" AND created_at <= $%d", len(args))
+    }
     switch params.SortBy {
     case "price":
         order := "ASC"

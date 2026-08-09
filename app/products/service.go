@@ -448,10 +448,12 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
     products, err := s.productRepository.List(ctx, domain.ProductListParams{
         Status:    domain.ProductStatus(params.Status),
         Category:  params.Category,
-        PriceFrom: params.PriceFrom,
-        PriceTo:   params.PriceTo,
-        SortBy:    params.SortBy,
-        SortOrder: params.SortOrder,
+        PriceFrom:   params.PriceFrom,
+        PriceTo:     params.PriceTo,
+        CreatedFrom: params.CreatedFrom,
+        CreatedTo:   params.CreatedTo,
+        SortBy:      params.SortBy,
+        SortOrder:   params.SortOrder,
     })
     if err != nil {
         return nil, s.mapper.Map(err)

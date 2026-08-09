@@ -11,12 +11,14 @@ type ModerationStats struct {
 
 // ProductListParams — параметры фильтрации и сортировки списка товаров.
 type ProductListParams struct {
-    Status    ProductStatus
-    Category  string
-    PriceFrom uint64
-    PriceTo   uint64
-    SortBy    string
-    SortOrder string
+    Status      ProductStatus
+    Category    string
+    PriceFrom   uint64
+    PriceTo     uint64
+    CreatedFrom string
+    CreatedTo   string
+    SortBy      string
+    SortOrder   string
 }
 
 // ProductHistoryRow — строка истории товара.

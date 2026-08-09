@@ -950,6 +950,24 @@ func TestPendingProductsPagination(t *testing.T) {
     require.Len(t, products, 1)
 }
 
+func TestListProductsFilterByCreatedDate(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DateFilter"}))
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{
+        CreatedFrom: "2099-01-01",
+        CreatedTo:   "2099-12-31",
+    })
+
+    require.NoError(t, err)
+    require.Empty(t, products)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
