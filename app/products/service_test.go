@@ -1623,6 +1623,46 @@ func TestCreateProductIdempotency(t *testing.T) {
 	require.Equal(t, "Idempotent", product.Name)
 }
 
+func TestAutoApproveNotAppliedForHighPrice(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	t.Run("when_cat_with_price_6000_then_not_auto_approved", func(t *testing.T) {
+		productID := uuid.NewString()
+		userID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, productID)
+		})
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "Кот", Price: 6000})
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusPending, product.Status)
+		require.Empty(t, product.ApproveReason)
+	})
+
+	t.Run("when_cat_with_price_5000_then_auto_approved", func(t *testing.T) {
+		productID := uuid.NewString()
+		userID := uuid.NewString()
+		t.Cleanup(func() {
+			cleanupProduct(ctx, productID)
+		})
+
+		err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "Кот", Price: 5000})
+		require.NoError(t, err)
+
+		product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusApproved, product.Status)
+		require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+	})
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

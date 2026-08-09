@@ -41,8 +41,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	}
 
 	if name == autoApproveCatName || name == autoApproveDogName {
-		if err := product.AutoApprove(string(contract.ProductApproveReasonAuto)); err != nil {
-			return s.mapper.Map(err)
+		if params.Price <= maxAutoApprovePrice {
+			if err := product.AutoApprove(string(contract.ProductApproveReasonAuto)); err != nil {
+				return s.mapper.Map(err)
+			}
 		}
 	}
 
@@ -58,6 +60,9 @@ const (
 	autoApproveCatName = "Кот"
 	autoApproveDogName = "Собака"
 )
+
+// maxAutoApprovePrice — максимальная цена для автоодобрения.
+const maxAutoApprovePrice = 5000
 
 // normalizeName удаляет лишние пробелы в названии: обрезает по краям и
 // схлопывает внутренние множественные пробелы в один.
