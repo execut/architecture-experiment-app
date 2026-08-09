@@ -674,6 +674,33 @@ func TestProductServiceListSortedByPrice(t *testing.T) {
     require.Contains(t, productsAsc, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
 }
 
+func TestProductServiceListSortedByCreatedAt(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    oldProductID := uuid.NewString()
+    newProductID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{oldProductID, newProductID})
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: oldProductID, UserID: userID, Name: "OldProduct"})
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: newProductID, UserID: userID, Name: "NewProduct"})
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{SortBy: "created_at", SortOrder: "desc"})
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: oldProductID, Name: "OldProduct", UserID: userID, Status: contract.ProductStatusPending})
+    require.Contains(t, products, contract.Product{ID: newProductID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 

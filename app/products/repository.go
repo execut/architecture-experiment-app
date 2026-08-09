@@ -390,8 +390,8 @@ func (r *ProductRepository) queryProducts(ctx context.Context, status string, ca
         query += " WHERE " + strings.Join(conds, " AND ")
     }
 
-    if sortBy == "price" && (sortOrder == "asc" || sortOrder == "desc") {
-        query += " ORDER BY price " + sortOrder
+    if (sortBy == "price" || sortBy == "created_at") && (sortOrder == "asc" || sortOrder == "desc") {
+        query += " ORDER BY " + sortBy + " " + sortOrder
     }
 
     rows, err := r.pool.Query(ctx, query, args...)
