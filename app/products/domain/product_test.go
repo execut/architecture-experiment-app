@@ -113,8 +113,8 @@ func TestProductLifecycle(t *testing.T) {
 		moderator, err := domain.NewModerator(uuid.NewString())
 		require.NoError(t, err)
 
-		product.Block(moderator, "")
-
+		err = product.Block(moderator, "")
+		require.NoError(t, err)
 		require.Equal(t, domain.ProductStatusBlocked, product.Status())
 		require.Len(t, product.EventList(), 11)
 	})
@@ -361,5 +361,28 @@ func TestProductRejectWhenReasonTooShortThenError(t *testing.T) {
 
 	err = product.Reject(moderator, "Short")
 	require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+	require.Empty(t, product.EventList())
+}
+
+func TestProductBlockWhenDeletedThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(0), domain.NewProductQuantity(0), domain.NewProductDescription("")))
+	product.CleanEventList()
+	require.NoError(t, product.Delete())
+	product.CleanEventList()
+
+	err = product.Block(moderator, "reason")
+	require.ErrorIs(t, err, domain.ErrProductCannotBeBlocked)
 	require.Empty(t, product.EventList())
 }

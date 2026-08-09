@@ -387,7 +387,9 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 		return err
 	}
 
-	product.Block(moderator, params.Reason)
+	if err = product.Block(moderator, params.Reason); err != nil {
+		return err
+	}
 
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyChanged) {

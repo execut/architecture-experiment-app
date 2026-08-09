@@ -19,4 +19,5 @@ var (
 	ErrSelfModeration         = errors.New("cannot moderate own product")
 	ErrRejectReasonRequired   = errors.New("reject reason is required")
 	ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
+	ErrProductCannotBeBlocked = errors.New("cannot block deleted product")
 )

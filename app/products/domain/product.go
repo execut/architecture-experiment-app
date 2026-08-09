@@ -123,11 +123,17 @@ func (p *Product) UpdateDescription(description ProductDescription) {
 	}))
 }
 
-func (p *Product) Block(moderator Moderator, reason string) {
+func (p *Product) Block(moderator Moderator, reason string) error {
+	if p.status == ProductStatusDeleted {
+		return ErrProductCannotBeBlocked
+	}
+
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductBlockedPayload{
 		ModeratorID: moderator.Value(),
 		Reason:      reason,
 	}))
+
+	return nil
 }
 
 func (p *Product) Unblock(moderator Moderator) {
