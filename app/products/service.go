@@ -267,7 +267,7 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+    return s.productRepository.Rejected(ctx)
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {

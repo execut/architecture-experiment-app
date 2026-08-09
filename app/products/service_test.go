@@ -953,3 +953,25 @@ func TestService_RestoreProduct(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_RejectedProducts(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_rejected_products_then_list_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        expected := []contract.Product{
+            {ID: uuid.NewString(), Name: "RejectedList", UserID: uuid.NewString(), Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator},
+        }
+        repo.EXPECT().Rejected(gomock.Any()).Return(expected, nil)
+
+        products, err := s.RejectedProducts(context.Background(), contract.RejectedProducts{})
+
+        require.NoError(t, err)
+        require.Equal(t, expected, products)
+    })
+}
