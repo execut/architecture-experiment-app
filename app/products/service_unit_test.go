@@ -460,6 +460,31 @@ func TestServiceDeleteProduct_WhenProductNotFound_ThenErrProductNotFound(t *test
     require.ErrorIs(t, err, contract.ErrProductNotFound)
 }
 
+func TestServiceDeleteProduct_WhenAlreadyDeleted_ThenErrProductAlreadyDeleted(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusDeleted,
+    }, 1, nil)
+
+    err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+}
+
 func TestServiceDeleteProduct_WhenValidParams_ThenRepositoryDeleteCalled(t *testing.T) {
     t.Parallel()
 
