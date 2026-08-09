@@ -119,6 +119,17 @@ func isAutoApprovedName(name string) bool {
     return name == "Кот" || name == "Собака"
 }
 
+func exceeds30Percent(oldPrice, newPrice uint64) bool {
+    diff := uint64(0)
+    if newPrice > oldPrice {
+        diff = newPrice - oldPrice
+    } else {
+        diff = oldPrice - newPrice
+    }
+
+    return diff*100 > oldPrice*30
+}
+
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
@@ -230,10 +241,25 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         _ = tx.Rollback(ctx)
     }()
 
-    tag, err := tx.Exec(ctx,
-        `UPDATE product SET price = $1, updated_at = NOW() WHERE id = $2`,
-        params.Price, params.ProductID,
-    )
+    var currentPrice uint64
+    var status contract.ProductStatus
+    err = tx.QueryRow(ctx,
+        `SELECT price, status FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&currentPrice, &status)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    updateQuery := `UPDATE product SET price = $1, updated_at = NOW() WHERE id = $2`
+    if currentPrice > 0 && exceeds30Percent(currentPrice, params.Price) {
+        updateQuery = `UPDATE product SET price = $1, updated_at = NOW(), status = 'pending', approve_reason = NULL, rejection_reason = NULL WHERE id = $2`
+    }
+
+    tag, err := tx.Exec(ctx, updateQuery, params.Price, params.ProductID)
     if err != nil {
         return err
     }

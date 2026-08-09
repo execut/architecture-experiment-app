@@ -1498,6 +1498,52 @@ func TestServiceUpdateProductPrice(t *testing.T) {
     })
 }
 
+func TestServiceUpdateApprovedProductPriceChange(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    createAndApprove := func(t *testing.T, name string) (string, func()) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, pid)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: name, Price: 1000})
+        require.NoError(t, err)
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: pid, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        return pid, func() {}
+    }
+
+    t.Run("when_update_approved_product_price_increase_over_30_percent_then_returns_to_moderation", func(t *testing.T) {
+        pid, _ := createAndApprove(t, "PriceJumpUp")
+
+        err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: pid, UserID: userID, Price: 1310})
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
+    t.Run("when_update_approved_product_price_exactly_30_percent_then_stays_approved", func(t *testing.T) {
+        pid, _ := createAndApprove(t, "PriceBoundary")
+
+        err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: pid, UserID: userID, Price: 1300})
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+    })
+}
+
 func TestServiceUpdateProductQuantity(t *testing.T) {
     t.Parallel()
 
