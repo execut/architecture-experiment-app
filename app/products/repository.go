@@ -523,7 +523,7 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
     return nil
 }
 
-func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID, eventType string) ([]domain.ProductHistoryRow, error) {
+func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID, eventType string, dateFrom string, dateTo string) ([]domain.ProductHistoryRow, error) {
     query := `
         SELECT id::text, event, payload
         FROM event
@@ -532,6 +532,14 @@ func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID,
     if eventType != "" {
         args = append(args, eventType)
         query += fmt.Sprintf(" AND event = $%d", len(args))
+    }
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        query += fmt.Sprintf(" AND created_at <= $%d", len(args))
     }
     query += " ORDER BY created_at"
 

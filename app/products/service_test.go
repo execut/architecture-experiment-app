@@ -1141,6 +1141,25 @@ func TestModerationStatisticsByModerator(t *testing.T) {
     require.True(t, found)
 }
 
+func TestProductHistoryDateRange(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DateRange"}))
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: productID,
+        DateFrom:  "2020-01-01",
+        DateTo:    "2020-12-31",
+    })
+
+    require.NoError(t, err)
+    require.Empty(t, history)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
