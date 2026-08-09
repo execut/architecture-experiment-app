@@ -46,7 +46,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("when_reject_then_product_rejected", func(t *testing.T) {
-        err := product.Reject()
+        err := product.Reject("Moderator")
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status)
@@ -263,7 +263,7 @@ func TestProductUpdateRejectedReturnsToPending(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Old rejected")
         require.NoError(t, err)
 
-        err = product.Reject()
+        err = product.Reject("Moderator")
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status)
 
@@ -276,6 +276,23 @@ func TestProductUpdateRejectedReturnsToPending(t *testing.T) {
     })
 }
 
+func TestProductRejectCustomReason(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_reject_with_custom_reason_then_reason_saved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.Reject("Wrong category")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status)
+        require.Equal(t, domain.ProductRejectionReason("Wrong category"), product.RejectionReason)
+    })
+}
+
 func TestProductRejectAlreadyRejected(t *testing.T) {
     t.Parallel()
 
@@ -285,10 +302,10 @@ func TestProductRejectAlreadyRejected(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
         require.NoError(t, err)
 
-        err = product.Reject()
+        err = product.Reject("Moderator")
         require.NoError(t, err)
 
-        err = product.Reject()
+        err = product.Reject("Moderator")
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
         require.Equal(t, 2, product.Version)

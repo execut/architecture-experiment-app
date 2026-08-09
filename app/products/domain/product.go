@@ -100,13 +100,17 @@ func (p *Product) Approve(reason string) error {
     return nil
 }
 
-func (p *Product) Reject() error {
+func (p *Product) Reject(reason string) error {
     if p.Status == ProductStatusRejected {
         return ErrProductAlreadyRejected
     }
 
+    if reason == "" {
+        reason = string(ProductRejectionReasonModerator)
+    }
+
     p.Status = ProductStatusRejected
-    p.RejectionReason = ProductRejectionReasonModerator
+    p.RejectionReason = ProductRejectionReason(reason)
     p.Version++
 
     return nil

@@ -159,7 +159,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
 
     expectedVersion := product.Version
-    if err := product.Reject(); err != nil {
+    if err := product.Reject(params.Reason); err != nil {
         return mapError(err)
     }
 
