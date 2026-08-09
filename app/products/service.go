@@ -55,6 +55,20 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductQuantityRequired
     }
 
+    if params.IdempotencyKey != "" {
+        var exists bool
+        err := s.pool.QueryRow(ctx,
+            `SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)`,
+            params.IdempotencyKey,
+        ).Scan(&exists)
+        if err != nil {
+            return err
+        }
+        if exists {
+            return nil
+        }
+    }
+
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
     events := []contract.ProductEvent{contract.EventProductCreated}
@@ -73,8 +87,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''))`,
+        params.ProductID, name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.IdempotencyKey,
     )
     if err != nil {
         if isUniqueViolation(err) {
