@@ -1219,6 +1219,46 @@ func TestServiceFullProductHistory(t *testing.T) {
     })
 }
 
+func TestServiceBlockProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_block_product_then_product_blocked", func(t *testing.T) {
+        err := service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusBlocked, product.Status)
+    })
+
+    t.Run("when_block_missing_product_then_not_found", func(t *testing.T) {
+        err := service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   uuid.NewString(),
+            ModeratorID: moderatorID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -1226,9 +1266,7 @@ func TestServiceStubMethods(t *testing.T) {
     service := newTestService(t, ctx)
 
     t.Run("when_call_stub_methods_then_no_error", func(t *testing.T) {
-        require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{}))
-
         search, err := service.SearchProducts(ctx, contract.SearchProducts{})
         require.NoError(t, err)
         require.Nil(t, search)

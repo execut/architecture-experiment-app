@@ -440,7 +440,46 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
-    return nil
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    var name string
+    err = tx.QueryRow(ctx,
+        `SELECT name FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&name)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    tag, err := tx.Exec(ctx,
+        `UPDATE product SET status = 'blocked', blocked_at = NOW() WHERE id = $1`,
+        params.ProductID,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductNotFound
+    }
+
+    if _, err = tx.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
+        uuid.NewString(), params.ProductID, contract.EventProductBlocked,
+        map[string]any{"name": name},
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
