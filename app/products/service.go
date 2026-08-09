@@ -38,6 +38,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product.SetQuantity(params.Quantity)
     product.SetLowStockThreshold(params.LowStockThreshold)
 
+    if err := product.EnsurePriceQuantity(params.RequirePriceQuantity); err != nil {
+        return mapError(err)
+    }
+
     if product.ShouldAutoApprove() {
         if err := product.AutoApprove(); err != nil {
             return mapError(err)
@@ -73,6 +77,10 @@ func mapError(err error) error {
         return contract.ErrProductAlreadyRejected
     case errors.Is(err, domain.ErrProductAlreadyDeleted):
         return contract.ErrProductAlreadyDeleted
+    case errors.Is(err, domain.ErrProductPriceRequired):
+        return contract.ErrProductPriceRequired
+    case errors.Is(err, domain.ErrProductQuantityRequired):
+        return contract.ErrProductQuantityRequired
     default:
         return err
     }

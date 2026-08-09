@@ -88,6 +88,22 @@ func (p *Product) SetLowStockThreshold(threshold uint64) {
     p.LowStockThreshold = threshold
 }
 
+func (p *Product) EnsurePriceQuantity(require bool) error {
+    if !require {
+        return nil
+    }
+
+    if p.Price == 0 {
+        return ErrProductPriceRequired
+    }
+
+    if p.Quantity == 0 {
+        return ErrProductQuantityRequired
+    }
+
+    return nil
+}
+
 func (p *Product) IsLowStock() bool {
     return p.LowStockThreshold > 0 && p.Quantity < p.LowStockThreshold
 }

@@ -348,6 +348,47 @@ func TestProductUnblock(t *testing.T) {
     })
 }
 
+func TestProductEnsurePriceQuantity(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_require_and_zero_price_then_price_required", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "NoPrice")
+        require.NoError(t, err)
+        product.SetQuantity(100)
+
+        err = product.EnsurePriceQuantity(true)
+
+        require.ErrorIs(t, err, domain.ErrProductPriceRequired)
+    })
+
+    t.Run("when_require_and_zero_quantity_then_quantity_required", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "NoQuantity")
+        require.NoError(t, err)
+        product.SetPrice(100)
+
+        err = product.EnsurePriceQuantity(true)
+
+        require.ErrorIs(t, err, domain.ErrProductQuantityRequired)
+    })
+
+    t.Run("when_require_and_all_set_then_no_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Ok")
+        require.NoError(t, err)
+        product.SetPrice(100)
+        product.SetQuantity(100)
+
+        err = product.EnsurePriceQuantity(true)
+
+        require.NoError(t, err)
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

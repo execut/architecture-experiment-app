@@ -989,6 +989,25 @@ func TestServiceModerationStatistics(t *testing.T) {
     require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 }
 
+func TestServiceCreateProductRequirePriceQuantity(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:            uuid.NewString(),
+        UserID:               uuid.NewString(),
+        Name:                 "NoPrice",
+        RequirePriceQuantity: true,
+        Price:                0,
+        Quantity:             100,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
