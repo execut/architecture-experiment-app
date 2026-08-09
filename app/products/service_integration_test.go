@@ -944,6 +944,57 @@ func TestProductUpdateQuantity(t *testing.T) {
     })
 }
 
+func TestProductLowStockEvent(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    lowStockThreshold := uint64(10)
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:         productID,
+            UserID:            userID,
+            Name:              "LowStock",
+            Quantity:          20,
+            LowStockThreshold: lowStockThreshold,
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("quantity_below_threshold_records_event", func(t *testing.T) {
+        err := svc.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  5,
+        })
+        require.NoError(t, err)
+
+        history, err := svc.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event:    contract.EventProductQuantityChanged,
+            Quantity: 5,
+        })
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

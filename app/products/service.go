@@ -102,9 +102,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    `, parsedProductID, name, parsedUserID, status, approveReason, params.Category, params.Price, params.Quantity)
+        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `, parsedProductID, name, parsedUserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold)
     if err != nil {
         return mapCreateProductError(err)
     }
@@ -319,12 +319,14 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         return err
     }
 
+    var currentQuantity uint64
+    var lowStockThreshold uint64
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT version
+        SELECT quantity, low_stock_threshold, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentVersion)
+    `, parsedProductID).Scan(&currentQuantity, &lowStockThreshold, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -355,6 +357,21 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    if params.Quantity < lowStockThreshold {
+        payload, err := json.Marshal(map[string]uint64{"quantity": params.Quantity})
+        if err != nil {
+            return err
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4::jsonb)
+        `, uuid.NewString(), parsedProductID, contract.EventProductQuantityChanged, string(payload))
+        if err != nil {
+            return err
+        }
     }
 
     if err := tx.Commit(ctx); err != nil {
@@ -861,9 +878,10 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     history := make([]contract.ProductHistoryRow, 0)
     for rows.Next() {
         row := contract.ProductHistoryRow{}
+        var eventID string
         var payload []byte
 
-        if err := rows.Scan(&row.ID, &row.Event, &payload); err != nil {
+        if err := rows.Scan(&eventID, &row.Event, &payload); err != nil {
             return nil, err
         }
 
@@ -874,6 +892,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
         if name, ok := payloadData["name"].(string); ok {
             row.Name = name
+            row.ID = eventID
         }
         if moderatorID, ok := payloadData["moderator_id"].(string); ok {
             row.ModeratorID = moderatorID
@@ -883,6 +902,9 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         }
         if rejectionReason, ok := payloadData["rejection_reason"].(string); ok {
             row.RejectionReason = contract.ProductRejectionReason(rejectionReason)
+        }
+        if quantity, ok := payloadData["quantity"].(float64); ok {
+            row.Quantity = uint64(quantity)
         }
 
         history = append(history, row)
