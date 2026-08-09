@@ -1152,6 +1152,15 @@ func TestServiceUpdateProductPrice(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("when_update_product_price_exceeds_max_then_error", func(t *testing.T) {
+        err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: productID,
+            UserID:    userID,
+            Price:     10_000_001,
+        })
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
 }
 
 func TestServiceUpdateProductQuantity(t *testing.T) {

@@ -204,6 +204,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    if params.Price > 10_000_000 {
+        return contract.ErrProductPriceExceeded
+    }
+
     tx, err := s.pool.Begin(ctx)
     if err != nil {
         return err
