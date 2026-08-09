@@ -219,6 +219,33 @@ func TestUpdateRejectedProductResetsModeration(t *testing.T) {
     require.Empty(t, product.RejectionReason)
 }
 
+func TestPendingProducts(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    pendingID := uuid.NewString()
+    approvedID := uuid.NewString()
+    rejectedID := uuid.NewString()
+    cleanupProduct(t, ctx, pendingID)
+    cleanupProduct(t, ctx, approvedID)
+    cleanupProduct(t, ctx, rejectedID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingID, UserID: userID, Name: "Pending"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "Approved list"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "Rejected list"}))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID}))
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: moderatorID}))
+
+    products, err := service.PendingProducts(ctx, contract.PendingProducts{})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: pendingID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Approved list", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -346,12 +373,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
     t.Run("unblock_product", func(t *testing.T) {
         err := service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
         require.NoError(t, err)
-    })
-
-    t.Run("pending_products", func(t *testing.T) {
-        products, err := service.PendingProducts(ctx, contract.PendingProducts{})
-        require.NoError(t, err)
-        require.Nil(t, products)
     })
 
     t.Run("rejected_products", func(t *testing.T) {

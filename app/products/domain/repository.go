@@ -18,4 +18,5 @@ type ProductRepository interface {
     Get(ctx context.Context, id ProductID) (*Product, error)
     Update(ctx context.Context, product *Product, events ...ProductHistoryRow) error
     GetHistory(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
+    ListPending(ctx context.Context) ([]*Product, error)
 }

@@ -222,7 +222,17 @@ func (s *Service) mapProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.productRepository.ListPending(ctx)
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    result := make([]contract.Product, len(products))
+    for i, product := range products {
+        result[i] = s.mapProduct(product)
+    }
+
+    return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
