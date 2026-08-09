@@ -104,7 +104,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, contract.ErrInvalidProductID
     }
 
-    return s.productRepository.Get(ctx, params.ProductID)
+    return s.productRepository.Get(ctx, params.ProductID, params.IncludeTimestamps)
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {

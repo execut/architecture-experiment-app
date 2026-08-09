@@ -161,7 +161,7 @@ func TestService_GetProduct(t *testing.T) {
         s := &Service{productRepository: repo}
         productID := uuid.NewString()
 
-        repo.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{}, contract.ErrProductNotFound)
+        repo.EXPECT().Get(gomock.Any(), productID, false).Return(contract.Product{}, contract.ErrProductNotFound)
 
         _, err := s.GetProduct(context.Background(), contract.GetProduct{ProductID: productID})
 
@@ -183,7 +183,7 @@ func TestService_GetProduct(t *testing.T) {
             UserID: userID,
             Status: contract.ProductStatusPending,
         }
-        repo.EXPECT().Get(gomock.Any(), productID).Return(expected, nil)
+        repo.EXPECT().Get(gomock.Any(), productID, false).Return(expected, nil)
 
         product, err := s.GetProduct(context.Background(), contract.GetProduct{ProductID: productID})
 
@@ -1722,5 +1722,27 @@ func TestService_RejectProduct_ShortReason(t *testing.T) {
         })
 
         require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+    })
+}
+
+func TestService_GetProduct_Timestamps(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_include_timestamps_then_flag_passed", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        expected := contract.Product{ID: productID, Name: "Timestamps", CreatedAt: "2026-01-01", UpdatedAt: "2026-01-02"}
+        repo.EXPECT().Get(gomock.Any(), productID, true).Return(expected, nil)
+
+        product, err := s.GetProduct(context.Background(), contract.GetProduct{ProductID: productID, IncludeTimestamps: true})
+
+        require.NoError(t, err)
+        require.NotEmpty(t, product.CreatedAt)
+        require.NotEmpty(t, product.UpdatedAt)
     })
 }

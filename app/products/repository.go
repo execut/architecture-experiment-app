@@ -18,7 +18,7 @@ import (
 // работы с хранилищем от прикладного сервиса.
 type ProductRepository interface {
     Create(ctx context.Context, product contract.Product) error
-    Get(ctx context.Context, productID string) (contract.Product, error)
+    Get(ctx context.Context, productID string, includeTimestamps bool) (contract.Product, error)
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
     Update(ctx context.Context, productID string, version int, update contract.ProductUpdate) error
     UpdatePrice(ctx context.Context, productID string, version int, price uint64) error
@@ -54,8 +54,8 @@ func NewPostgresProductRepository(pool *pgxpool.Pool) *postgresProductRepository
 // в бизнес-ошибку ErrProductAlreadyExists.
 func (r *postgresProductRepository) Create(ctx context.Context, product contract.Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, category, price, quantity, description)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        INSERT INTO product (id, name, user_id, status, category, price, quantity, description, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
         product.ID, product.Name, product.UserID, product.Status, product.Category, product.Price, product.Quantity, product.Description)
 
     if err != nil {
@@ -72,16 +72,28 @@ func (r *postgresProductRepository) Create(ctx context.Context, product contract
 
 // Get возвращает параметры товара по идентификатору. Если запись не найдена,
 // возвращается бизнес-ошибка ErrProductNotFound.
-func (r *postgresProductRepository) Get(ctx context.Context, productID string) (contract.Product, error) {
+func (r *postgresProductRepository) Get(ctx context.Context, productID string, includeTimestamps bool) (contract.Product, error) {
     var product contract.Product
 
-    err := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, category, price, quantity, description,
-               COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+    selectClause := `id, name, user_id, status, category, price, quantity, description,
+               COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')`
+    scanArgs := []interface{}{
+        &product.ID, &product.Name, &product.UserID, &product.Status,
+        &product.Category, &product.Price, &product.Quantity, &product.Description,
+        &product.ApproveReason, &product.RejectionReason,
+    }
+
+    if includeTimestamps {
+        selectClause += `, created_at::text, COALESCE(updated_at::text, '')`
+        scanArgs = append(scanArgs, &product.CreatedAt, &product.UpdatedAt)
+    }
+
+    query := fmt.Sprintf(`
+        SELECT %s
         FROM product
-        WHERE id = $1`, productID).Scan(
-        &product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity, &product.Description,
-        &product.ApproveReason, &product.RejectionReason)
+        WHERE id = $1`, selectClause)
+
+    err := r.pool.QueryRow(ctx, query, productID).Scan(scanArgs...)
 
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {

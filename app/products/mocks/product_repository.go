@@ -112,18 +112,18 @@ func (mr *MockProductRepositoryMockRecorder) Delete(ctx, productID, version any)
 }
 
 // Get mocks base method.
-func (m *MockProductRepository) Get(ctx context.Context, productID string) (contract.Product, error) {
+func (m *MockProductRepository) Get(ctx context.Context, productID string, includeTimestamps bool) (contract.Product, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Get", ctx, productID)
+	ret := m.ctrl.Call(m, "Get", ctx, productID, includeTimestamps)
 	ret0, _ := ret[0].(contract.Product)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Get indicates an expected call of Get.
-func (mr *MockProductRepositoryMockRecorder) Get(ctx, productID any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) Get(ctx, productID, includeTimestamps any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockProductRepository)(nil).Get), ctx, productID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockProductRepository)(nil).Get), ctx, productID, includeTimestamps)
 }
 
 // GetWithVersion mocks base method.
