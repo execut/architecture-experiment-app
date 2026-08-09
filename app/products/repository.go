@@ -359,9 +359,20 @@ func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string
 }
 
 func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]domain.Product, error) {
+    return r.Search(ctx, query, "name")
+}
+
+func (r *ProductRepository) Search(ctx context.Context, query string, searchIn string) ([]domain.Product, error) {
+    where := "name ILIKE '%' || $1 || '%'"
+    if searchIn == "description" {
+        where = "description ILIKE '%' || $1 || '%'"
+    } else if searchIn == "all" {
+        where = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+    }
+
     rows, err := r.pool.Query(
         ctx,
-        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`,
+        `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE `+where+` ORDER BY created_at`,
         query,
     )
     if err != nil {

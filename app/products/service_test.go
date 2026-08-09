@@ -848,6 +848,22 @@ func TestServiceSearchProducts(t *testing.T) {
     products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
     require.NoError(t, err)
     require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(ctx, pid)
+        cleanupProduct(ctx, otherPid)
+    })
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description"})
+    require.NoError(t, err)
+
+    descProducts, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "unique", SearchIn: "description"})
+    require.NoError(t, err)
+    require.Len(t, descProducts, 1)
+    require.Equal(t, pid, descProducts[0].ID)
 }
 
 func TestServiceListProductsByCategory(t *testing.T) {

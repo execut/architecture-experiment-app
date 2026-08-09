@@ -12,6 +12,7 @@ type ProductRepository interface {
     ListByStatusWithPagination(ctx context.Context, status ProductStatus, page uint64, limit uint64) ([]Product, error)
     List(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]Product, error)
     SearchByName(ctx context.Context, query string) ([]Product, error)
+    Search(ctx context.Context, query string, searchIn string) ([]Product, error)
     ModerationStats(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
 }
 
