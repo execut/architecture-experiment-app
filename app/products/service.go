@@ -72,7 +72,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
     events := []contract.ProductEvent{contract.EventProductCreated}
-    if isAutoApprovedName(name) {
+    if isAutoApprovedName(name) && params.Price <= 5000 {
         status = contract.ProductStatusApproved
         approveReason = contract.ProductApproveReasonAuto
         events = append(events, contract.EventProductAutoApproved)
