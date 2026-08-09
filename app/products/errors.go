@@ -1,0 +1,28 @@
+package products
+
+import (
+    "errors"
+
+    "architecture-bricks/app/products/domain"
+    "architecture-bricks/contract"
+)
+
+// ErrorMapper — маппер доменных ошибок в контрактные.
+type ErrorMapper struct{}
+
+func NewErrorMapper() *ErrorMapper {
+    return &ErrorMapper{}
+}
+
+func (m *ErrorMapper) Map(err error) error {
+    switch {
+    case errors.Is(err, domain.ErrInvalidProductID):
+        return contract.ErrInvalidProductID
+    case errors.Is(err, domain.ErrInvalidUserID):
+        return contract.ErrInvalidUserID
+    case errors.Is(err, domain.ErrProductNameRequired):
+        return contract.ErrProductNameRequired
+    default:
+        return err
+    }
+}

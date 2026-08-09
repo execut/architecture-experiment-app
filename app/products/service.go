@@ -3,19 +3,50 @@ package products
 import (
     "context"
 
+    "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    repo   domain.ProductRepository
+    mapper *ErrorMapper
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    repo, err := NewProductRepository(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{
+        repo:   repo,
+        mapper: NewErrorMapper(),
+    }, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    id, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    userID, err := domain.NewUserID(params.UserID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product := domain.NewProduct(id)
+
+    if err := product.Create(userID, params.Name); err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := s.repo.Save(ctx, product); err != nil {
+        return err
+    }
+
     return nil
 }
 

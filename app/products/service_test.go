@@ -1,0 +1,173 @@
+package products_test
+
+import (
+    "context"
+    "testing"
+
+    "architecture-bricks/app"
+    "architecture-bricks/contract"
+
+    "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
+    "github.com/stretchr/testify/require"
+)
+
+func TestProductServiceLifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := application.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Coffee",
+        })
+
+        require.NoError(t, err)
+    })
+}
+
+func TestProductServiceCreateWhenAlreadyExistsThenError(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Coffee",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Another",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+}
+
+func TestProductServiceStubsSmoke(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Run("update_product", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "Tea"})
+        require.NoError(t, err)
+    })
+
+    t.Run("update_product_price", func(t *testing.T) {
+        err := application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID, Price: 100})
+        require.NoError(t, err)
+    })
+
+    t.Run("update_product_quantity", func(t *testing.T) {
+        err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 5})
+        require.NoError(t, err)
+    })
+
+    t.Run("approve_product", func(t *testing.T) {
+        err := application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+    })
+
+    t.Run("reject_product", func(t *testing.T) {
+        err := application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+    })
+
+    t.Run("delete_product", func(t *testing.T) {
+        err := application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+        require.NoError(t, err)
+    })
+
+    t.Run("restore_product", func(t *testing.T) {
+        err := application.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID})
+        require.NoError(t, err)
+    })
+
+    t.Run("block_product", func(t *testing.T) {
+        err := application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+    })
+
+    t.Run("unblock_product", func(t *testing.T) {
+        err := application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
+        require.NoError(t, err)
+    })
+
+    t.Run("get_product", func(t *testing.T) {
+        _, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+    })
+
+    t.Run("pending_products", func(t *testing.T) {
+        _, err := application.PendingProducts(ctx, contract.PendingProducts{})
+        require.NoError(t, err)
+    })
+
+    t.Run("rejected_products", func(t *testing.T) {
+        _, err := application.RejectedProducts(ctx, contract.RejectedProducts{})
+        require.NoError(t, err)
+    })
+
+    t.Run("list_products", func(t *testing.T) {
+        _, err := application.ListProducts(ctx, contract.ListProducts{})
+        require.NoError(t, err)
+    })
+
+    t.Run("search_products", func(t *testing.T) {
+        _, err := application.SearchProducts(ctx, contract.SearchProducts{})
+        require.NoError(t, err)
+    })
+
+    t.Run("product_history", func(t *testing.T) {
+        _, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+    })
+
+    t.Run("moderation_statistics", func(t *testing.T) {
+        _, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{})
+        require.NoError(t, err)
+    })
+}
+
+func cleanupProduct(t *testing.T, ctx context.Context, productID string) {
+    t.Helper()
+
+    conn, err := pgx.Connect(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+    require.NoError(t, err)
+
+    _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    require.NoError(t, err)
+}

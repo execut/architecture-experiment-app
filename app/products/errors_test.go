@@ -1,0 +1,40 @@
+package products_test
+
+import (
+    "testing"
+
+    "architecture-bricks/app/products"
+    "architecture-bricks/app/products/domain"
+    "architecture-bricks/contract"
+
+    "github.com/stretchr/testify/require"
+)
+
+func TestErrorMapper(t *testing.T) {
+    t.Parallel()
+
+    mapper := products.NewErrorMapper()
+
+    testCases := []struct {
+        name     string
+        err      error
+        expected error
+    }{
+        {name: "invalid_product_id", err: domain.ErrInvalidProductID, expected: contract.ErrInvalidProductID},
+        {name: "invalid_user_id", err: domain.ErrInvalidUserID, expected: contract.ErrInvalidUserID},
+        {name: "product_name_required", err: domain.ErrProductNameRequired, expected: contract.ErrProductNameRequired},
+        {name: "unknown_error_passthrough", err: contract.ErrProductAlreadyExists, expected: contract.ErrProductAlreadyExists},
+    }
+
+    for _, tc := range testCases {
+        tc := tc
+
+        t.Run(tc.name, func(t *testing.T) {
+            t.Parallel()
+
+            mapped := mapper.Map(tc.err)
+
+            require.ErrorIs(t, mapped, tc.expected)
+        })
+    }
+}
