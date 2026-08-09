@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"architecture-bricks/app/products/domain"
 	businessevents "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
@@ -177,27 +179,39 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 
 // Pending возвращает товары, ожидающие модерации.
 func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusPending)
+	return r.listByStatus(ctx, domain.StatusPending, "")
 }
 
 // Rejected возвращает отклонённые товары.
 func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusRejected)
+	return r.listByStatus(ctx, domain.StatusRejected, "")
 }
 
-// List возвращает товары, опционально отфильтрованные по статусу (пустой статус — все товары).
-func (r *ProductRepository) List(ctx context.Context, status domain.Status) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, status)
+// List возвращает товары, опционально отфильтрованные по статусу и категории (пустые значения — без фильтра).
+func (r *ProductRepository) List(ctx context.Context, status domain.Status, category domain.Category) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, status, category)
 }
 
-func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status) ([]*domain.Product, error) {
-	query := `SELECT id FROM product ORDER BY created_at ASC, id ASC`
+func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status, category domain.Category) ([]*domain.Product, error) {
+	query := `SELECT id FROM product`
+	var conditions []string
 	var args []interface{}
 
 	if status != "" {
-		query = `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`
 		args = append(args, string(status))
+		conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
 	}
+
+	if category != "" {
+		args = append(args, string(category))
+		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	query += " ORDER BY created_at ASC, id ASC"
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {

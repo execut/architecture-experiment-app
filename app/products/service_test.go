@@ -986,6 +986,42 @@ func TestProductServiceSearch(t *testing.T) {
 	})
 }
 
+func TestProductServiceListByCategory(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	catFilterID := uuid.NewString()
+	otherCatID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, []string{catFilterID, otherCatID})
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, []string{catFilterID, otherCatID})
+	})
+
+	t.Run("when_list_by_category_then_matching_returned", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: catFilterID, UserID: userID, Name: "CategoryFilter", Category: "Drinks"})
+		require.NoError(t, err)
+
+		err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: otherCatID, UserID: userID, Name: "OtherCategory", Category: "Food"})
+		require.NoError(t, err)
+
+		products, err := application.ListProducts(ctx, contract.ListProducts{Category: "Drinks"})
+
+		require.NoError(t, err)
+		require.Contains(t, products, contract.Product{ID: catFilterID, Name: "CategoryFilter", UserID: userID, Status: contract.ProductStatusPending, Category: "Drinks"})
+		require.NotContains(t, products, contract.Product{ID: otherCatID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "Food"})
+	})
+}
+
 func TestProductServiceUnblockProduct(t *testing.T) {
 	t.Parallel()
 
