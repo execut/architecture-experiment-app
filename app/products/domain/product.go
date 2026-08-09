@@ -21,6 +21,7 @@ var (
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
     ErrSelfModeration         = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
+    ErrProductBlocked         = errors.New("product blocked")
 )
 
 const maxProductPrice = 10_000_000
@@ -255,6 +256,10 @@ func (p *Product) Unblock(moderatorID string) {
 }
 
 func (p *Product) Delete(userID string) error {
+    if p.status == ProductStatusBlocked {
+        return ErrProductBlocked
+    }
+
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
     }

@@ -485,6 +485,24 @@ func TestProductBlockDeleted(t *testing.T) {
     })
 }
 
+func TestProductDeleteBlocked(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_delete_blocked_product_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "DeleteBlocked", "", "", 100, 0, false)
+        require.NoError(t, err)
+
+        err = product.Block("moderator-1")
+        require.NoError(t, err)
+
+        err = product.Delete("user-1")
+
+        require.ErrorIs(t, err, domain.ErrProductBlocked)
+    })
+}
+
 func TestProductAutoApproveIfEligible(t *testing.T) {
     t.Parallel()
 

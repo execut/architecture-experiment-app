@@ -978,11 +978,11 @@ func TestSearchProductsInDescription(t *testing.T) {
     cleanupProduct(t, ctx, pid)
     cleanupProduct(t, ctx, otherPid)
 
-    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "A striped zebra pattern"}))
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description"}))
 
     products, err := service.SearchProducts(ctx, contract.SearchProducts{
-        Query:    "unique",
+        Query:    "zebra",
         SearchIn: "description",
     })
 
@@ -1001,10 +1001,10 @@ func TestSearchProductsCaseInsensitive(t *testing.T) {
     cleanupProduct(t, ctx, pid1)
     cleanupProduct(t, ctx, pid2)
 
-    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "CaseSensitive"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "AlphaBetaProduct"}))
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "OtherProduct"}))
 
-    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "casesensitive"})
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "alphabetaproduct"})
 
     require.NoError(t, err)
     require.Len(t, products, 1)
@@ -1095,6 +1095,22 @@ func TestDeleteProductWithReason(t *testing.T) {
     require.Len(t, history, 2)
     require.Equal(t, contract.EventProductDeleted, history[1].Event)
     require.Equal(t, "No longer needed", history[1].Reason)
+}
+
+func TestDeleteBlockedProduct(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DeleteBlocked"}))
+    require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID}))
+
+    err := service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+
+    require.ErrorIs(t, err, contract.ErrProductBlocked)
 }
 
 func TestUpdateProductAlreadyChanged(t *testing.T) {
