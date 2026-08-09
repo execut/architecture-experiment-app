@@ -1,6 +1,7 @@
 package domain
 
 import (
+    "math"
     "strings"
 
     "github.com/google/uuid"
@@ -136,6 +137,19 @@ func (p *Product) ValidatePriceLimit() error {
     }
 
     return nil
+}
+
+func (p *Product) MaybeReturnToModeration(oldPrice uint64) {
+    if p.Price == oldPrice || oldPrice == 0 {
+        return
+    }
+
+    change := math.Abs(float64(p.Price) - float64(oldPrice))
+    if change/float64(oldPrice) > 0.30 {
+        p.Status = ProductStatusPending
+        p.ApproveReason = ""
+        p.RejectionReason = ""
+    }
 }
 
 func (p *Product) IsLowStock() bool {

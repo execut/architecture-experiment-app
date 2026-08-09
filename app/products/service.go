@@ -164,11 +164,14 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
     }
 
     expectedVersion := product.Version
+    oldPrice := product.Price
     product.SetPrice(params.Price)
 
     if err := product.ValidatePriceLimit(); err != nil {
         return mapError(err)
     }
+
+    product.MaybeReturnToModeration(oldPrice)
 
     if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
         return mapError(err)

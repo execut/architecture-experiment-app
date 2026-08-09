@@ -139,6 +139,56 @@ func TestProductApproveCustomReason(t *testing.T) {
     })
 }
 
+func TestProductMaybeReturnToModeration(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_price_increase_over_30_percent_then_returns_to_pending", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+        product.SetPrice(1000)
+        err = product.Approve(uuid.NewString(), "Moderator")
+        require.NoError(t, err)
+
+        product.SetPrice(1310)
+        product.MaybeReturnToModeration(1000)
+
+        require.Equal(t, domain.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
+    t.Run("when_price_change_exactly_30_percent_then_stays_approved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+        product.SetPrice(1000)
+        err = product.Approve(uuid.NewString(), "Moderator")
+        require.NoError(t, err)
+
+        product.SetPrice(1300)
+        product.MaybeReturnToModeration(1000)
+
+        require.Equal(t, domain.ProductStatusApproved, product.Status)
+    })
+
+    t.Run("when_price_decrease_over_30_percent_then_returns_to_pending", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+        product.SetPrice(1000)
+        err = product.Approve(uuid.NewString(), "Moderator")
+        require.NoError(t, err)
+
+        product.SetPrice(690)
+        product.MaybeReturnToModeration(1000)
+
+        require.Equal(t, domain.ProductStatusPending, product.Status)
+    })
+}
+
 func TestProductApproveOwnProduct(t *testing.T) {
     t.Parallel()
 
