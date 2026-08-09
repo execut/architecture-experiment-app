@@ -930,6 +930,25 @@ func TestServiceListProducts(t *testing.T) {
         require.NoError(t, err)
         require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
     })
+
+    t.Run("when_list_products_filter_by_category_then_filtered_returned", func(t *testing.T) {
+        catProductID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, catProductID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: catProductID,
+            UserID:    userID,
+            Name:      "CategoryFilter",
+            Category:  "Drinks",
+        })
+        require.NoError(t, err)
+
+        products, err := service.ListProducts(ctx, contract.ListProducts{Category: "Drinks"})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: catProductID, Name: "CategoryFilter", UserID: userID, Status: contract.ProductStatusPending, Category: "Drinks"})
+    })
 }
 
 func TestServiceCreateProductCategory(t *testing.T) {

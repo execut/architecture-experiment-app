@@ -588,6 +588,11 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
     }
 
+    if params.Category != "" {
+        args = append(args, params.Category)
+        conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+    }
+
     if len(conditions) > 0 {
         query += " WHERE " + strings.Join(conditions, " AND ")
     }
