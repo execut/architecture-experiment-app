@@ -231,6 +231,42 @@ func TestProductServiceApproveCustomReason(t *testing.T) {
 	})
 }
 
+func TestProductServiceRejectCustomReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_reject_with_custom_reason_then_reason_saved", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "CustomReject"})
+		require.NoError(t, err)
+
+		err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: uuid.NewString(), Reason: "Wrong category"})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusRejected, product.Status)
+		require.Equal(t, contract.ProductRejectionReason("Wrong category"), product.RejectionReason)
+	})
+}
+
 func TestProductServiceRejectAlreadyRejected(t *testing.T) {
 	t.Parallel()
 

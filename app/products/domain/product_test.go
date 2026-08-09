@@ -66,7 +66,7 @@ func TestProductLifecycle(t *testing.T) {
 		moderatorID, err := domain.NewUserID(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Reject(moderatorID)
+		err = product.Reject(moderatorID, domain.RejectionReasonModerator)
 
 		require.NoError(t, err)
 		require.Equal(t, domain.StatusRejected, product.Status())
@@ -222,10 +222,10 @@ func TestProductRejectAlreadyRejected(t *testing.T) {
 
 		product := domain.NewProduct(id)
 		product.Create(name, userID)
-		err = product.Reject(moderatorID)
+		err = product.Reject(moderatorID, domain.RejectionReasonModerator)
 		require.NoError(t, err)
 
-		err = product.Reject(moderatorID)
+		err = product.Reject(moderatorID, domain.RejectionReasonModerator)
 
 		require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
 	})
@@ -313,7 +313,7 @@ func TestProductUpdateRejectedResetsToPending(t *testing.T) {
 
 		product := domain.NewProduct(id)
 		product.Create(name, userID)
-		err = product.Reject(moderatorID)
+		err = product.Reject(moderatorID, domain.RejectionReasonModerator)
 		require.NoError(t, err)
 		require.Equal(t, domain.StatusRejected, product.Status())
 

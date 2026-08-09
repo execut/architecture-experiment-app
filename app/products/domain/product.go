@@ -71,8 +71,8 @@ func (p *Product) Approve(moderatorID UserID, reason ApproveReason) error {
 	return nil
 }
 
-// Reject отклоняет товар модератором и порождает событие отклонения.
-func (p *Product) Reject(moderatorID UserID) error {
+// Reject отклоняет товар модератором с указанной причиной и порождает событие отклонения.
+func (p *Product) Reject(moderatorID UserID, reason RejectionReason) error {
 	if p.status == StatusRejected {
 		return ErrProductAlreadyRejected
 	}
@@ -80,7 +80,7 @@ func (p *Product) Reject(moderatorID UserID) error {
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductRejected{
 		ModeratorID: moderatorID,
 		Name:        p.name,
-		Reason:      RejectionReasonModerator,
+		Reason:      reason,
 	}))
 
 	return nil
