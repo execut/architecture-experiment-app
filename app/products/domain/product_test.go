@@ -1,0 +1,57 @@
+package domain_test
+
+import (
+	"testing"
+
+	"architecture-bricks/app/products/domain"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+func TestProductLifecycle(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.NewString()
+	userID := uuid.NewString()
+
+	productID, err := domain.NewProductID(id)
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(userID)
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+
+	t.Run("create", func(t *testing.T) {
+		err := product.Create("Coffee", user)
+		require.NoError(t, err)
+
+		require.Equal(t, id, product.ID())
+		require.Equal(t, userID, product.UserID())
+		require.Equal(t, "Coffee", product.Name())
+		require.Equal(t, domain.ProductStatusPending, product.Status())
+		require.Len(t, product.EventList(), 1)
+	})
+
+	t.Run("clean_event_list", func(t *testing.T) {
+		product.CleanEventList()
+		require.Empty(t, product.EventList())
+	})
+}
+
+func TestProductCreateWhenNameRequiredThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+
+	err = product.Create("  ", user)
+	require.ErrorIs(t, err, domain.ErrProductNameRequired)
+	require.Empty(t, product.EventList())
+}

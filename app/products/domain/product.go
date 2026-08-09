@@ -1,0 +1,72 @@
+package domain
+
+import (
+	biz "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+	vo "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
+)
+
+var _ biz.Entity = (*Product)(nil)
+
+type Product struct {
+	id      ProductID
+	user    User
+	name    ProductName
+	status  ProductStatus
+	version vo.Version
+	events  []biz.Event
+}
+
+func NewProduct(id ProductID) *Product {
+	return &Product{id: id, version: vo.NewInitialVersion()}
+}
+
+func (p *Product) Create(name string, user User) error {
+	productName, err := NewProductName(name)
+	if err != nil {
+		return err
+	}
+
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductCreatedPayload{
+		Name: productName.Value(),
+		User: user.Value(),
+	}))
+
+	return nil
+}
+
+func (p *Product) EventList() []biz.Event {
+	return p.events
+}
+
+func (p *Product) AddAndApplyEvent(event biz.Event) {
+	p.events = append(p.events, event)
+	p.version = event.Version()
+
+	switch payload := event.Payload().(type) {
+	case ProductCreatedPayload:
+		name, _ := NewProductName(payload.Name)
+		p.name = name
+		p.user, _ = NewUser(payload.User)
+		p.status = ProductStatusPending
+	}
+}
+
+func (p *Product) CleanEventList() {
+	p.events = nil
+}
+
+func (p *Product) ID() string {
+	return p.id.Value()
+}
+
+func (p *Product) UserID() string {
+	return p.user.Value()
+}
+
+func (p *Product) Name() string {
+	return p.name.Value()
+}
+
+func (p *Product) Status() ProductStatus {
+	return p.status
+}

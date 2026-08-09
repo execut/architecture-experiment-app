@@ -1,0 +1,97 @@
+package products
+
+import (
+	"context"
+	"errors"
+	"encoding/json"
+
+	"architecture-bricks/app/products/domain"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var _ domain.Repository = (*Repository)(nil)
+
+type Repository struct {
+	pool *pgxpool.Pool
+}
+
+func NewRepository(ctx context.Context, databaseURL string) (*Repository, error) {
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := pool.Ping(ctx); err != nil {
+		return nil, err
+	}
+
+	return &Repository{pool: pool}, nil
+}
+
+func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback(ctx)
+		}
+	}()
+
+	productID := product.ID()
+
+	for _, event := range product.EventList() {
+		switch payload := event.Payload().(type) {
+		case domain.ProductCreatedPayload:
+			_, err = tx.Exec(ctx, `
+				INSERT INTO product (id, name, user_id, status)
+				VALUES ($1, $2, $3, $4)
+			`, productID, product.Name(), product.UserID(), string(product.Status()))
+			if err != nil {
+				return mapCreateProductError(err)
+			}
+
+			eventPayload, marshalErr := marshalEventPayload(payload.Name)
+			if marshalErr != nil {
+				return marshalErr
+			}
+
+			_, err = tx.Exec(ctx, `
+				INSERT INTO event (id, entry_id, event, payload)
+				VALUES ($1, $2, $3, $4::jsonb)
+			`, uuid.NewString(), productID, "product_created", string(eventPayload))
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	product.CleanEventList()
+
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	committed = true
+
+	return nil
+}
+
+func marshalEventPayload(name string) ([]byte, error) {
+	return json.Marshal(map[string]any{"name": name})
+}
+
+func mapCreateProductError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return domain.ErrProductAlreadyExists
+	}
+
+	return err
+}
