@@ -1355,3 +1355,40 @@ func TestServiceProductAutoApproveLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
     })
 }
+
+func TestServiceAutoApprovePriceLimit(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+    userID := uuid.NewString()
+
+    t.Run("when_cat_high_price_then_not_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        pid := uuid.NewString()
+        t.Cleanup(func() { cleanupProduct(ctx, pid) })
+        err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "Кот", Price: 6000})
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
+    t.Run("when_cat_price_5000_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        pid := uuid.NewString()
+        t.Cleanup(func() { cleanupProduct(ctx, pid) })
+        err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "Кот", Price: 5000})
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+    })
+}

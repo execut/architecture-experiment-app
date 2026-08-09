@@ -50,6 +50,7 @@ type Product struct {
 const maxProductNameLength = 200
 const maxProductPrice = 10000000
 const minRejectReasonLength = 10
+const maxAutoApprovePrice = 5000
 
 func NewProduct(id string, userID string, name string, categories ...string) (*Product, error) {
     if err := uuid.Validate(id); err != nil {
@@ -202,7 +203,11 @@ func (p *Product) Reject(reason string) error {
 }
 
 func (p *Product) ShouldAutoApprove() bool {
-    return p.Name == "Кот" || p.Name == "Собака"
+    if p.Name != "Кот" && p.Name != "Собака" {
+        return false
+    }
+
+    return p.Price <= maxAutoApprovePrice
 }
 
 func (p *Product) AutoApprove() error {

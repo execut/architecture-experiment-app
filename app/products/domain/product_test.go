@@ -87,6 +87,26 @@ func TestProductAutoApprove(t *testing.T) {
         require.False(t, product.ShouldAutoApprove())
     })
 
+    t.Run("when_cat_with_price_above_max_then_not_auto_approve", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "Кот")
+        require.NoError(t, err)
+        product.SetPrice(6000)
+
+        require.False(t, product.ShouldAutoApprove())
+    })
+
+    t.Run("when_cat_with_price_at_max_then_auto_approve", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), userID, "Кот")
+        require.NoError(t, err)
+        product.SetPrice(5000)
+
+        require.True(t, product.ShouldAutoApprove())
+    })
+
     t.Run("when_auto_approve_then_approved_with_auto_reason", func(t *testing.T) {
         t.Parallel()
 
