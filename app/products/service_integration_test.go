@@ -92,6 +92,21 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusApproved, product.Status)
         require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
     })
+
+    t.Run("reject", func(t *testing.T) {
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+    })
 }
 
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {

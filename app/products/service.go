@@ -15,6 +15,7 @@ type ProductRepository interface {
     Get(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID, newName string, version int) error
     Approve(ctx context.Context, productID string, version int) error
+    Reject(ctx context.Context, productID string, version int) error
 }
 
 type Service struct {
@@ -111,7 +112,16 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.Reject(ctx, params.ProductID, version)
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {

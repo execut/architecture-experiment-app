@@ -306,6 +306,70 @@ func TestServiceApproveProduct_WhenValidParams_ThenRepositoryApproveCalled(t *te
     require.NoError(t, err)
 }
 
+func TestServiceRejectProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.RejectProduct(context.Background(), contract.RejectProduct{
+        ProductID:   "not-a-uuid",
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestServiceRejectProduct_WhenProductNotFound_ThenErrProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+    err = service.RejectProduct(context.Background(), contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceRejectProduct_WhenValidParams_ThenRepositoryRejectCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().Reject(gomock.Any(), productID, 1).Return(nil)
+
+    err = service.RejectProduct(context.Background(), contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceCreateProduct_WhenRepositoryError_ThenPropagated(t *testing.T) {
     t.Parallel()
 

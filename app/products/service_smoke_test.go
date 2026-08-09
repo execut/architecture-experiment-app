@@ -34,7 +34,6 @@ func TestServiceSmoke_StubMethods(t *testing.T) {
 
     require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, Price: 10}))
     require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, Quantity: 5}))
-    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: id}))
     require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: id}))
     require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: id}))
     require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
