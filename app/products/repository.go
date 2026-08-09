@@ -89,7 +89,10 @@ func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]c
         }
 
         row.Event = contract.ProductEvent(event)
-        if contract.ProductEvent(event) != contract.EventProductQuantityChanged {
+        switch contract.ProductEvent(event) {
+        case contract.EventProductQuantityChanged, contract.EventProductPriceChanged:
+            // изменение количества/цены не является событием модерации
+        default:
             row.ID = eventID
         }
 
@@ -111,6 +114,10 @@ func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]c
 
         if quantity, ok := payload["quantity"].(float64); ok {
             row.Quantity = uint64(quantity)
+        }
+
+        if price, ok := payload["price"].(float64); ok {
+            row.Price = uint64(price)
         }
 
         history = append(history, row)

@@ -159,7 +159,12 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return err
     }
 
-    return s.productRepository.UpdatePrice(ctx, params.ProductID, params.Price, version)
+    if err := s.productRepository.UpdatePrice(ctx, params.ProductID, params.Price, version); err != nil {
+        return err
+    }
+
+    return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductPriceChanged,
+        map[string]any{"price": params.Price})
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {

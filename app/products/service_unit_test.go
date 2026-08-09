@@ -600,6 +600,7 @@ func TestServiceUpdateProductPrice_WhenValidParams_ThenRepositoryUpdatePriceCall
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().UpdatePrice(gomock.Any(), productID, uint64(2500), 1).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductPriceChanged, gomock.Any()).Return(nil)
 
     err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
         ProductID: productID,

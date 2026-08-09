@@ -772,6 +772,50 @@ func TestServiceLowStockNotification_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServicePriceChangeHistory_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "PriceHistory",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("update_price", func(t *testing.T) {
+        err = service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: productID,
+            UserID:    userID,
+            Price:     2000,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("price_history", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event: contract.EventProductPriceChanged,
+            Price: 2000,
+        })
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
