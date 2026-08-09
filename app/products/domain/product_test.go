@@ -94,6 +94,12 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductStatusApproved, product.Status())
         require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
     })
+
+    t.Run("delete", func(t *testing.T) {
+        product.Delete(userID.String())
+
+        require.Equal(t, domain.ProductStatusDeleted, product.Status())
+    })
 }
 
 func TestProductRenameResetsModeration(t *testing.T) {

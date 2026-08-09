@@ -110,6 +110,19 @@ func TestServiceLifecycle(t *testing.T) {
         require.Equal(t, contract.EventProductRejected, history[3].Event)
         require.Equal(t, contract.ProductRejectionReasonModerator, history[3].RejectionReason)
     })
+
+    t.Run("delete", func(t *testing.T) {
+        err := service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusDeleted, product.Status)
+    })
 }
 
 func TestCreateProductAutoApprove(t *testing.T) {
@@ -382,11 +395,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
 
     t.Run("update_product_quantity", func(t *testing.T) {
         err := service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID})
-        require.NoError(t, err)
-    })
-
-    t.Run("delete_product", func(t *testing.T) {
-        err := service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID})
         require.NoError(t, err)
     })
 
