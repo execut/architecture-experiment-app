@@ -1055,3 +1055,36 @@ func TestService_QuantityChange_EventRecorded(t *testing.T) {
         Quantity: 75,
     })
 }
+
+func TestService_FullHistory_EventOrder(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "FullHistory"})
+    require.NoError(t, err)
+    err = service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "FullHistoryUpdated"})
+    require.NoError(t, err)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.GreaterOrEqual(t, len(history), 2)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+    require.Equal(t, contract.EventProductUpdated, history[1].Event)
+}
