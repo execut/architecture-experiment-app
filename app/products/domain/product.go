@@ -138,6 +138,14 @@ func (p *Product) UpdatePrice(price Price) {
 	}))
 }
 
+// UpdateQuantity обновляет количество товара и порождает событие изменения количества.
+func (p *Product) UpdateQuantity(quantity Quantity) {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductQuantityChanged{
+		Name:     p.name,
+		Quantity: quantity,
+	}))
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -220,6 +228,8 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.status = StatusPending
 	case EventProductPriceChanged:
 		p.price = payload.Price
+	case EventProductQuantityChanged:
+		p.quantity = payload.Quantity
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)

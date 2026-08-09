@@ -99,8 +99,15 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, 7, product.Version().Value())
 	})
 
+	t.Run("when_update_quantity_then_quantity_updated", func(t *testing.T) {
+		product.UpdateQuantity(domain.NewQuantity(50))
+
+		require.Equal(t, uint64(50), product.Quantity().Value())
+		require.Equal(t, 8, product.Version().Value())
+	})
+
 	t.Run("when_clean_event_list_then_empty", func(t *testing.T) {
-		require.Len(t, product.EventList(), 7)
+		require.Len(t, product.EventList(), 8)
 
 		product.CleanEventList()
 
