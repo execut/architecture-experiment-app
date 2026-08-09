@@ -105,7 +105,26 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
-    return nil
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    _, err = domain.NewUserID(params.ModeratorID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product, err := s.productRepository.Get(ctx, productID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.Reject(params.ModeratorID)
+
+    err = s.productRepository.Update(ctx, product)
+
+    return s.mapper.Map(err)
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
@@ -140,11 +159,12 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func (s *Service) mapProduct(product *domain.Product) contract.Product {
     return contract.Product{
-        ID:            product.ID().String(),
-        Name:          product.Name(),
-        UserID:        product.UserID().String(),
-        Status:        contract.ProductStatus(product.Status()),
-        ApproveReason: contract.ProductApproveReason(product.ApproveReason()),
+        ID:              product.ID().String(),
+        Name:            product.Name(),
+        UserID:          product.UserID().String(),
+        Status:          contract.ProductStatus(product.Status()),
+        ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
+        RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
     }
 }
 

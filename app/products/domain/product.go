@@ -18,6 +18,7 @@ type ProductStatus string
 const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
+    ProductStatusRejected ProductStatus = "rejected"
 )
 
 type ProductApproveReason string
@@ -26,14 +27,21 @@ const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
 )
 
+type ProductRejectionReason string
+
+const (
+    ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+)
+
 // Product — агрегат товара. Корень агрегата для всех операций с товаром.
 type Product struct {
-    id            ProductID
-    userID        UserID
-    name          string
-    status        ProductStatus
-    approveReason ProductApproveReason
-    version       int
+    id              ProductID
+    userID          UserID
+    name            string
+    status          ProductStatus
+    approveReason   ProductApproveReason
+    rejectionReason ProductRejectionReason
+    version         int
 }
 
 func NewProduct(id ProductID, userID UserID, name string) (*Product, error) {
@@ -52,14 +60,15 @@ func NewProduct(id ProductID, userID UserID, name string) (*Product, error) {
 
 // LoadProduct восстанавливает Product из сохранённых данных без валидации.
 // Используется репозиторием для реконструкции доменного объекта из строки БД.
-func LoadProduct(id ProductID, userID UserID, name string, status ProductStatus, approveReason ProductApproveReason, version int) *Product {
+func LoadProduct(id ProductID, userID UserID, name string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int) *Product {
     return &Product{
-        id:            id,
-        userID:        userID,
-        name:          name,
-        status:        status,
-        approveReason: approveReason,
-        version:       version,
+        id:              id,
+        userID:          userID,
+        name:            name,
+        status:          status,
+        approveReason:   approveReason,
+        rejectionReason: rejectionReason,
+        version:         version,
     }
 }
 
@@ -83,6 +92,10 @@ func (p *Product) ApproveReason() ProductApproveReason {
     return p.approveReason
 }
 
+func (p *Product) RejectionReason() ProductRejectionReason {
+    return p.rejectionReason
+}
+
 func (p *Product) Version() int {
     return p.version
 }
@@ -90,6 +103,13 @@ func (p *Product) Version() int {
 func (p *Product) Approve(moderatorID string) {
     p.status = ProductStatusApproved
     p.approveReason = ProductApproveReasonModerator
+    p.rejectionReason = ""
+}
+
+func (p *Product) Reject(moderatorID string) {
+    p.status = ProductStatusRejected
+    p.rejectionReason = ProductRejectionReasonModerator
+    p.approveReason = ""
 }
 
 func (p *Product) Rename(name string) error {
