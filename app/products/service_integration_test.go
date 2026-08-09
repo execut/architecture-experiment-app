@@ -1183,6 +1183,38 @@ func TestServiceModerationStatistics_Lifecycle(t *testing.T) {
     require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 }
 
+func TestServiceCreateProductDescription_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create_with_description", func(t *testing.T) {
+        desc := "Freshly brewed coffee beans"
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   productID,
+            UserID:      userID,
+            Name:        "Described",
+            Description: desc,
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, desc, product.Description)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
