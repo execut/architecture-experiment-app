@@ -8,7 +8,6 @@ import (
     "architecture-bricks/app/products/tests_common/mocks"
     "architecture-bricks/contract"
 
-    "github.com/google/uuid"
     "github.com/stretchr/testify/require"
     "go.uber.org/mock/gomock"
 )
@@ -23,16 +22,6 @@ func newSmokeService(t *testing.T) *products.Service {
     require.NoError(t, err)
 
     return service
-}
-
-func TestServiceSmoke_StubMethods(t *testing.T) {
-    t.Parallel()
-
-    service := newSmokeService(t)
-    ctx := context.Background()
-    id := uuid.NewString()
-
-    require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
 }
 
 func TestServiceSmoke_ReadMethods(t *testing.T) {
