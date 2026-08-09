@@ -876,6 +876,7 @@ func TestService_DeleteProduct(t *testing.T) {
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
         repo.EXPECT().Delete(gomock.Any(), productID, 1).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
             ProductID: productID,
