@@ -339,9 +339,10 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 
     events := []domain.ProductHistoryRow{
         {
-            ID:    uuid.NewString(),
-            Event: string(contract.EventProductBlocked),
-            Name:  product.Name(),
+            ID:     uuid.NewString(),
+            Event:  string(contract.EventProductBlocked),
+            Name:   product.Name(),
+            Reason: params.Reason,
         },
     }
 
@@ -501,6 +502,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             ModeratorID:     row.ModeratorID,
             ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+            Reason:          row.Reason,
             Price:           row.Price,
             Quantity:        row.Quantity,
         }

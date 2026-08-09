@@ -1031,6 +1031,30 @@ func TestProductHistoryFilterByEventType(t *testing.T) {
     require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
 
+func TestBlockProductWithReason(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "BlockWithReason"}))
+    require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Violates policy"}))
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Len(t, history, 2)
+    require.Equal(t, contract.EventProductBlocked, history[1].Event)
+    require.Equal(t, "Violates policy", history[1].Reason)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

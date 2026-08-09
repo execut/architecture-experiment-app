@@ -520,6 +520,9 @@ func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID,
         if rejectionReason, ok := payloadData["rejection_reason"].(string); ok {
             row.RejectionReason = rejectionReason
         }
+        if reason, ok := payloadData["reason"].(string); ok {
+            row.Reason = reason
+        }
         if price, ok := payloadData["price"].(float64); ok {
             row.Price = uint64(price)
         }
@@ -547,6 +550,9 @@ func marshalEventPayload(event domain.ProductHistoryRow) ([]byte, error) {
     }
     if event.RejectionReason != "" {
         payloadMap["rejection_reason"] = event.RejectionReason
+    }
+    if event.Reason != "" {
+        payloadMap["reason"] = event.Reason
     }
     if event.Price != 0 {
         payloadMap["price"] = event.Price
