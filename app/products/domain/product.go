@@ -12,6 +12,8 @@ var ErrProductNameNotChanged = errors.New("product name has not changed")
 var ErrProductAlreadyApproved = errors.New("product already approved")
 var ErrProductAlreadyRejected = errors.New("product already rejected")
 var ErrProductAlreadyDeleted = errors.New("product already deleted")
+var ErrProductPriceRequired = errors.New("product price is required")
+var ErrProductQuantityRequired = errors.New("product quantity is required")
 
 var _ pevent.Entity = (*Product)(nil)
 
@@ -110,12 +112,21 @@ func (p *Product) Version() int64 {
 }
 
 // Create — создание товара с указанным идентификатором пользователя, названием, категорией, ценой и количеством.
-func (p *Product) Create(userID UserID, name string, category string, price uint64, quantity uint64) error {
+func (p *Product) Create(userID UserID, name string, category string, price uint64, quantity uint64, requirePriceQuantity bool) error {
     name = normalizeName(name)
     category = normalizeName(category)
 
     if name == "" {
         return ErrProductNameRequired
+    }
+
+    if requirePriceQuantity {
+        if price == 0 {
+            return ErrProductPriceRequired
+        }
+        if quantity == 0 {
+            return ErrProductQuantityRequired
+        }
     }
 
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductCreated{

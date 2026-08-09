@@ -21,7 +21,7 @@ func TestProductLifecycle(t *testing.T) {
     product := domain.NewProduct(id)
 
     t.Run("create", func(t *testing.T) {
-        err := product.Create(userID, "Coffee", "", 0, 0)
+        err := product.Create(userID, "Coffee", "", 0, 0, false)
         require.NoError(t, err)
         require.Equal(t, id, product.ID())
         require.Equal(t, userID, product.UserID())
@@ -71,7 +71,7 @@ func TestProductUpdateNameWhenNotChangedThenError(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.UpdateName("Coffee")
@@ -92,7 +92,7 @@ func TestProductCreateWhenAutoApproveNameThenAutoApproved(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Кот", "", 0, 0)
+    err = product.Create(userID, "Кот", "", 0, 0, false)
 
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -114,7 +114,7 @@ func TestProductApproveWhenAlreadyApprovedThenErrorAndNoEvent(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
@@ -141,7 +141,7 @@ func TestProductRejectWhenAlreadyRejectedThenErrorAndNoEvent(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Reject(moderatorID, domain.ProductRejectionReasonModerator)
@@ -168,7 +168,7 @@ func TestProductUpdateNameWhenApprovedThenReturnsToPending(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Old", "", 0, 0)
+    err = product.Create(userID, "Old", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
@@ -197,7 +197,7 @@ func TestProductUpdateNameWhenRejectedThenReturnsToPending(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Old", "", 0, 0)
+    err = product.Create(userID, "Old", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Reject(moderatorID, domain.ProductRejectionReasonModerator)
@@ -223,10 +223,42 @@ func TestProductCreateWhenNameHasExtraSpacesThenNormalized(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "  Coffee  ", "", 0, 0)
+    err = product.Create(userID, "  Coffee  ", "", 0, 0, false)
 
     require.NoError(t, err)
     require.Equal(t, "Coffee", product.Name())
+}
+
+func TestProductCreateWhenRequirePriceAndZeroPriceThenError(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "NoPrice", "", 0, 100, true)
+
+    require.ErrorIs(t, err, domain.ErrProductPriceRequired)
+}
+
+func TestProductCreateWhenRequireQuantityAndZeroQuantityThenError(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "NoQuantity", "", 100, 0, true)
+
+    require.ErrorIs(t, err, domain.ErrProductQuantityRequired)
 }
 
 func TestProductUpdateNameWhenHasExtraSpacesThenNormalized(t *testing.T) {
@@ -240,7 +272,7 @@ func TestProductUpdateNameWhenHasExtraSpacesThenNormalized(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.UpdateName("  Green   Tea  ")
@@ -260,7 +292,7 @@ func TestProductDelete(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Delete()
@@ -281,7 +313,7 @@ func TestProductDeleteWhenAlreadyDeletedThenErrorAndNoEvent(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Delete()
@@ -305,7 +337,7 @@ func TestProductUpdatePrice(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 100, 0)
+    err = product.Create(userID, "Coffee", "", 100, 0, false)
     require.NoError(t, err)
     require.Equal(t, uint64(100), product.Price())
 
@@ -327,7 +359,7 @@ func TestProductUpdateQuantity(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 10)
+    err = product.Create(userID, "Coffee", "", 0, 10, false)
     require.NoError(t, err)
     require.Equal(t, uint64(10), product.Quantity())
 
@@ -349,7 +381,7 @@ func TestProductBlock(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Block()
@@ -369,7 +401,7 @@ func TestProductUnblock(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Block()
@@ -394,7 +426,7 @@ func TestProductRestore(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "Coffee", "", 0, 0)
+    err = product.Create(userID, "Coffee", "", 0, 0, false)
     require.NoError(t, err)
 
     err = product.Delete()
@@ -418,7 +450,7 @@ func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
 
     product := domain.NewProduct(id)
 
-    err = product.Create(userID, "", "", 0, 0)
+    err = product.Create(userID, "", "", 0, 0, false)
 
     require.ErrorIs(t, err, domain.ErrProductNameRequired)
     require.Empty(t, product.EventList())
