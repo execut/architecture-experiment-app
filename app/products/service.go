@@ -131,8 +131,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
 
         _, err = tx.Exec(ctx, `
-            INSERT INTO event (id, entry_id, event, payload)
-            VALUES ($1, $2, $3, $4::jsonb)
+            INSERT INTO event (id, entry_id, event, payload, created_at)
+            VALUES ($1, $2, $3, $4::jsonb, NOW() + interval '1 microsecond')
         `, uuid.NewString(), parsedProductID, contract.EventProductAutoApproved, string(autoPayload))
         if err != nil {
             return err
@@ -250,18 +250,23 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     }
 
     var currentName string
+    var currentStatus string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT name, version
+        SELECT name, status, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentName, &currentVersion)
+    `, parsedProductID).Scan(&currentName, &currentStatus, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
         }
 
         return err
+    }
+
+    if currentStatus == string(contract.ProductStatusApproved) {
+        return contract.ErrProductAlreadyApproved
     }
 
     tx, err := s.pool.Begin(ctx)
