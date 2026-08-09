@@ -734,6 +734,33 @@ func TestServiceProductHistoryFilterByEvent(t *testing.T) {
 	require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
 
+func TestServiceProductHistoryDateRange(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DateRange"})
+	require.NoError(t, err)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{
+		ProductID: productID,
+		DateFrom:  "2020-01-01",
+		DateTo:    "2020-12-31",
+	})
+	require.NoError(t, err)
+	require.Empty(t, history)
+}
+
 func TestServiceBlockProductWithReason(t *testing.T) {
 	t.Parallel()
 

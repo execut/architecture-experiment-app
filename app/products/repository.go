@@ -827,7 +827,7 @@ func mapCreateProductError(err error) error {
 func (r *Repository) GetHistory(
 	ctx context.Context,
 	id string,
-	eventType string,
+	eventType, dateFrom, dateTo string,
 ) ([]domain.ProductHistoryRow, error) {
 	query := `
 		SELECT id::text, event, payload
@@ -838,6 +838,14 @@ func (r *Repository) GetHistory(
 	if eventType != "" {
 		args = append(args, eventType)
 		query += fmt.Sprintf(" AND event = $%d", len(args))
+	}
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		query += fmt.Sprintf(" AND created_at >= $%d::timestamptz", len(args))
+	}
+	if dateTo != "" {
+		args = append(args, dateTo)
+		query += fmt.Sprintf(" AND created_at <= $%d::timestamptz", len(args))
 	}
 
 	query += " ORDER BY created_at, ctid"
