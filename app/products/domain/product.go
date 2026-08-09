@@ -173,6 +173,15 @@ func (p *Product) Restore() error {
     return nil
 }
 
+// UpdatePrice — изменение цены товара.
+func (p *Product) UpdatePrice(price uint64) error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductPriceChanged{
+        Price: price,
+    }))
+
+    return nil
+}
+
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     if p.status == ProductStatusApproved {
@@ -244,6 +253,9 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
+        p.version = event.Version()
+    case ProductPriceChanged:
+        p.price = payload.Price
         p.version = event.Version()
     }
 }

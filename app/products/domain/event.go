@@ -39,3 +39,8 @@ type ProductDeleted struct{}
 
 // ProductRestored — бизнес-событие о восстановлении товара.
 type ProductRestored struct{}
+
+// ProductPriceChanged — бизнес-событие об изменении цены товара.
+type ProductPriceChanged struct {
+    Price uint64
+}

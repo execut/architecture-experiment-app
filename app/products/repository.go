@@ -46,12 +46,16 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
     newVersion := product.Version()
 
     tag, err := r.pool.Exec(ctx, `
-        UPDATE product SET name = $2, status = $3, approve_reason = $4, rejection_reason = $5,
-            deleted_at = CASE WHEN $3 = 'deleted' THEN COALESCE(deleted_at, NOW()) ELSE NULL END,
-            version = $6
-        WHERE id = $1 AND version = $7`,
+        UPDATE product SET name = $2, category = $3, price = $4, quantity = $5, status = $6,
+            approve_reason = $7, rejection_reason = $8,
+            deleted_at = CASE WHEN $6 = 'deleted' THEN COALESCE(deleted_at, NOW()) ELSE NULL END,
+            version = $9
+        WHERE id = $1 AND version = $10`,
         product.ID().String(),
         product.Name(),
+        product.Category(),
+        product.Price(),
+        product.Quantity(),
         string(product.Status()),
         string(product.ApproveReason()),
         string(product.RejectionReason()),
@@ -129,6 +133,8 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
             eventName = "product_deleted"
         case domain.ProductRestored:
             eventName = "product_restored"
+        case domain.ProductPriceChanged:
+            eventName = "product_price_changed"
         }
 
         if _, err := r.pool.Exec(ctx, `
