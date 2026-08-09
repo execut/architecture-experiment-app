@@ -518,6 +518,32 @@ func TestProductServicePriceChangeHistory(t *testing.T) {
     })
 }
 
+func TestProductServiceHistoryFilterByEventType(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "EventFilter"})
+    require.NoError(t, err)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID, EventType: contract.EventProductCreated})
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+}
+
 func TestProductServiceBlock(t *testing.T) {
     t.Parallel()
 

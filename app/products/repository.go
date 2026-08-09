@@ -166,14 +166,21 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
     return nil
 }
 
-func (r *ProductRepository) History(ctx context.Context, id domain.ProductID) ([]domain.ProductHistoryRow, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) History(ctx context.Context, id domain.ProductID, eventType string) ([]domain.ProductHistoryRow, error) {
+    query := `
         SELECT id, event, payload
         FROM event
-        WHERE entry_id = $1
-        ORDER BY created_at ASC`,
-        id.String(),
-    )
+        WHERE entry_id = $1`
+    args := []interface{}{id.String()}
+
+    if eventType != "" {
+        args = append(args, eventType)
+        query += fmt.Sprintf(" AND event = $%d", len(args))
+    }
+
+    query += " ORDER BY created_at ASC"
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
