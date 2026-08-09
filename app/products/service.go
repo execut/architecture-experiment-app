@@ -309,7 +309,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    products, err := s.repo.ListProducts(ctx, domain.ProductStatus(params.Status), params.Category)
+    products, err := s.repo.ListProducts(ctx, domain.ProductStatus(params.Status), params.Category, params.PriceFrom, params.PriceTo)
     if err != nil {
         return nil, err
     }
