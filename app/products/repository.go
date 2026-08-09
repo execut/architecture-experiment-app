@@ -9,8 +9,11 @@ import (
     "architecture-bricks/contract"
 
     "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
+
+    pevent "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 )
 
 type ProductRepository struct {
@@ -63,6 +66,38 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
         }
     }
 
+    product.CleanEventList()
+
+    return nil
+}
+
+func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) error {
+    var name string
+    var userID string
+    var version int64
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT name, user_id, version
+        FROM product
+        WHERE id = $1`,
+        product.ID().String(),
+    ).Scan(&name, &userID, &version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    uid, err := domain.NewUserID(userID)
+    if err != nil {
+        return err
+    }
+
+    product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductCreated{
+        UserID: uid,
+        Name:   name,
+    }))
     product.CleanEventList()
 
     return nil

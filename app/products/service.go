@@ -87,7 +87,23 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    return contract.Product{}, nil
+    id, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return contract.Product{}, s.mapper.Map(err)
+    }
+
+    product := domain.NewProduct(id)
+
+    if err := s.repo.Load(ctx, product); err != nil {
+        return contract.Product{}, err
+    }
+
+    return contract.Product{
+        ID:     product.ID().String(),
+        Name:   product.Name(),
+        UserID: product.UserID().String(),
+        Status: contract.ProductStatus(product.Status()),
+    }, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
