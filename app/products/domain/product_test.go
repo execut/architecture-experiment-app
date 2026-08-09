@@ -96,9 +96,16 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("delete", func(t *testing.T) {
-        product.Delete(userID.String())
+        err := product.Delete(userID.String())
 
+        require.NoError(t, err)
         require.Equal(t, domain.ProductStatusDeleted, product.Status())
+    })
+
+    t.Run("delete_again", func(t *testing.T) {
+        err := product.Delete(userID.String())
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
     })
 }
 

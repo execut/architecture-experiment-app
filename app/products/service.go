@@ -196,7 +196,10 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return s.mapper.Map(err)
     }
 
-    product.Delete(params.UserID)
+    err = product.Delete(params.UserID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
 
     events := []domain.ProductHistoryRow{
         {

@@ -13,6 +13,7 @@ var (
     ErrProductAlreadyChanged  = errors.New("product already changed by other request")
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
+    ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 type ProductStatus string
@@ -134,8 +135,14 @@ func (p *Product) Reject(moderatorID string) error {
     return nil
 }
 
-func (p *Product) Delete(userID string) {
+func (p *Product) Delete(userID string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.status = ProductStatusDeleted
+
+    return nil
 }
 
 func (p *Product) AutoApprove() {
