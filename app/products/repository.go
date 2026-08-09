@@ -169,7 +169,16 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 
 // Pending возвращает товары, ожидающие модерации.
 func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`, string(domain.StatusPending))
+	return r.listByStatus(ctx, domain.StatusPending)
+}
+
+// Rejected возвращает отклонённые товары.
+func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, domain.StatusRejected)
+}
+
+func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`, string(status))
 	if err != nil {
 		return nil, err
 	}
