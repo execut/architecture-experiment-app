@@ -53,6 +53,36 @@ func TestServiceCreateProductValidation(t *testing.T) {
 
         require.ErrorIs(t, err, contract.ErrProductNameRequired)
     })
+
+    t.Run("when_require_price_quantity_and_zero_price_then_ErrProductPriceRequired", func(t *testing.T) {
+        t.Parallel()
+
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:            validID,
+            UserID:               validID,
+            Name:                 "NoPrice",
+            RequirePriceQuantity: true,
+            Price:                0,
+            Quantity:             100,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+    })
+
+    t.Run("when_require_price_quantity_and_zero_quantity_then_ErrProductQuantityRequired", func(t *testing.T) {
+        t.Parallel()
+
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:            validID,
+            UserID:               validID,
+            Name:                 "NoQuantity",
+            RequirePriceQuantity: true,
+            Price:                100,
+            Quantity:             0,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+    })
 }
 
 func TestServiceNormalizeName(t *testing.T) {
