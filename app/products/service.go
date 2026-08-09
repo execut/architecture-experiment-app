@@ -375,6 +375,11 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
+    rejectionReason := params.Reason
+    if rejectionReason == "" {
+        rejectionReason = string(contract.ProductRejectionReasonModerator)
+    }
+
     tx, err := s.pool.Begin(ctx)
     if err != nil {
         return err
@@ -391,7 +396,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         UPDATE product
         SET status = $1, rejection_reason = $2, approve_reason = NULL, version = version + 1
         WHERE id = $3 AND version = $4
-    `, string(contract.ProductStatusRejected), string(contract.ProductRejectionReasonModerator), parsedProductID, currentVersion)
+    `, string(contract.ProductStatusRejected), rejectionReason, parsedProductID, currentVersion)
     if err != nil {
         return err
     }
@@ -402,7 +407,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     rejectedPayload, err := json.Marshal(map[string]string{
         "name":             currentName,
         "moderator_id":     params.ModeratorID,
-        "rejection_reason": string(contract.ProductRejectionReasonModerator),
+        "rejection_reason": rejectionReason,
     })
     if err != nil {
         return err
