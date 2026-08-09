@@ -722,6 +722,33 @@ func TestCreateProductWithPrice(t *testing.T) {
 	require.Equal(t, price, product.Price)
 }
 
+func TestCreateProductWithQuantity(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	quantity := uint64(10)
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Stocked",
+		Quantity:  quantity,
+	})
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, quantity, product.Quantity)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {
