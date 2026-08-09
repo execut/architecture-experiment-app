@@ -956,6 +956,10 @@ func TestServiceListProductsSortByCreatedAt(t *testing.T) {
     require.NoError(t, err)
     require.Contains(t, products, contract.Product{ID: oldID, Name: "OldProduct", UserID: userID, Status: contract.ProductStatusPending})
     require.Contains(t, products, contract.Product{ID: newID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
+
+    filtered, err := application.ListProducts(ctx, contract.ListProducts{CreatedFrom: "2099-01-01", CreatedTo: "2099-12-31"})
+    require.NoError(t, err)
+    require.Empty(t, filtered)
 }
 
 func TestServiceModerationStatistics(t *testing.T) {

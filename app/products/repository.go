@@ -239,7 +239,7 @@ func (r *ProductRepository) ListByStatusWithPagination(ctx context.Context, stat
     return products, nil
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]domain.Product, error) {
     query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
     var conditions []string
     var args []any
@@ -259,6 +259,14 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
     if priceTo > 0 {
         args = append(args, priceTo)
         conditions = append(conditions, "price <= $"+strconv.Itoa(len(args)))
+    }
+    if createdFrom != "" {
+        args = append(args, createdFrom)
+        conditions = append(conditions, "created_at >= $"+strconv.Itoa(len(args))+"::timestamptz")
+    }
+    if createdTo != "" {
+        args = append(args, createdTo)
+        conditions = append(conditions, "created_at <= $"+strconv.Itoa(len(args))+"::timestamptz")
     }
 
     if len(conditions) > 0 {
