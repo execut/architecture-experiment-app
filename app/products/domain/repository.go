@@ -2,9 +2,20 @@ package domain
 
 import "context"
 
+// ProductHistoryRow — строка истории товара.
+type ProductHistoryRow struct {
+    ID              string
+    Event           string
+    Name            string
+    ModeratorID     string
+    ApproveReason   string
+    RejectionReason string
+}
+
 // ProductRepository — интерфейс репозитория агрегата Product.
 type ProductRepository interface {
-    Create(ctx context.Context, product *Product) error
+    Create(ctx context.Context, product *Product, events ...ProductHistoryRow) error
     Get(ctx context.Context, id ProductID) (*Product, error)
     Update(ctx context.Context, product *Product) error
+    GetHistory(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
 }

@@ -25,6 +25,7 @@ type ProductApproveReason string
 
 const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
+    ProductApproveReasonAuto      ProductApproveReason = "Auto"
 )
 
 type ProductRejectionReason string
@@ -110,6 +111,23 @@ func (p *Product) Reject(moderatorID string) {
     p.status = ProductStatusRejected
     p.rejectionReason = ProductRejectionReasonModerator
     p.approveReason = ""
+}
+
+func (p *Product) AutoApprove() {
+    p.status = ProductStatusApproved
+    p.approveReason = ProductApproveReasonAuto
+    p.rejectionReason = ""
+}
+
+// AutoApproveIfEligible автоматически одобряет товар, если его название Кот или Собака.
+func (p *Product) AutoApproveIfEligible() bool {
+    if p.name != "Кот" && p.name != "Собака" {
+        return false
+    }
+
+    p.AutoApprove()
+
+    return true
 }
 
 func (p *Product) Rename(name string) error {

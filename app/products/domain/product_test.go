@@ -73,6 +73,73 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductStatusRejected, product.Status())
         require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
     })
+
+    t.Run("auto_approve", func(t *testing.T) {
+        product.AutoApprove()
+
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+    })
+}
+
+func TestProductAutoApproveIfEligible(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_name_cat_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Кот")
+        require.NoError(t, err)
+
+        eligible := product.AutoApproveIfEligible()
+
+        require.True(t, eligible)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+    })
+
+    t.Run("when_name_dog_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Собака")
+        require.NoError(t, err)
+
+        eligible := product.AutoApproveIfEligible()
+
+        require.True(t, eligible)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+    })
+
+    t.Run("when_other_name_then_not_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Coffee")
+        require.NoError(t, err)
+
+        eligible := product.AutoApproveIfEligible()
+
+        require.False(t, eligible)
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+    })
 }
 
 func TestNewProduct(t *testing.T) {

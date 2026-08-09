@@ -5,6 +5,8 @@ import (
 
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
 )
 
 var _ contract.Application = (*Service)(nil)
@@ -42,7 +44,24 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return s.mapper.Map(err)
     }
 
-    err = s.productRepository.Create(ctx, product)
+    events := make([]domain.ProductHistoryRow, 0, 2)
+
+    events = append(events, domain.ProductHistoryRow{
+        ID:    uuid.NewString(),
+        Event: string(contract.EventProductCreated),
+        Name:  product.Name(),
+    })
+
+    if product.AutoApproveIfEligible() {
+        events = append(events, domain.ProductHistoryRow{
+            ID:            uuid.NewString(),
+            Event:         string(contract.EventProductAutoApproved),
+            Name:          product.Name(),
+            ApproveReason: string(domain.ProductApproveReasonAuto),
+        })
+    }
+
+    err = s.productRepository.Create(ctx, product, events...)
 
     return s.mapper.Map(err)
 }
@@ -185,7 +204,29 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    history, err := s.productRepository.GetHistory(ctx, productID)
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    result := make([]contract.ProductHistoryRow, len(history))
+    for i, row := range history {
+        result[i] = contract.ProductHistoryRow{
+            ID:              row.ID,
+            Event:           contract.ProductEvent(row.Event),
+            Name:            row.Name,
+            ModeratorID:     row.ModeratorID,
+            ApproveReason:   contract.ProductApproveReason(row.ApproveReason),
+            RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
+        }
+    }
+
+    return result, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

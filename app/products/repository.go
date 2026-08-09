@@ -2,7 +2,9 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
+    "time"
 
     "architecture-bricks/app/products/domain"
 
@@ -24,14 +26,29 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
     return &ProductRepository{pool: pool}, nil
 }
 
-func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
-    _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, user_id, name, version) VALUES ($1, $2, $3, $4)`,
-        product.ID().String(),
-        product.UserID().String(),
-        product.Name(),
-        product.Version(),
-    )
+func (r *ProductRepository) Create(ctx context.Context, product *domain.Product, events ...domain.ProductHistoryRow) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    committed := false
+    defer func() {
+        if !committed {
+            _ = tx.Rollback(ctx)
+        }
+    }()
+
+    var approveReason *string
+    if product.ApproveReason() != "" {
+        reason := string(product.ApproveReason())
+        approveReason = &reason
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO product (id, user_id, name, status, approve_reason, version)
+        VALUES ($1, $2, $3, $4, $5, $6)
+    `, product.ID().String(), product.UserID().String(), product.Name(), string(product.Status()), approveReason, product.Version())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -40,6 +57,30 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
 
         return err
     }
+
+    createdAt := time.Now()
+    for _, event := range events {
+        createdAt = createdAt.Add(time.Nanosecond)
+
+        payload, marshalErr := marshalEventPayload(event)
+        if marshalErr != nil {
+            return marshalErr
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload, created_at)
+            VALUES ($1, $2, $3, $4::jsonb, $5)
+        `, event.ID, product.ID().String(), event.Event, string(payload), createdAt)
+        if err != nil {
+            return err
+        }
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    committed = true
 
     return nil
 }
@@ -104,4 +145,68 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
     }
 
     return nil
+}
+
+func (r *ProductRepository) GetHistory(ctx context.Context, id domain.ProductID) ([]domain.ProductHistoryRow, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id::text, event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at
+    `, id.String())
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    history := make([]domain.ProductHistoryRow, 0)
+    for rows.Next() {
+        var row domain.ProductHistoryRow
+        var payload []byte
+
+        if err := rows.Scan(&row.ID, &row.Event, &payload); err != nil {
+            return nil, err
+        }
+
+        var payloadData map[string]any
+        if err := json.Unmarshal(payload, &payloadData); err != nil {
+            return nil, err
+        }
+
+        if name, ok := payloadData["name"].(string); ok {
+            row.Name = name
+        }
+        if moderatorID, ok := payloadData["moderator_id"].(string); ok {
+            row.ModeratorID = moderatorID
+        }
+        if approveReason, ok := payloadData["approve_reason"].(string); ok {
+            row.ApproveReason = approveReason
+        }
+        if rejectionReason, ok := payloadData["rejection_reason"].(string); ok {
+            row.RejectionReason = rejectionReason
+        }
+
+        history = append(history, row)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return history, nil
+}
+
+func marshalEventPayload(event domain.ProductHistoryRow) ([]byte, error) {
+    payloadMap := map[string]any{"name": event.Name}
+    if event.ModeratorID != "" {
+        payloadMap["moderator_id"] = event.ModeratorID
+    }
+    if event.ApproveReason != "" {
+        payloadMap["approve_reason"] = event.ApproveReason
+    }
+    if event.RejectionReason != "" {
+        payloadMap["rejection_reason"] = event.RejectionReason
+    }
+
+    return json.Marshal(payloadMap)
 }
