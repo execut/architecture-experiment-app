@@ -996,6 +996,47 @@ func TestServiceCreateProductQuantity(t *testing.T) {
     })
 }
 
+func TestServiceUpdateProductPrice(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_update_product_price_then_price_updated", func(t *testing.T) {
+        err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: productID,
+            UserID:    userID,
+            Price:     2500,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, uint64(2500), product.Price)
+    })
+
+    t.Run("when_update_price_of_missing_product_then_not_found", func(t *testing.T) {
+        err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+            Price:     2500,
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
@@ -1003,7 +1044,6 @@ func TestServiceStubMethods(t *testing.T) {
     service := newTestService(t, ctx)
 
     t.Run("when_call_stub_methods_then_no_error", func(t *testing.T) {
-        require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{}))
         require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{}))
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
         require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{}))
