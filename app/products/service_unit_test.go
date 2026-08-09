@@ -55,8 +55,33 @@ func TestServiceCreateProductValidation(t *testing.T) {
     })
 }
 
-func TestServiceStubMethods(t *testing.T) {
+func TestServiceNormalizeName(t *testing.T) {
     t.Parallel()
+
+    testCases := []struct {
+        name     string
+        input    string
+        expected string
+    }{
+        {name: "when_no_spaces_then_unchanged", input: "Coffee", expected: "Coffee"},
+        {name: "when_leading_trailing_spaces_then_trimmed", input: "  Coffee  ", expected: "Coffee"},
+        {name: "when_multiple_internal_spaces_then_collapsed", input: "  Green   Tea  ", expected: "Green Tea"},
+        {name: "when_only_spaces_then_empty", input: "   ", expected: ""},
+    }
+
+    for _, tc := range testCases {
+        tc := tc
+        t.Run(tc.name, func(t *testing.T) {
+            t.Parallel()
+
+            result := products.NormalizeName(tc.input)
+
+            require.Equal(t, tc.expected, result)
+        })
+    }
+}
+
+func TestServiceStubMethods(t *testing.T) {    t.Parallel()
 
     svc := &products.Service{}
     ctx := context.Background()

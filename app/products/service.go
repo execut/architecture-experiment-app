@@ -88,7 +88,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }()
 
-    name := strings.TrimSpace(params.Name)
+    name := NormalizeName(params.Name)
 
     autoApprove := isAutoApprovable(name)
 
@@ -152,6 +152,10 @@ func isAutoApprovable(name string) bool {
     return name == "Кот" || name == "Собака"
 }
 
+func NormalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
+}
+
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
     parsedProductID, err := parseUUID(params.ProductID, contract.ErrInvalidProductID)
     if err != nil {
@@ -179,7 +183,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    newName := strings.TrimSpace(params.Name)
+    newName := NormalizeName(params.Name)
 
     if existingName == newName {
         return contract.ErrProductNameNotChanged
