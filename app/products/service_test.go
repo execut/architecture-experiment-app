@@ -726,6 +726,26 @@ func TestListProductsSortByPrice(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
 }
 
+func TestListProductsSortByCreatedAt(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    oldID := uuid.NewString()
+    newID := uuid.NewString()
+    cleanupProduct(t, ctx, oldID)
+    cleanupProduct(t, ctx, newID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: oldID, UserID: userID, Name: "OldProduct"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: newID, UserID: userID, Name: "NewProduct"}))
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{SortBy: "created_at", SortOrder: "desc"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: oldID, Name: "OldProduct", UserID: userID, Status: contract.ProductStatusPending})
+    require.Contains(t, products, contract.Product{ID: newID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

@@ -151,6 +151,12 @@ func (r *ProductRepository) List(ctx context.Context, params domain.ProductListP
             order = "DESC"
         }
         query += " ORDER BY price " + order
+    case "created_at":
+        order := "ASC"
+        if params.SortOrder == "desc" {
+            order = "DESC"
+        }
+        query += " ORDER BY created_at " + order
     default:
         query += " ORDER BY created_at"
     }
