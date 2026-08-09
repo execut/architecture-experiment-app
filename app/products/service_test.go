@@ -339,6 +339,38 @@ func TestProductServicePendingProducts(t *testing.T) {
     require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
 }
 
+func TestProductServiceRejectedProducts(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    rejectedID := uuid.NewString()
+    approvedID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{rejectedID, approvedID})
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "RejectedList"})
+    require.NoError(t, err)
+    err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "ApprovedList"})
+    require.NoError(t, err)
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    products, err := application.RejectedProducts(ctx, contract.RejectedProducts{})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: rejectedID, Name: "RejectedList", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+    require.NotContains(t, products, contract.Product{ID: approvedID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+}
+
 func TestProductServiceNameSpacesNormalized(t *testing.T) {
     t.Parallel()
 
@@ -556,11 +588,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
 
     t.Run("unblock_product", func(t *testing.T) {
         err := application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
-        require.NoError(t, err)
-    })
-
-    t.Run("rejected_products", func(t *testing.T) {
-        _, err := application.RejectedProducts(ctx, contract.RejectedProducts{})
         require.NoError(t, err)
     })
 

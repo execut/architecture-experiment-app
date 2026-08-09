@@ -278,10 +278,18 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
 }
 
 func (r *ProductRepository) PendingProducts(ctx context.Context) ([]*domain.Product, error) {
+    return r.queryProducts(ctx, "pending")
+}
+
+func (r *ProductRepository) RejectedProducts(ctx context.Context) ([]*domain.Product, error) {
+    return r.queryProducts(ctx, "rejected")
+}
+
+func (r *ProductRepository) queryProducts(ctx context.Context, status string) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
         FROM product
-        WHERE status = 'pending'`)
+        WHERE status = $1`, status)
     if err != nil {
         return nil, err
     }
@@ -290,29 +298,10 @@ func (r *ProductRepository) PendingProducts(ctx context.Context) ([]*domain.Prod
     var products []*domain.Product
 
     for rows.Next() {
-        var id, name, userID, status, approveReason, rejectionReason string
-        var version int64
-
-        if err := rows.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
-            return nil, err
-        }
-
-        pid, err := domain.NewProductID(id)
+        product, err := scanProductRow(rows)
         if err != nil {
             return nil, err
         }
-
-        uid, err := domain.NewUserID(userID)
-        if err != nil {
-            return nil, err
-        }
-
-        product := domain.NewProduct(pid)
-        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductCreated{
-            UserID: uid,
-            Name:   name,
-        }))
-        product.CleanEventList()
 
         products = append(products, product)
     }
@@ -322,4 +311,46 @@ func (r *ProductRepository) PendingProducts(ctx context.Context) ([]*domain.Prod
     }
 
     return products, nil
+}
+
+func scanProductRow(row pgx.Row) (*domain.Product, error) {
+    var id, name, userID, status, approveReason, rejectionReason string
+    var version int64
+
+    if err := row.Scan(&id, &name, &userID, &status, &approveReason, &rejectionReason, &version); err != nil {
+        return nil, err
+    }
+
+    pid, err := domain.NewProductID(id)
+    if err != nil {
+        return nil, err
+    }
+
+    uid, err := domain.NewUserID(userID)
+    if err != nil {
+        return nil, err
+    }
+
+    product := domain.NewProduct(pid)
+    product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductCreated{
+        UserID: uid,
+        Name:   name,
+    }))
+
+    switch domain.ProductStatus(status) {
+    case domain.ProductStatusApproved:
+        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductApproved{
+            ApproveReason: domain.ProductApproveReason(approveReason),
+        }))
+    case domain.ProductStatusRejected:
+        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductRejected{
+            RejectionReason: domain.ProductRejectionReason(rejectionReason),
+        }))
+    case domain.ProductStatusDeleted:
+        product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductDeleted{}))
+    }
+
+    product.CleanEventList()
+
+    return product, nil
 }

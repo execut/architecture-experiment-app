@@ -18,4 +18,5 @@ type ProductRepository interface {
     Load(ctx context.Context, product *Product) error
     History(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
     PendingProducts(ctx context.Context) ([]*Product, error)
+    RejectedProducts(ctx context.Context) ([]*Product, error)
 }
