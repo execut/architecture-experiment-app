@@ -289,6 +289,11 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
+    approveReason := params.Reason
+    if approveReason == "" {
+        approveReason = string(contract.ProductApproveReasonModerator)
+    }
+
     tx, err := s.pool.Begin(ctx)
     if err != nil {
         return err
@@ -305,7 +310,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         UPDATE product
         SET status = $1, approve_reason = $2, rejection_reason = NULL, version = version + 1
         WHERE id = $3 AND version = $4
-    `, string(contract.ProductStatusApproved), string(contract.ProductApproveReasonModerator), parsedProductID, currentVersion)
+    `, string(contract.ProductStatusApproved), approveReason, parsedProductID, currentVersion)
     if err != nil {
         return err
     }
@@ -316,7 +321,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     approvedPayload, err := json.Marshal(map[string]string{
         "name":           currentName,
         "moderator_id":   params.ModeratorID,
-        "approve_reason": string(contract.ProductApproveReasonModerator),
+        "approve_reason": approveReason,
     })
     if err != nil {
         return err
