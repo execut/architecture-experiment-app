@@ -38,6 +38,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     product.SetQuantity(params.Quantity)
     product.SetLowStockThreshold(params.LowStockThreshold)
     product.SetDescription(params.Description)
+    product.SetIdempotencyKey(params.IdempotencyKey)
 
     if err := product.EnsurePriceQuantity(params.RequirePriceQuantity); err != nil {
         return mapError(err)

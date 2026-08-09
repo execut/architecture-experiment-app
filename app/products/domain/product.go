@@ -40,6 +40,7 @@ type Product struct {
     Description     string
     CreatedAt       string
     UpdatedAt       string
+    IdempotencyKey  string
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
@@ -105,6 +106,10 @@ func (p *Product) SetDescription(description string) {
 
 func (p *Product) SetCategory(category string) {
     p.Category = category
+}
+
+func (p *Product) SetIdempotencyKey(key string) {
+    p.IdempotencyKey = key
 }
 
 func (p *Product) EnsurePriceQuantity(require bool) error {

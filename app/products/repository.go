@@ -28,7 +28,7 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
     _, err := r.pool.Exec(
         ctx,
-        `INSERT INTO product (id, name, description, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        `INSERT INTO product (id, name, description, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, version, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))`,
         product.ID,
         product.Name,
         product.Description,
@@ -40,11 +40,19 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
         product.Status,
         product.ApproveReason,
         product.Version,
+        product.IdempotencyKey,
     )
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-            return domain.ErrProductAlreadyExists
+            if product.IdempotencyKey != "" {
+                // Дубликат по idempotency_key — тот же запрос повторяется, считаем успешным.
+                return nil
+            }
+
+            if pgErr.ConstraintName == "product_pkey" {
+                return domain.ErrProductAlreadyExists
+            }
         }
 
         return err
