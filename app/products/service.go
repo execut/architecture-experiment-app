@@ -138,6 +138,12 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return mapError(err)
     }
 
+    if err := s.productRepo.AddEvent(ctx, product.ID, domain.EventProductPriceChanged, map[string]string{
+        "price": strconv.FormatUint(product.Price, 10),
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -320,9 +326,10 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             ApproveReason:   contract.ProductApproveReason(event.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(event.RejectionReason),
             Quantity:        event.Quantity,
+            Price:           event.Price,
         }
 
-        if event.Event != domain.EventProductQuantityChanged {
+        if event.Event != domain.EventProductQuantityChanged && event.Event != domain.EventProductPriceChanged {
             row.ID = event.ID
         }
 

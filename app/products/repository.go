@@ -151,6 +151,7 @@ func (r *ProductRepository) LoadEvents(ctx context.Context, productID string) ([
         }
 
         quantity, _ := strconv.ParseUint(payload["quantity"], 10, 64)
+        price, _ := strconv.ParseUint(payload["price"], 10, 64)
 
         events = append(events, domain.ProductEvent{
             ID:              eventID,
@@ -160,6 +161,7 @@ func (r *ProductRepository) LoadEvents(ctx context.Context, productID string) ([
             RejectionReason: domain.ProductRejectionReason(payload["rejection_reason"]),
             ModeratorID:     payload["moderator_id"],
             Quantity:        quantity,
+            Price:           price,
         })
     }
 

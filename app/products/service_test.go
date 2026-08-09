@@ -698,6 +698,10 @@ func TestServiceUpdateProductPrice(t *testing.T) {
     product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
     require.NoError(t, err)
     require.Equal(t, uint64(2500), product.Price)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{Event: contract.EventProductPriceChanged, Price: 2500})
 }
 
 func TestServiceUpdateProductQuantity(t *testing.T) {

@@ -9,6 +9,7 @@ const (
     EventProductRejected         ProductEventType = "product_rejected"
     EventProductAutoApproved     ProductEventType = "product_auto_approved"
     EventProductQuantityChanged  ProductEventType = "product_quantity_changed"
+    EventProductPriceChanged     ProductEventType = "product_price_changed"
 )
 
 type ProductEvent struct {
@@ -19,4 +20,5 @@ type ProductEvent struct {
     RejectionReason ProductRejectionReason
     ModeratorID     string
     Quantity        uint64
+    Price           uint64
 }
