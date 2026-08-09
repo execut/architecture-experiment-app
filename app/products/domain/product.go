@@ -210,6 +210,9 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 
 // Block блокирует товар. Если id модератора некорректен, возвращает ошибку.
 func (p *Product) Block(moderatorID, reason string) error {
+	if p.status == "deleted" {
+		return ErrProductAlreadyDeleted
+	}
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}

@@ -130,6 +130,19 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "blocked", product.Status())
 	})
 
+	t.Run("when_block_deleted_product_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+		require.NoError(t, product.Delete())
+		require.Len(t, product.EventList(), 2)
+
+		err = product.Block(uuid.NewString(), "Reason")
+
+		require.Error(t, err)
+		require.Len(t, product.EventList(), 2, "блокировка удалённого не должна добавлять событие")
+	})
+
 	t.Run("when_unblock_then_product_unblocked", func(t *testing.T) {
 		err := product.Unblock(uuid.NewString())
 
