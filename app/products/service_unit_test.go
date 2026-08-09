@@ -422,6 +422,59 @@ func TestServiceUpdateProduct_WhenRejectedProductEdited_ThenResetToPending(t *te
     require.NoError(t, err)
 }
 
+func TestServiceCreateProduct_WhenNameHasExtraSpaces_ThenRepositoryCreateWithNormalizedName(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Coffee", 1,
+        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "  Coffee  ",
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceUpdateProduct_WhenNameHasExtraSpaces_ThenRepositoryUpdateNameWithNormalizedName(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   "Coffee",
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().UpdateName(gomock.Any(), productID, "Green Tea", 1,
+        contract.ProductStatusPending).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "  Green   Tea  ",
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServicePendingProducts_ThenRepositoryListByStatusCalled(t *testing.T) {
     t.Parallel()
 

@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -67,24 +68,25 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
-    status, approveReason := s.autoApproveStatus(params.Name)
+    status, approveReason := s.autoApproveStatus(name)
 
-    if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, params.Name, 1, status, approveReason); err != nil {
+    if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, name, 1, status, approveReason); err != nil {
         return err
     }
 
     if err := s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductCreated,
-        map[string]any{"name": params.Name}); err != nil {
+        map[string]any{"name": name}); err != nil {
         return err
     }
 
     if status == contract.ProductStatusApproved {
         return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductAutoApproved,
-            map[string]any{"name": params.Name, "approve_reason": string(contract.ProductApproveReasonAuto)})
+            map[string]any{"name": name, "approve_reason": string(contract.ProductApproveReasonAuto)})
     }
 
     return nil
@@ -98,6 +100,10 @@ func (s *Service) autoApproveStatus(name string) (contract.ProductStatus, contra
     return contract.ProductStatusPending, ""
 }
 
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
+}
+
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
     if _, err := uuid.Parse(params.ProductID); err != nil {
         return contract.ErrInvalidProductID
@@ -107,7 +113,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
@@ -116,7 +123,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if product.Name == params.Name {
+    if product.Name == name {
         return contract.ErrProductNameNotChanged
     }
 
@@ -125,12 +132,12 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         newStatus = contract.ProductStatusPending
     }
 
-    if err := s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version, newStatus); err != nil {
+    if err := s.productRepository.UpdateName(ctx, params.ProductID, name, version, newStatus); err != nil {
         return err
     }
 
     return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductUpdated,
-        map[string]any{"name": params.Name})
+        map[string]any{"name": name})
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
