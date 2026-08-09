@@ -417,7 +417,7 @@ func (s *Service) mapProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.ListPending(ctx)
+    products, err := s.productRepository.ListPending(ctx, params.Page, params.Limit)
     if err != nil {
         return nil, s.mapper.Map(err)
     }

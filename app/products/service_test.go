@@ -931,6 +931,25 @@ func TestGetProductWithTimestamps(t *testing.T) {
     require.NotEmpty(t, product.UpdatedAt)
 }
 
+func TestPendingProductsPagination(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    cleanupProduct(t, ctx, pid1)
+    cleanupProduct(t, ctx, pid2)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "Pagination1"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "Pagination2"}))
+
+    products, err := service.PendingProducts(ctx, contract.PendingProducts{Page: 1, Limit: 1})
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

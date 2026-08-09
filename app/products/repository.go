@@ -124,8 +124,60 @@ func (r *ProductRepository) Get(ctx context.Context, id domain.ProductID) (*doma
     return product, nil
 }
 
-func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, string(domain.ProductStatusPending))
+func (r *ProductRepository) ListPending(ctx context.Context, page uint64, limit uint64) ([]*domain.Product, error) {
+    query := `
+        SELECT id::text, user_id::text, name, category, description, price, quantity, status, approve_reason, rejection_reason, version
+        FROM product
+        WHERE status = 'pending'
+        ORDER BY created_at`
+    args := make([]any, 0, 2)
+    if limit > 0 {
+        if page < 1 {
+            page = 1
+        }
+        args = append(args, limit)
+        query += fmt.Sprintf(" LIMIT $%d", len(args))
+        args = append(args, (page-1)*limit)
+        query += fmt.Sprintf(" OFFSET $%d", len(args))
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]*domain.Product, 0)
+    for rows.Next() {
+        var productID string
+        var userID string
+        var name string
+        var category string
+        var description string
+        var price uint64
+        var quantity uint64
+        var productStatus string
+        var approveReason *string
+        var rejectionReason *string
+        var version int
+
+        if err := rows.Scan(&productID, &userID, &name, &category, &description, &price, &quantity, &productStatus, &approveReason, &rejectionReason, &version); err != nil {
+            return nil, err
+        }
+
+        product, err := r.buildProduct(productID, userID, name, category, description, price, quantity, productStatus, approveReason, rejectionReason, version)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
