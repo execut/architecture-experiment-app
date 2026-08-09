@@ -25,7 +25,7 @@ type EventRecord struct {
 }
 
 type Repository interface {
-	Create(ctx context.Context, product *Product) error
+	Create(ctx context.Context, product *Product, idempotencyKey string) error
 	Load(ctx context.Context, id ProductID) (*Product, error)
 	Save(ctx context.Context, product *Product) error
 	Events(ctx context.Context, id ProductID, dateFrom string, dateTo string) ([]EventRecord, error)

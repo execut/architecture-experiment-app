@@ -28,16 +28,32 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
 	return &ProductRepository{pool: pool}
 }
 
-func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
+func (r *ProductRepository) Create(ctx context.Context, product *domain.Product, idempotencyKey string) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if idempotencyKey != "" {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)`, idempotencyKey).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return tx.Commit(ctx)
+		}
+	}
+
 	id := product.ID().String()
-	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())`,
-		id, product.Name().String(), product.UserID().String(), product.Status().String(), product.ApproveReason().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), product.Description().String(), product.Version().Value())
+
+	var idempotencyValue interface{}
+	if idempotencyKey != "" {
+		idempotencyValue = idempotencyKey
+	}
+
+	_, err = tx.Exec(ctx, `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, description, version, idempotency_key, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())`,
+		id, product.Name().String(), product.UserID().String(), product.Status().String(), product.ApproveReason().String(), product.Category().String(), product.Price().Value(), product.Quantity().Value(), product.Description().String(), product.Version().Value(), idempotencyValue)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {

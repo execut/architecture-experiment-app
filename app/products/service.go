@@ -58,7 +58,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		product.ApproveAuto()
 	}
 
-	if err := s.repository.Create(ctx, product); err != nil {
+	if err := s.repository.Create(ctx, product, params.IdempotencyKey); err != nil {
 		return s.mapper.Map(err)
 	}
 
