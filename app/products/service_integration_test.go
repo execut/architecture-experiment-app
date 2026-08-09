@@ -1591,6 +1591,47 @@ func TestProductPendingPagination(t *testing.T) {
     })
 }
 
+func TestProductListByCreatedDate(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "DateFilter",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("filter_by_created_date", func(t *testing.T) {
+        products, err := svc.ListProducts(ctx, contract.ListProducts{
+            CreatedFrom: "2099-01-01",
+            CreatedTo:   "2099-12-31",
+        })
+        require.NoError(t, err)
+        require.Empty(t, products)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
