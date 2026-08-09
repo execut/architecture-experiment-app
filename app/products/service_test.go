@@ -1402,6 +1402,42 @@ func TestServiceUnblockProduct(t *testing.T) {
     })
 }
 
+func TestServiceModerationStatistics(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    approvedID := uuid.NewString()
+    rejectedID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{approvedID, rejectedID})
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "StatsApproved"})
+    require.NoError(t, err)
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "StatsRejected"})
+    require.NoError(t, err)
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+    err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    t.Run("when_get_moderation_statistics_then_stats_returned", func(t *testing.T) {
+        stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, stats.PeriodStart)
+        require.NotEmpty(t, stats.PeriodEnd)
+        require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+        require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+        require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+    })
+}
+
 func TestServiceSearchProducts(t *testing.T) {
     t.Parallel()
 
@@ -1424,18 +1460,5 @@ func TestServiceSearchProducts(t *testing.T) {
         products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
         require.NoError(t, err)
         require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
-    })
-}
-
-func TestServiceStubMethods(t *testing.T) {
-    t.Parallel()
-
-    ctx := context.Background()
-    service := newTestService(t, ctx)
-
-    t.Run("when_call_stub_methods_then_no_error", func(t *testing.T) {
-        stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
-        require.NoError(t, err)
-        require.Equal(t, contract.ModerationStats{}, stats)
     })
 }
