@@ -16,6 +16,6 @@ type ProductHistoryRow struct {
 type ProductRepository interface {
     Create(ctx context.Context, product *Product, events ...ProductHistoryRow) error
     Get(ctx context.Context, id ProductID) (*Product, error)
-    Update(ctx context.Context, product *Product) error
+    Update(ctx context.Context, product *Product, events ...ProductHistoryRow) error
     GetHistory(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
 }

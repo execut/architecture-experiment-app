@@ -95,6 +95,21 @@ func TestServiceLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusRejected, product.Status)
         require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
     })
+
+    t.Run("history", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Len(t, history, 4)
+        require.Equal(t, contract.EventProductCreated, history[0].Event)
+        require.Equal(t, "Coffee", history[0].Name)
+        require.Equal(t, contract.EventProductUpdated, history[1].Event)
+        require.Equal(t, "Tea", history[1].Name)
+        require.Equal(t, contract.EventProductApproved, history[2].Event)
+        require.Equal(t, contract.ProductApproveReasonModerator, history[2].ApproveReason)
+        require.Equal(t, contract.EventProductRejected, history[3].Event)
+        require.Equal(t, contract.ProductRejectionReasonModerator, history[3].RejectionReason)
+    })
 }
 
 func TestCreateProductAutoApprove(t *testing.T) {

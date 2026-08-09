@@ -130,8 +130,20 @@ func (r *ProductRepository) Get(ctx context.Context, id domain.ProductID) (*doma
     return domain.LoadProduct(productIDVO, userIDVO, name, domain.ProductStatus(status), approveReasonVal, rejectionReasonVal, version), nil
 }
 
-func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
-    tag, err := r.pool.Exec(ctx, `
+func (r *ProductRepository) Update(ctx context.Context, product *domain.Product, events ...domain.ProductHistoryRow) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    committed := false
+    defer func() {
+        if !committed {
+            _ = tx.Rollback(ctx)
+        }
+    }()
+
+    tag, err := tx.Exec(ctx, `
         UPDATE product
         SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
         WHERE id = $5 AND version = $6
@@ -143,6 +155,30 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
     if tag.RowsAffected() == 0 {
         return domain.ErrProductAlreadyChanged
     }
+
+    createdAt := time.Now()
+    for _, event := range events {
+        createdAt = createdAt.Add(time.Nanosecond)
+
+        payload, marshalErr := marshalEventPayload(event)
+        if marshalErr != nil {
+            return marshalErr
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload, created_at)
+            VALUES ($1, $2, $3, $4::jsonb, $5)
+        `, event.ID, product.ID().String(), event.Event, string(payload), createdAt)
+        if err != nil {
+            return err
+        }
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    committed = true
 
     return nil
 }

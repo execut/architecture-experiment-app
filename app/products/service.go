@@ -87,7 +87,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return s.mapper.Map(err)
     }
 
-    err = s.productRepository.Update(ctx, product)
+    events := []domain.ProductHistoryRow{
+        {
+            ID:    uuid.NewString(),
+            Event: string(contract.EventProductUpdated),
+            Name:  product.Name(),
+        },
+    }
+
+    err = s.productRepository.Update(ctx, product, events...)
 
     return s.mapper.Map(err)
 }
@@ -118,7 +126,17 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     product.Approve(params.ModeratorID)
 
-    err = s.productRepository.Update(ctx, product)
+    events := []domain.ProductHistoryRow{
+        {
+            ID:            uuid.NewString(),
+            Event:         string(contract.EventProductApproved),
+            Name:          product.Name(),
+            ModeratorID:   params.ModeratorID,
+            ApproveReason: string(domain.ProductApproveReasonModerator),
+        },
+    }
+
+    err = s.productRepository.Update(ctx, product, events...)
 
     return s.mapper.Map(err)
 }
@@ -141,7 +159,17 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     product.Reject(params.ModeratorID)
 
-    err = s.productRepository.Update(ctx, product)
+    events := []domain.ProductHistoryRow{
+        {
+            ID:              uuid.NewString(),
+            Event:           string(contract.EventProductRejected),
+            Name:            product.Name(),
+            ModeratorID:     params.ModeratorID,
+            RejectionReason: string(domain.ProductRejectionReasonModerator),
+        },
+    }
+
+    err = s.productRepository.Update(ctx, product, events...)
 
     return s.mapper.Map(err)
 }
