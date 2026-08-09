@@ -1321,3 +1321,48 @@ func TestService_ListProducts_SortByCreatedAt(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: oldProductID, Name: "OldProduct", UserID: userID, Status: contract.ProductStatusPending})
     require.Contains(t, products, contract.Product{ID: newProductID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
 }
+
+func TestService_ModerationStatistics_Integration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    statsApprovedID := uuid.NewString()
+    statsRejectedID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        ids := []string{statsApprovedID, statsRejectedID}
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, ids)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, ids)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: statsApprovedID, UserID: userID, Name: "StatsApproved"})
+    require.NoError(t, err)
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: statsRejectedID, UserID: userID, Name: "StatsRejected"})
+    require.NoError(t, err)
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: statsApprovedID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+    err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: statsRejectedID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.PeriodStart)
+    require.NotEmpty(t, stats.PeriodEnd)
+    require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+    require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+    require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+}

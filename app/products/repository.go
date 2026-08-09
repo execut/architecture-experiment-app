@@ -31,6 +31,7 @@ type ProductRepository interface {
     Rejected(ctx context.Context) ([]contract.Product, error)
     List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
     Search(ctx context.Context, query string) ([]contract.Product, error)
+    Stats(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error)
     Delete(ctx context.Context, productID string, version int) error
     Restore(ctx context.Context, productID string, version int) error
     Block(ctx context.Context, productID string, version int) error
@@ -384,6 +385,32 @@ func (r *postgresProductRepository) Search(ctx context.Context, query string) ([
     }
 
     return result, rows.Err()
+}
+
+// Stats возвращает статистику по модерации за указанный период.
+func (r *postgresProductRepository) Stats(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error) {
+    var stats contract.ModerationStats
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT
+            COUNT(*) FILTER (WHERE event = $3) AS total_created,
+            COUNT(*) FILTER (WHERE event = $4) AS total_approved,
+            COUNT(*) FILTER (WHERE event = $5) AS total_rejected
+        FROM event
+        WHERE created_at >= $1::timestamptz AND created_at <= $2::timestamptz`,
+        dateFrom, dateTo,
+        string(contract.EventProductCreated),
+        string(contract.EventProductApproved),
+        string(contract.EventProductRejected),
+    ).Scan(&stats.TotalCreated, &stats.TotalApproved, &stats.TotalRejected)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    stats.PeriodStart = dateFrom
+    stats.PeriodEnd = dateTo
+
+    return stats, nil
 }
 
 // Delete переводит товар в статус deleted (мягкое удаление). Обновление

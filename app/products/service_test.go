@@ -1455,3 +1455,32 @@ func TestService_SearchProducts(t *testing.T) {
         require.Equal(t, expected, products)
     })
 }
+
+func TestService_ModerationStatistics(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_moderation_statistics_then_stats_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        expected := contract.ModerationStats{
+            PeriodStart:   "2024-01-01",
+            PeriodEnd:     "2030-12-31",
+            TotalCreated:  2,
+            TotalApproved: 1,
+            TotalRejected: 1,
+        }
+        repo.EXPECT().Stats(gomock.Any(), "2024-01-01", "2030-12-31").Return(expected, nil)
+
+        stats, err := s.ModerationStatistics(context.Background(), contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, expected, stats)
+    })
+}

@@ -245,6 +245,21 @@ func (mr *MockProductRepositoryMockRecorder) Search(ctx, query any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Search", reflect.TypeOf((*MockProductRepository)(nil).Search), ctx, query)
 }
 
+// Stats mocks base method.
+func (m *MockProductRepository) Stats(ctx context.Context, dateFrom, dateTo string) (contract.ModerationStats, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Stats", ctx, dateFrom, dateTo)
+	ret0, _ := ret[0].(contract.ModerationStats)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Stats indicates an expected call of Stats.
+func (mr *MockProductRepositoryMockRecorder) Stats(ctx, dateFrom, dateTo any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stats", reflect.TypeOf((*MockProductRepository)(nil).Stats), ctx, dateFrom, dateTo)
+}
+
 // Unblock mocks base method.
 func (m *MockProductRepository) Unblock(ctx context.Context, productID string, version int) error {
 	m.ctrl.T.Helper()
