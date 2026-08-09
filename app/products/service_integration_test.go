@@ -1091,6 +1091,59 @@ func TestProductQuantityChangeHistory(t *testing.T) {
     })
 }
 
+func TestProductBlockLifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "ToBlock",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("block", func(t *testing.T) {
+        err := svc.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusBlocked, product.Status)
+    })
+
+    t.Run("block_not_found", func(t *testing.T) {
+        err := svc.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   uuid.NewString(),
+            ModeratorID: moderatorID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
