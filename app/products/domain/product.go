@@ -128,13 +128,18 @@ func (p *Product) Approve(moderatorID string, reason string) error {
     return nil
 }
 
-func (p *Product) Reject(moderatorID string) error {
+func (p *Product) Reject(moderatorID string, reason string) error {
     if p.status == ProductStatusRejected {
         return ErrProductAlreadyRejected
     }
 
+    rejectionReason := reason
+    if rejectionReason == "" {
+        rejectionReason = string(ProductRejectionReasonModerator)
+    }
+
     p.status = ProductStatusRejected
-    p.rejectionReason = ProductRejectionReasonModerator
+    p.rejectionReason = ProductRejectionReason(rejectionReason)
     p.approveReason = ""
 
     return nil

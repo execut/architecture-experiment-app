@@ -75,7 +75,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("reject", func(t *testing.T) {
-        err := product.Reject("moderator-2")
+        err := product.Reject("moderator-2", "")
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status())
@@ -83,7 +83,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("reject_again", func(t *testing.T) {
-        err := product.Reject("moderator-2")
+        err := product.Reject("moderator-2", "")
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
     })
@@ -153,7 +153,7 @@ func TestProductRenameResetsModeration(t *testing.T) {
         product, err := domain.NewProduct(productID, userID, "Old")
         require.NoError(t, err)
 
-        err = product.Reject("moderator-1")
+        err = product.Reject("moderator-1", "")
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status())
 
@@ -240,6 +240,47 @@ func TestProductApproveCustomReason(t *testing.T) {
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
+    })
+}
+
+func TestProductRejectCustomReason(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_reject_with_custom_reason_then_reason_saved", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.Reject("moderator-1", "Wrong category")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReason("Wrong category"), product.RejectionReason())
+    })
+
+    t.Run("when_reject_without_reason_then_default_reason_used", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.Reject("moderator-1", "")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
     })
 }
 

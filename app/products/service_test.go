@@ -382,6 +382,35 @@ func TestApproveProductCustomReason(t *testing.T) {
     require.Equal(t, contract.ProductApproveReason("All looks good"), product.ApproveReason)
 }
 
+func TestRejectProductCustomReason(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "CustomReject",
+    })
+    require.NoError(t, err)
+
+    err = service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      "Wrong category",
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusRejected, product.Status)
+    require.Equal(t, contract.ProductRejectionReason("Wrong category"), product.RejectionReason)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
