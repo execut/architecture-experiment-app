@@ -299,6 +299,19 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductAlreadyChanged
     }
 
+    payload, err := json.Marshal(map[string]uint64{"price": params.Price})
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4::jsonb)
+    `, uuid.NewString(), parsedProductID, contract.EventProductPriceChanged, string(payload))
+    if err != nil {
+        return err
+    }
+
     if err := tx.Commit(ctx); err != nil {
         return err
     }
@@ -905,6 +918,9 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         }
         if quantity, ok := payloadData["quantity"].(float64); ok {
             row.Quantity = uint64(quantity)
+        }
+        if price, ok := payloadData["price"].(float64); ok {
+            row.Price = uint64(price)
         }
 
         history = append(history, row)

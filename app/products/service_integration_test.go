@@ -995,6 +995,54 @@ func TestProductLowStockEvent(t *testing.T) {
     })
 }
 
+func TestProductPriceChangeHistory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "PriceHistory",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("price_change_records_event", func(t *testing.T) {
+        err := svc.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: productID,
+            UserID:    userID,
+            Price:     2000,
+        })
+        require.NoError(t, err)
+
+        history, err := svc.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event: contract.EventProductPriceChanged,
+            Price: 2000,
+        })
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
