@@ -620,6 +620,36 @@ func TestServiceCreateProductPrice_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceCreateProductQuantity_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create_with_quantity", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Stocked",
+            Quantity:  10,
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, uint64(10), product.Quantity)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
