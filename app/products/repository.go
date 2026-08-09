@@ -67,7 +67,7 @@ func (r *productRepository) SaveEvent(
 
 func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
+        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
         entryID,
     )
     if err != nil {
@@ -79,21 +79,31 @@ func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]c
 
     for rows.Next() {
         var row contract.ProductHistoryRow
+        var eventID string
         var event string
         var payload map[string]any
 
-        if err := rows.Scan(&event, &payload); err != nil {
+        if err := rows.Scan(&eventID, &event, &payload); err != nil {
             return nil, err
         }
 
+        row.ID = eventID
         row.Event = contract.ProductEvent(event)
 
         if name, ok := payload["name"].(string); ok {
             row.Name = name
         }
 
+        if moderatorID, ok := payload["moderator_id"].(string); ok {
+            row.ModeratorID = moderatorID
+        }
+
         if reason, ok := payload["approve_reason"].(string); ok {
             row.ApproveReason = contract.ProductApproveReason(reason)
+        }
+
+        if reason, ok := payload["rejection_reason"].(string); ok {
+            row.RejectionReason = contract.ProductRejectionReason(reason)
         }
 
         history = append(history, row)

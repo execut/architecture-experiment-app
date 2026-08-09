@@ -37,6 +37,7 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
 
     productID := uuid.NewString()
     userID := uuid.NewString()
+    moderatorID := uuid.NewString()
     t.Cleanup(func() {
         cleanupProduct(t, ctx, app.DatabaseURL, productID)
     })
@@ -81,7 +82,7 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
     t.Run("approve", func(t *testing.T) {
         err = service.ApproveProduct(ctx, contract.ApproveProduct{
             ProductID:   productID,
-            ModeratorID: uuid.NewString(),
+            ModeratorID: moderatorID,
         })
 
         require.NoError(t, err)
@@ -96,7 +97,7 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
     t.Run("reject", func(t *testing.T) {
         err = service.RejectProduct(ctx, contract.RejectProduct{
             ProductID:   productID,
-            ModeratorID: uuid.NewString(),
+            ModeratorID: moderatorID,
         })
 
         require.NoError(t, err)
@@ -106,6 +107,33 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, contract.ProductStatusRejected, product.Status)
         require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+    })
+
+    t.Run("history", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Len(t, history, 4)
+        for i := range history {
+            require.NotEmpty(t, history[i].ID)
+            history[i].ID = ""
+        }
+        require.Equal(t, []contract.ProductHistoryRow{
+            {Event: contract.EventProductCreated, Name: testhelper.TestProductName},
+            {Event: contract.EventProductUpdated, Name: "Tea"},
+            {
+                Event:         contract.EventProductApproved,
+                ModeratorID:   moderatorID,
+                Name:          "Tea",
+                ApproveReason: contract.ProductApproveReasonModerator,
+            },
+            {
+                Event:           contract.EventProductRejected,
+                ModeratorID:     moderatorID,
+                Name:            "Tea",
+                RejectionReason: contract.ProductRejectionReasonModerator,
+            },
+        }, history)
     })
 }
 

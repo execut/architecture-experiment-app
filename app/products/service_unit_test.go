@@ -234,6 +234,7 @@ func TestServiceUpdateProduct_WhenValidParams_ThenRepositoryUpdateNameCalled(t *
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().UpdateName(gomock.Any(), productID, "Tea", 1).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
 
     err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
         ProductID: productID,
@@ -299,6 +300,7 @@ func TestServiceApproveProduct_WhenValidParams_ThenRepositoryApproveCalled(t *te
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().Approve(gomock.Any(), productID, 1).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductApproved, gomock.Any()).Return(nil)
 
     err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
         ProductID:   productID,
@@ -428,6 +430,7 @@ func TestServiceRejectProduct_WhenValidParams_ThenRepositoryRejectCalled(t *test
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().Reject(gomock.Any(), productID, 1).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductRejected, gomock.Any()).Return(nil)
 
     err = service.RejectProduct(context.Background(), contract.RejectProduct{
         ProductID:   productID,

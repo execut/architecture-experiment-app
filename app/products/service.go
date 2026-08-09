@@ -119,7 +119,12 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    return s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version)
+    if err := s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version); err != nil {
+        return err
+    }
+
+    return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductUpdated,
+        map[string]any{"name": params.Name})
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
@@ -135,12 +140,21 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrInvalidProductID
     }
 
-    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err
     }
 
-    return s.productRepository.Approve(ctx, params.ProductID, version)
+    if err := s.productRepository.Approve(ctx, params.ProductID, version); err != nil {
+        return err
+    }
+
+    return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductApproved,
+        map[string]any{
+            "name":           product.Name,
+            "moderator_id":   params.ModeratorID,
+            "approve_reason": string(contract.ProductApproveReasonModerator),
+        })
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
@@ -148,12 +162,21 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrInvalidProductID
     }
 
-    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err
     }
 
-    return s.productRepository.Reject(ctx, params.ProductID, version)
+    if err := s.productRepository.Reject(ctx, params.ProductID, version); err != nil {
+        return err
+    }
+
+    return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductRejected,
+        map[string]any{
+            "name":             product.Name,
+            "moderator_id":     params.ModeratorID,
+            "rejection_reason": string(contract.ProductRejectionReasonModerator),
+        })
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
