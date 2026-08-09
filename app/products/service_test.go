@@ -1150,6 +1150,41 @@ func TestServicePriceChangeHistory(t *testing.T) {
     })
 }
 
+func TestServiceQuantityChangeHistory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "QuantityHistory",
+    })
+    require.NoError(t, err)
+
+    t.Run("when_get_quantity_change_history_then_events_returned", func(t *testing.T) {
+        err := service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  75,
+        })
+        require.NoError(t, err)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event:    contract.EventProductQuantityChanged,
+            Quantity: 75,
+        })
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
