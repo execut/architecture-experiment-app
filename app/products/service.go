@@ -333,7 +333,12 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyDeleted
     }
 
-    return s.productRepository.Delete(ctx, params.ProductID, version)
+    if err := s.productRepository.Delete(ctx, params.ProductID, version); err != nil {
+        return err
+    }
+
+    return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductDeleted,
+        map[string]any{"reason": params.Reason})
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {

@@ -1498,6 +1498,7 @@ func TestServiceDeleteProduct_WhenValidParams_ThenRepositoryDeleteCalled(t *test
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().Delete(gomock.Any(), productID, 1).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductDeleted, gomock.Any()).Return(nil)
 
     err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
         ProductID: productID,
