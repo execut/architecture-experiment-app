@@ -889,6 +889,61 @@ func TestProductUpdatePrice(t *testing.T) {
     })
 }
 
+func TestProductUpdateQuantity(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    newQuantity := uint64(50)
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "QuantityUpdate",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("update_quantity", func(t *testing.T) {
+        err := svc.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  newQuantity,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, newQuantity, product.Quantity)
+    })
+
+    t.Run("update_quantity_not_found", func(t *testing.T) {
+        err := svc.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+            Quantity:  newQuantity,
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

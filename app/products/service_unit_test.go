@@ -81,15 +81,14 @@ func TestServiceNormalizeName(t *testing.T) {
     }
 }
 
-func TestServiceStubMethods(t *testing.T) {    t.Parallel()
+func TestServiceStubMethods(t *testing.T) {
+    t.Parallel()
 
     svc := &products.Service{}
     ctx := context.Background()
     id := uuid.NewString()
-    userID := uuid.NewString()
     moderatorID := uuid.NewString()
 
-    require.NoError(t, svc.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID, Quantity: 5}))
     require.NoError(t, svc.BlockProduct(ctx, contract.BlockProduct{ProductID: id, ModeratorID: moderatorID}))
     require.NoError(t, svc.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id, ModeratorID: moderatorID}))
 
