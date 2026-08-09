@@ -159,7 +159,13 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return err
 	}
 
-	product.Reject(moderator)
+	if err = product.Reject(moderator); err != nil {
+		if errors.Is(err, domain.ErrProductAlreadyRejected) {
+			return contract.ErrProductAlreadyRejected
+		}
+
+		return err
+	}
 
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyChanged) {

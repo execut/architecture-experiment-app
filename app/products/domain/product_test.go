@@ -59,7 +59,8 @@ func TestProductLifecycle(t *testing.T) {
 		moderator, err := domain.NewModerator(uuid.NewString())
 		require.NoError(t, err)
 
-		product.Reject(moderator)
+		err = product.Reject(moderator)
+		require.NoError(t, err)
 
 		require.Equal(t, domain.ProductStatusRejected, product.Status())
 		require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
@@ -137,5 +138,28 @@ func TestProductApproveWhenAlreadyApprovedThenError(t *testing.T) {
 
 	err = product.Approve(moderator)
 	require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
+	require.Empty(t, product.EventList())
+}
+
+func TestProductRejectWhenAlreadyRejectedThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user))
+	product.CleanEventList()
+	require.NoError(t, product.Reject(moderator))
+	product.CleanEventList()
+
+	err = product.Reject(moderator)
+	require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
 	require.Empty(t, product.EventList())
 }

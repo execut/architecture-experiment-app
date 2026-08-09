@@ -11,4 +11,5 @@ var (
 	ErrProductNameNotChanged = errors.New("product name has not changed")
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
+	ErrProductAlreadyRejected = errors.New("product already rejected")
 )
