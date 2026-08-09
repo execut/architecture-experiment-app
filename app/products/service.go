@@ -815,5 +815,33 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
     stats.TotalApproved = uint64(approved)
     stats.TotalRejected = uint64(rejected)
 
+    rows, err := s.pool.Query(ctx,
+        `SELECT COALESCE(payload->>'moderator_id', ''),
+                COUNT(*) FILTER (WHERE event = 'product_approved'),
+                COUNT(*) FILTER (WHERE event = 'product_rejected')
+         FROM event
+         WHERE created_at >= $1::date AND created_at <= $2::date
+           AND event IN ('product_approved', 'product_rejected')
+         GROUP BY payload->>'moderator_id'`,
+        params.DateFrom, params.DateTo,
+    )
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    stats.ByModerator = make([]contract.ModeratorStat, 0)
+    for rows.Next() {
+        var stat contract.ModeratorStat
+        if err := rows.Scan(&stat.ModeratorID, &stat.TotalApproved, &stat.TotalRejected); err != nil {
+            return contract.ModerationStats{}, err
+        }
+
+        stats.ByModerator = append(stats.ByModerator, stat)
+    }
+    if rows.Err() != nil {
+        return contract.ModerationStats{}, rows.Err()
+    }
+
     return stats, nil
 }

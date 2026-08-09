@@ -1725,6 +1725,42 @@ func TestServiceModerationStatistics(t *testing.T) {
     })
 }
 
+func TestServiceModerationStatisticsByModerator(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    productID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "StatsByMod"})
+    require.NoError(t, err)
+
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    t.Run("when_get_moderation_statistics_with_moderator_breakdown_then_by_moderator_populated", func(t *testing.T) {
+        stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, stats.ByModerator)
+        found := false
+        for _, m := range stats.ByModerator {
+            if m.ModeratorID == moderatorID {
+                require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+                found = true
+            }
+        }
+        require.True(t, found)
+    })
+}
+
 func TestServiceRequirePriceQuantity(t *testing.T) {
     t.Parallel()
 
