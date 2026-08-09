@@ -1245,6 +1245,47 @@ func TestProductListByCategory(t *testing.T) {
     })
 }
 
+func TestProductListByPriceRange(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+    cheapID := uuid.NewString()
+    expensiveID := uuid.NewString()
+    productIDs := []string{cheapID, expensiveID}
+
+    t.Cleanup(func() {
+        for _, id := range productIDs {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, id)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, id)
+        }
+    })
+
+    t.Run("setup", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: cheapID, UserID: userID, Name: "Cheap", Price: 500})
+        require.NoError(t, err)
+        err = svc.CreateProduct(ctx, contract.CreateProduct{ProductID: expensiveID, UserID: userID, Name: "Expensive", Price: 5000})
+        require.NoError(t, err)
+    })
+
+    t.Run("filter_by_price_range", func(t *testing.T) {
+        products, err := svc.ListProducts(ctx, contract.ListProducts{PriceFrom: 1000, PriceTo: 3000})
+        require.NoError(t, err)
+        require.NotContains(t, products, contract.Product{ID: cheapID, Name: "Cheap", UserID: userID, Status: contract.ProductStatusPending, Price: 500})
+        require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

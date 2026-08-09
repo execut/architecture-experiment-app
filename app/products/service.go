@@ -927,7 +927,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
     query := `
-        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, category
+        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, category, price
         FROM product
     `
     conditions := make([]string, 0)
@@ -941,6 +941,16 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
     if params.Category != "" {
         conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)+1))
         args = append(args, params.Category)
+    }
+
+    if params.PriceFrom > 0 {
+        conditions = append(conditions, fmt.Sprintf("price >= $%d", len(args)+1))
+        args = append(args, params.PriceFrom)
+    }
+
+    if params.PriceTo > 0 {
+        conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)+1))
+        args = append(args, params.PriceTo)
     }
 
     if len(conditions) > 0 {
@@ -960,7 +970,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         var status string
         var approveReason, rejectionReason *string
 
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason, &product.Category); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason, &product.Category, &product.Price); err != nil {
             return nil, err
         }
 
