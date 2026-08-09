@@ -43,4 +43,5 @@ type ProductRepository interface {
     ListProducts(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*Product, error)
     SearchProducts(ctx context.Context, query string, searchIn string) ([]*Product, error)
     ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
+    ExistsByIdempotencyKey(ctx context.Context, key string) (bool, error)
 }

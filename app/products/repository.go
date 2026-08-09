@@ -92,8 +92,8 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
 
 func (r *ProductRepository) insert(ctx context.Context, product *domain.Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, category, price, quantity, status, approve_reason, rejection_reason, description, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        INSERT INTO product (id, name, user_id, category, price, quantity, status, approve_reason, rejection_reason, description, idempotency_key, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
         product.ID().String(),
         product.Name(),
         product.UserID().String(),
@@ -104,6 +104,7 @@ func (r *ProductRepository) insert(ctx context.Context, product *domain.Product)
         string(product.ApproveReason()),
         string(product.RejectionReason()),
         product.Description(),
+        nullableString(product.IdempotencyKey()),
         product.Version(),
     )
     if err != nil {
@@ -630,4 +631,24 @@ func parseDate(value string, fallback time.Time) time.Time {
     }
 
     return parsed
+}
+
+func nullableString(value string) *string {
+    if value == "" {
+        return nil
+    }
+
+    return &value
+}
+
+func (r *ProductRepository) ExistsByIdempotencyKey(ctx context.Context, key string) (bool, error) {
+    if key == "" {
+        return false, nil
+    }
+
+    var exists bool
+    err := r.pool.QueryRow(ctx, `
+        SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)`, key).Scan(&exists)
+
+    return exists, err
 }

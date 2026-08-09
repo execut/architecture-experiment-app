@@ -986,6 +986,41 @@ func TestProductServiceModerationStatisticsByModerator(t *testing.T) {
     require.True(t, found)
 }
 
+func TestProductServiceCreateIdempotency(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "Idempotent",
+        IdempotencyKey: "key-42",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "Idempotent",
+        IdempotencyKey: "key-42",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Idempotent", product.Name)
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 

@@ -71,6 +71,7 @@ type Product struct {
     rejectionReason ProductRejectionReason
     createdAt       time.Time
     updatedAt       time.Time
+    idempotencyKey  string
     version         int64
     events          []pevent.Event
 }
@@ -109,6 +110,14 @@ func (p *Product) CreatedAt() time.Time {
 
 func (p *Product) UpdatedAt() time.Time {
     return p.updatedAt
+}
+
+func (p *Product) SetIdempotencyKey(key string) {
+    p.idempotencyKey = key
+}
+
+func (p *Product) IdempotencyKey() string {
+    return p.idempotencyKey
 }
 
 func (p *Product) Price() uint64 {
