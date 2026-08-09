@@ -17,6 +17,7 @@ type ProductStatus string
 const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
+    ProductStatusRejected ProductStatus = "rejected"
 )
 
 // ProductApproveReason — причина одобрения товара.
@@ -26,15 +27,23 @@ const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
 )
 
+// ProductRejectionReason — причина отклонения товара.
+type ProductRejectionReason string
+
+const (
+    ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+)
+
 // Product — агрегат товара.
 type Product struct {
-    id            ProductID
-    userID        UserID
-    name          string
-    status        ProductStatus
-    approveReason ProductApproveReason
-    version       int64
-    events        []pevent.Event
+    id              ProductID
+    userID          UserID
+    name            string
+    status          ProductStatus
+    approveReason   ProductApproveReason
+    rejectionReason ProductRejectionReason
+    version         int64
+    events          []pevent.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -63,6 +72,10 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) ApproveReason() ProductApproveReason {
     return p.approveReason
+}
+
+func (p *Product) RejectionReason() ProductRejectionReason {
+    return p.rejectionReason
 }
 
 func (p *Product) Version() int64 {
@@ -106,6 +119,16 @@ func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error
     return nil
 }
 
+// Reject — отклонение товара модератором с указанной причиной.
+func (p *Product) Reject(moderatorID UserID, reason ProductRejectionReason) error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductRejected{
+        ModeratorID:     moderatorID,
+        RejectionReason: reason,
+    }))
+
+    return nil
+}
+
 func (p *Product) EventList() []pevent.Event {
     return p.events
 }
@@ -125,6 +148,10 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
     case ProductApproved:
         p.status = ProductStatusApproved
         p.approveReason = payload.ApproveReason
+        p.version = event.Version()
+    case ProductRejected:
+        p.status = ProductStatusRejected
+        p.rejectionReason = payload.RejectionReason
         p.version = event.Version()
     }
 }

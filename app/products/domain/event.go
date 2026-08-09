@@ -16,3 +16,9 @@ type ProductApproved struct {
     ModeratorID   UserID
     ApproveReason ProductApproveReason
 }
+
+// ProductRejected — бизнес-событие об отклонении товара.
+type ProductRejected struct {
+    ModeratorID     UserID
+    RejectionReason ProductRejectionReason
+}

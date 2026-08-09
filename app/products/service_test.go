@@ -76,6 +76,19 @@ func TestProductServiceLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusApproved, product.Status)
         require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
     })
+
+    t.Run("reject", func(t *testing.T) {
+        err := application.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+    })
 }
 
 func TestProductServiceGetWhenNotFoundThenError(t *testing.T) {
@@ -114,6 +127,21 @@ func TestProductServiceApproveWhenNotFoundThenError(t *testing.T) {
     require.NoError(t, err)
 
     err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   uuid.NewString(),
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestProductServiceRejectWhenNotFoundThenError(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
         ProductID:   uuid.NewString(),
         ModeratorID: uuid.NewString(),
     })
@@ -227,11 +255,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
 
     t.Run("update_product_quantity", func(t *testing.T) {
         err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 5})
-        require.NoError(t, err)
-    })
-
-    t.Run("reject_product", func(t *testing.T) {
-        err := application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID})
         require.NoError(t, err)
     })
 

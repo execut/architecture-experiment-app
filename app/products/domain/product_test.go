@@ -47,6 +47,17 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
         require.Equal(t, int64(3), product.Version())
     })
+
+    t.Run("reject", func(t *testing.T) {
+        moderatorID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Reject(moderatorID, domain.ProductRejectionReasonModerator)
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
+        require.Equal(t, int64(4), product.Version())
+    })
 }
 
 func TestProductUpdateNameWhenNotChangedThenError(t *testing.T) {
