@@ -1770,3 +1770,26 @@ func TestService_BlockDeletedProduct(t *testing.T) {
         require.Error(t, err)
     })
 }
+
+func TestService_DeleteBlockedProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_delete_blocked_product_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusBlocked}, 1, nil)
+
+        err := s.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+        })
+
+        require.Error(t, err)
+    })
+}
