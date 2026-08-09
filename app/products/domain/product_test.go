@@ -43,7 +43,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("when_get_state_then_fields_returned", func(t *testing.T) {
-		product.Restore(testProductName, userID, "", "", 0, 0, "pending", "", "", 1)
+		product.Restore(testProductName, userID, "", "", 0, 0, "pending", "", "", "2026-01-01", "2026-01-02", 1)
 
 		require.Equal(t, id, product.ID())
 		require.Equal(t, userID, product.UserID())

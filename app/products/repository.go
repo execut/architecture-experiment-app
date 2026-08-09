@@ -34,12 +34,12 @@ func NewRepository(ctx context.Context, databaseURL string) (*Repository, error)
 
 // Load загружает текущее состояние агрегата из БД по идентификатору.
 func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
-	const query = `SELECT name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE id = $1`
+	const query = `SELECT name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(created_at::text, ''), COALESCE(updated_at::text, created_at::text), version FROM product WHERE id = $1`
 
-	var name, userID, category, description, status, approveReason, rejectionReason string
+	var name, userID, category, description, status, approveReason, rejectionReason, createdAt, updatedAt string
 	var price, quantity uint64
 	var version int64
-	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &category, &description, &price, &quantity, &status, &approveReason, &rejectionReason, &version)
+	err := r.pool.QueryRow(ctx, query, entity.ID()).Scan(&name, &userID, &category, &description, &price, &quantity, &status, &approveReason, &rejectionReason, &createdAt, &updatedAt, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrProductNotFound
 	}
@@ -47,7 +47,7 @@ func (r *Repository) Load(ctx context.Context, entity *domain.Product) error {
 		return err
 	}
 
-	entity.Restore(name, userID, category, description, price, quantity, status, approveReason, rejectionReason, version)
+	entity.Restore(name, userID, category, description, price, quantity, status, approveReason, rejectionReason, createdAt, updatedAt, version)
 
 	return nil
 }
@@ -492,7 +492,7 @@ func (r *Repository) scanProducts(rows pgx.Rows) ([]domain.Product, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.Restore(name, userID, category, description, price, quantity, status, approveReason, rejectionReason, version)
+		p.Restore(name, userID, category, description, price, quantity, status, approveReason, rejectionReason, "", "", version)
 		products = append(products, *p)
 	}
 

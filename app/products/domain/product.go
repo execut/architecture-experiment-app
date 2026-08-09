@@ -52,6 +52,8 @@ type Product struct {
 	approveReason   string
 	rejectionReason string
 	moderatorID     string
+	createdAt       string
+	updatedAt       string
 	version         int64
 	events          []pkgdomain.Event
 }
@@ -243,6 +245,14 @@ func (p *Product) RejectionReason() string {
 	return p.rejectionReason
 }
 
+func (p *Product) CreatedAt() string {
+	return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+	return p.updatedAt
+}
+
 func (p *Product) ModeratorID() string {
 	return p.moderatorID
 }
@@ -328,7 +338,7 @@ func (p *Product) Version() int64 {
 }
 
 // Restore восстанавливает состояние агрегата из строки БД при загрузке.
-func (p *Product) Restore(name, userID, category, description string, price, quantity uint64, status, approveReason, rejectionReason string, version int64) {
+func (p *Product) Restore(name, userID, category, description string, price, quantity uint64, status, approveReason, rejectionReason, createdAt, updatedAt string, version int64) {
 	p.name = name
 	p.userID = userID
 	p.category = category
@@ -338,6 +348,8 @@ func (p *Product) Restore(name, userID, category, description string, price, qua
 	p.status = status
 	p.approveReason = approveReason
 	p.rejectionReason = rejectionReason
+	p.createdAt = createdAt
+	p.updatedAt = updatedAt
 	p.version = version
 }
 
