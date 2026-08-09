@@ -128,12 +128,16 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
     return nil
 }
 
-func (r *ProductRepository) LoadEvents(ctx context.Context, productID string) ([]domain.ProductEvent, error) {
-    rows, err := r.pool.Query(
-        ctx,
-        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at`,
-        productID,
-    )
+func (r *ProductRepository) LoadEvents(ctx context.Context, productID string, eventType domain.ProductEventType) ([]domain.ProductEvent, error) {
+    query := `SELECT id, event, payload FROM event WHERE entry_id = $1`
+    args := []any{productID}
+    if eventType != "" {
+        args = append(args, string(eventType))
+        query += ` AND event = $2`
+    }
+    query += ` ORDER BY created_at`
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }

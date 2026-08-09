@@ -793,6 +793,11 @@ func TestServiceFullHistory(t *testing.T) {
     require.GreaterOrEqual(t, len(history), 2)
     require.Equal(t, contract.EventProductCreated, history[0].Event)
     require.Equal(t, contract.EventProductUpdated, history[1].Event)
+
+    filtered, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID, EventType: contract.EventProductCreated})
+    require.NoError(t, err)
+    require.Len(t, filtered, 1)
+    require.Equal(t, contract.EventProductCreated, filtered[0].Event)
 }
 
 func TestServiceProductBlock(t *testing.T) {
