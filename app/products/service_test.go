@@ -277,7 +277,7 @@ func TestService_UpdateProduct(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Name: "Coffee", Status: contract.ProductStatusPending}, 1, nil)
-        repo.EXPECT().UpdateName(gomock.Any(), productID, 1, "Tea", contract.ProductStatusPending).
+        repo.EXPECT().Update(gomock.Any(), productID, 1, contract.ProductUpdate{Name: "Tea", NewStatus: contract.ProductStatusPending}).
             Return(contract.ErrProductAlreadyChanged)
 
         err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -299,7 +299,7 @@ func TestService_UpdateProduct(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Name: "Coffee", Status: contract.ProductStatusPending}, 1, nil)
-        repo.EXPECT().UpdateName(gomock.Any(), productID, 1, "Tea", contract.ProductStatusPending).Return(nil)
+        repo.EXPECT().Update(gomock.Any(), productID, 1, contract.ProductUpdate{Name: "Tea", NewStatus: contract.ProductStatusPending}).Return(nil)
         repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -321,7 +321,7 @@ func TestService_UpdateProduct(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Name: "Old", Status: contract.ProductStatusApproved}, 2, nil)
-        repo.EXPECT().UpdateName(gomock.Any(), productID, 2, "New", contract.ProductStatusPending).Return(nil)
+        repo.EXPECT().Update(gomock.Any(), productID, 2, contract.ProductUpdate{Name: "New", NewStatus: contract.ProductStatusPending}).Return(nil)
         repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -343,7 +343,7 @@ func TestService_UpdateProduct(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Name: "Old", Status: contract.ProductStatusRejected}, 2, nil)
-        repo.EXPECT().UpdateName(gomock.Any(), productID, 2, "New", contract.ProductStatusPending).Return(nil)
+        repo.EXPECT().Update(gomock.Any(), productID, 2, contract.ProductUpdate{Name: "New", NewStatus: contract.ProductStatusPending}).Return(nil)
         repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -756,9 +756,9 @@ func TestService_ProductNameNormalization(t *testing.T) {
             Return(contract.Product{ID: productID, Name: "Coffee", Status: contract.ProductStatusPending}, 1, nil)
 
         var updatedName string
-        repo.EXPECT().UpdateName(gomock.Any(), productID, 1, gomock.Any(), contract.ProductStatusPending).
-            DoAndReturn(func(_ context.Context, _ string, _ int, name string, _ contract.ProductStatus) error {
-                updatedName = name
+        repo.EXPECT().Update(gomock.Any(), productID, 1, gomock.Any()).
+            DoAndReturn(func(_ context.Context, _ string, _ int, upd contract.ProductUpdate) error {
+                updatedName = upd.Name
                 return nil
             })
         repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
@@ -1618,5 +1618,41 @@ func TestService_CreateProduct_Description(t *testing.T) {
 
         require.NoError(t, err)
         require.Equal(t, desc, created.Description)
+    })
+}
+
+func TestService_UpdateProduct_ExtendedFields(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_update_with_extended_fields_then_fields_passed", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        category := "Food"
+        price := uint64(2500)
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Name: "ExtendedUpdate", Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Update(gomock.Any(), productID, 1, contract.ProductUpdate{
+            Name:      "Updated",
+            NewStatus: contract.ProductStatusPending,
+            Category:  &category,
+            Price:     &price,
+        }).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID:   productID,
+            UserID:      uuid.NewString(),
+            Name:        "Updated",
+            NewCategory: &category,
+            NewPrice:    &price,
+        })
+
+        require.NoError(t, err)
     })
 }

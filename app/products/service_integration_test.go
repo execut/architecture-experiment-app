@@ -1366,3 +1366,45 @@ func TestService_ModerationStatistics_Integration(t *testing.T) {
     require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
     require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 }
+
+func TestService_UpdateProduct_ExtendedFields_Integration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ExtendedUpdate"})
+    require.NoError(t, err)
+
+    newCategory := "Food"
+    newPrice := uint64(2500)
+    err = service.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "Updated",
+        NewCategory: &newCategory,
+        NewPrice:    &newPrice,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Updated", product.Name)
+    require.Equal(t, "Food", product.Category)
+    require.Equal(t, uint64(2500), product.Price)
+}

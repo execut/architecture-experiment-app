@@ -132,7 +132,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         newStatus = contract.ProductStatusPending
     }
 
-    err = s.productRepository.UpdateName(ctx, params.ProductID, version, name, newStatus)
+    err = s.productRepository.Update(ctx, params.ProductID, version, contract.ProductUpdate{
+        Name:        name,
+        NewStatus:   newStatus,
+        Category:    params.NewCategory,
+        Price:       params.NewPrice,
+        Quantity:    params.NewQuantity,
+        Description: params.NewDescription,
+    })
     if err != nil {
         return err
     }

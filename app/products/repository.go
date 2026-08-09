@@ -20,7 +20,7 @@ type ProductRepository interface {
     Create(ctx context.Context, product contract.Product) error
     Get(ctx context.Context, productID string) (contract.Product, error)
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
-    UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error
+    Update(ctx context.Context, productID string, version int, update contract.ProductUpdate) error
     UpdatePrice(ctx context.Context, productID string, version int, price uint64) error
     UpdateQuantity(ctx context.Context, productID string, version int, quantity uint64) error
     Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
@@ -120,16 +120,41 @@ func (r *postgresProductRepository) GetWithVersion(ctx context.Context, productI
     return product, version, nil
 }
 
-// UpdateName обновляет название товара с проверкой версии (оптимистичная
-// блокировка). Дополнительно меняет статус и очищает причину одобрения —
-// чтобы после правки одобренного товара он снова прошёл модерацию.
-func (r *postgresProductRepository) UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error {
-    tag, err := r.pool.Exec(ctx, `
-        UPDATE product
+// Update обновляет название и опциональные поля товара с проверкой версии
+// (оптимистичная блокировка). Дополнительно меняет статус и очищает причины —
+// чтобы после правки одобренного/отклонённого товара он снова прошёл модерацию.
+func (r *postgresProductRepository) Update(ctx context.Context, productID string, version int, upd contract.ProductUpdate) error {
+    query := `UPDATE product
         SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL,
-            version = version + 1, updated_at = NOW()
-        WHERE id = $3 AND version = $4`, name, newStatus, productID, version)
+            version = version + 1, updated_at = NOW()`
+    args := []interface{}{upd.Name, upd.NewStatus}
+    argIdx := 3
 
+    if upd.Category != nil {
+        args = append(args, *upd.Category)
+        query += fmt.Sprintf(`, category = $%d`, argIdx)
+        argIdx++
+    }
+    if upd.Price != nil {
+        args = append(args, *upd.Price)
+        query += fmt.Sprintf(`, price = $%d`, argIdx)
+        argIdx++
+    }
+    if upd.Quantity != nil {
+        args = append(args, *upd.Quantity)
+        query += fmt.Sprintf(`, quantity = $%d`, argIdx)
+        argIdx++
+    }
+    if upd.Description != nil {
+        args = append(args, *upd.Description)
+        query += fmt.Sprintf(`, description = $%d`, argIdx)
+        argIdx++
+    }
+
+    args = append(args, productID, version)
+    query += fmt.Sprintf(` WHERE id = $%d AND version = $%d`, argIdx, argIdx+1)
+
+    tag, err := r.pool.Exec(ctx, query, args...)
     if err != nil {
         return err
     }
