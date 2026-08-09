@@ -171,6 +171,10 @@ func (r *productRepository) ListEvents(
             row.Price = uint64(price)
         }
 
+        if reason, ok := payload["reason"].(string); ok {
+            row.Reason = reason
+        }
+
         history = append(history, row)
     }
 

@@ -734,6 +734,7 @@ func TestServiceBlockProduct_WhenValidParams_ThenRepositoryBlockCalled(t *testin
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().Block(gomock.Any(), productID, 1).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductBlocked, gomock.Any()).Return(nil)
 
     err = service.BlockProduct(context.Background(), contract.BlockProduct{
         ProductID:   productID,

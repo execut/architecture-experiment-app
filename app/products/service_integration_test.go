@@ -1444,6 +1444,52 @@ func TestServiceProductHistoryEventFilter_Lifecycle(t *testing.T) {
     require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
 
+func TestServiceBlockProductWithReason_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "BlockWithReason",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("block_with_reason", func(t *testing.T) {
+        err = service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+            Reason:      "Violates policy",
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductBlocked, history[1].Event)
+        require.Equal(t, "Violates policy", history[1].Reason)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

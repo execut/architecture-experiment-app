@@ -363,7 +363,12 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return err
     }
 
-    return s.productRepository.Block(ctx, params.ProductID, version)
+    if err := s.productRepository.Block(ctx, params.ProductID, version); err != nil {
+        return err
+    }
+
+    return s.productRepository.SaveEvent(ctx, params.ProductID, contract.EventProductBlocked,
+        map[string]any{"reason": params.Reason})
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
