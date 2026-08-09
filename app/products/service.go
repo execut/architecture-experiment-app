@@ -121,7 +121,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     name := NormalizeName(params.Name)
 
-    autoApprove := isAutoApprovable(name)
+    autoApprove := isAutoApprovable(name) && params.Price <= 5000
 
     status := string(contract.ProductStatusPending)
     var approveReason *string
