@@ -331,8 +331,8 @@ func (r *ProductRepository) Search(ctx context.Context, query string, searchIn s
 	return r.queryProducts(ctx, `SELECT `+productSelectColumns+` FROM product WHERE `+condition+` ORDER BY created_at ASC, id ASC`, query)
 }
 
-// ModerationStats возвращает количество созданных, одобренных и отклонённых товаров за период.
-func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string, dateTo string) (uint64, uint64, uint64, error) {
+// ModerationStats возвращает количество созданных, одобренных и отклонённых товаров за период с разбивкой по модераторам.
+func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string, dateTo string) (uint64, uint64, uint64, []domain.ModeratorStat, error) {
 	query := `
 		SELECT
 			COUNT(*) FILTER (WHERE event = $1),
@@ -359,12 +359,64 @@ func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string
 	}
 
 	var created, approved, rejected uint64
-	err := r.pool.QueryRow(ctx, query, args...).Scan(&created, &approved, &rejected)
-	if err != nil {
-		return 0, 0, 0, err
+	if err := r.pool.QueryRow(ctx, query, args...).Scan(&created, &approved, &rejected); err != nil {
+		return 0, 0, 0, nil, err
 	}
 
-	return created, approved, rejected, nil
+	byModerator, err := r.moderatorBreakdown(ctx, dateFrom, dateTo)
+	if err != nil {
+		return 0, 0, 0, nil, err
+	}
+
+	return created, approved, rejected, byModerator, nil
+}
+
+func (r *ProductRepository) moderatorBreakdown(ctx context.Context, dateFrom string, dateTo string) ([]domain.ModeratorStat, error) {
+	query := `
+		SELECT payload->>'ModeratorID',
+			COUNT(*) FILTER (WHERE event = $1),
+			COUNT(*) FILTER (WHERE event = $2)
+		FROM event
+		WHERE event IN ($1, $2) AND payload->>'ModeratorID' <> ''`
+	var args []interface{} = []interface{}{domain.EventTypeProductApproved, domain.EventTypeProductRejected}
+
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+	}
+	if dateTo != "" {
+		args = append(args, dateTo)
+		query += fmt.Sprintf(" AND created_at <= $%d", len(args))
+	}
+
+	query += " GROUP BY payload->>'ModeratorID'"
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var stats []domain.ModeratorStat
+	for rows.Next() {
+		var moderatorID string
+		var approved, rejected uint64
+		if err := rows.Scan(&moderatorID, &approved, &rejected); err != nil {
+			return nil, err
+		}
+
+		stats = append(stats, domain.ModeratorStat{
+			ModeratorID:   moderatorID,
+			TotalApproved: approved,
+			TotalRejected: rejected,
+		})
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return stats, nil
 }
 
 // Timestamps возвращает дату создания и последнего изменения товара.

@@ -1651,7 +1651,8 @@ func TestProductServiceModerationStatistics(t *testing.T) {
 		err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "StatsRejected"})
 		require.NoError(t, err)
 
-		err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+		approverID := uuid.NewString()
+		err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: approverID})
 		require.NoError(t, err)
 
 		err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: uuid.NewString()})
@@ -1665,6 +1666,16 @@ func TestProductServiceModerationStatistics(t *testing.T) {
 		require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
 		require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
 		require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+		require.NotEmpty(t, stats.ByModerator)
+
+		found := false
+		for _, m := range stats.ByModerator {
+			if m.ModeratorID == approverID {
+				require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+				found = true
+			}
+		}
+		require.True(t, found)
 	})
 }
 
