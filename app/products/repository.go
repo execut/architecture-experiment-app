@@ -319,6 +319,46 @@ func marshalEventPayload(fields map[string]any) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
+func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text, name, user_id::text, COALESCE(rejection_reason, '')
+		FROM product
+		WHERE status = $1
+		ORDER BY created_at
+	`, string(domain.ProductStatusRejected))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := make([]domain.Product, 0)
+	for rows.Next() {
+		var id, name, userID, rejectionReason string
+		if err := rows.Scan(&id, &name, &userID, &rejectionReason); err != nil {
+			return nil, err
+		}
+
+		productID, _ := domain.NewProductID(id)
+		product := domain.NewProduct(productID)
+		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductCreatedPayload{
+			Name: name,
+			User: userID,
+		}))
+		product.AddAndApplyEvent(biz.NewEvent(vo.NewInitialVersion(), domain.ProductRejectedPayload{
+			RejectionReason: rejectionReason,
+		}))
+		product.CleanEventList()
+
+		products = append(products, *product)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return products, nil
+}
+
 func (r *Repository) ListPending(ctx context.Context) ([]domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id::text, name, user_id::text
