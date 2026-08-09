@@ -48,7 +48,8 @@ type Product struct {
 }
 
 func NewProduct(id ProductID, userID UserID, name string) (*Product, error) {
-    if strings.TrimSpace(name) == "" {
+    name = normalizeName(name)
+    if name == "" {
         return nil, ErrProductNameRequired
     }
 
@@ -59,6 +60,11 @@ func NewProduct(id ProductID, userID UserID, name string) (*Product, error) {
         status:  ProductStatusPending,
         version: 0,
     }, nil
+}
+
+// normalizeName убирает лишние пробелы в названии: обрезает по краям и схлопывает внутренние.
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 // LoadProduct восстанавливает Product из сохранённых данных без валидации.
@@ -145,11 +151,12 @@ func (p *Product) AutoApproveIfEligible() bool {
 }
 
 func (p *Product) Rename(name string) error {
+    name = normalizeName(name)
     if p.name == name {
         return ErrProductNameNotChanged
     }
 
-    if strings.TrimSpace(name) == "" {
+    if name == "" {
         return ErrProductNameRequired
     }
 

@@ -146,6 +146,43 @@ func TestProductRenameResetsModeration(t *testing.T) {
     })
 }
 
+func TestProductNameNormalization(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "  Coffee  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Coffee", product.Name())
+    })
+
+    t.Run("when_rename_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.Rename("  Green   Tea  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Green Tea", product.Name())
+    })
+}
+
 func TestProductAutoApproveIfEligible(t *testing.T) {
     t.Parallel()
 
