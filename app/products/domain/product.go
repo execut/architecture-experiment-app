@@ -155,9 +155,13 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
-func (p *Product) Approve(reason string) error {
+func (p *Product) Approve(moderatorID string, reason string) error {
     if p.Status == ProductStatusApproved {
         return ErrProductAlreadyApproved
+    }
+
+    if moderatorID == p.UserID {
+        return ErrSelfModeration
     }
 
     if reason == "" {

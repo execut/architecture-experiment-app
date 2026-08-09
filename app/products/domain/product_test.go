@@ -37,7 +37,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("when_approve_then_product_approved", func(t *testing.T) {
-        err := product.Approve("Moderator")
+        err := product.Approve(uuid.NewString(), "Moderator")
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status)
@@ -111,11 +111,28 @@ func TestProductApproveCustomReason(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
         require.NoError(t, err)
 
-        err = product.Approve("All looks good")
+        err = product.Approve(uuid.NewString(), "All looks good")
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status)
         require.Equal(t, domain.ProductApproveReason("All looks good"), product.ApproveReason)
+    })
+}
+
+func TestProductApproveOwnProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_approve_own_then_self_moderation_error", func(t *testing.T) {
+        t.Parallel()
+
+        ownerID := uuid.NewString()
+        product, err := domain.NewProduct(uuid.NewString(), ownerID, "OwnApprove")
+        require.NoError(t, err)
+
+        err = product.Approve(ownerID, "Moderator")
+
+        require.ErrorIs(t, err, domain.ErrSelfModeration)
+        require.Equal(t, 1, product.Version)
     })
 }
 
@@ -128,10 +145,10 @@ func TestProductApproveAlreadyApproved(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
         require.NoError(t, err)
 
-        err = product.Approve("Moderator")
+        err = product.Approve(uuid.NewString(), "Moderator")
         require.NoError(t, err)
 
-        err = product.Approve("Moderator")
+        err = product.Approve(uuid.NewString(), "Moderator")
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
         require.Equal(t, 2, product.Version)
@@ -456,7 +473,7 @@ func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Old approved")
         require.NoError(t, err)
 
-        err = product.Approve("Moderator")
+        err = product.Approve(uuid.NewString(), "Moderator")
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status)
 

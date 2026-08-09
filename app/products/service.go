@@ -86,6 +86,8 @@ func mapError(err error) error {
         return contract.ErrProductNameTooLong
     case errors.Is(err, domain.ErrProductPriceExceeded):
         return contract.ErrProductPriceExceeded
+    case errors.Is(err, domain.ErrSelfModeration):
+        return contract.ErrSelfModeration
     default:
         return err
     }
@@ -201,7 +203,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     }
 
     expectedVersion := product.Version
-    if err := product.Approve(params.Reason); err != nil {
+    if err := product.Approve(params.ModeratorID, params.Reason); err != nil {
         return mapError(err)
     }
 

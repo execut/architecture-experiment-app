@@ -1102,6 +1102,27 @@ func TestServiceUpdateProductPriceExceeded(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
 }
 
+func TestServiceApproveOwnProduct(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    ownUserID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: ownUserID, Name: "OwnApprove"})
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: ownUserID})
+    require.ErrorIs(t, err, contract.ErrSelfModeration)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
     conn, err := pgx.Connect(ctx, app.DatabaseURL)
     if err != nil {
