@@ -711,11 +711,18 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '')
-         FROM product WHERE name ILIKE '%' || $1 || '%' ORDER BY created_at`,
-        params.Query,
-    )
+    searchColumn := "name"
+    switch params.SearchIn {
+    case "description":
+        searchColumn = "description"
+    case "all":
+        searchColumn = "COALESCE(name, '') || ' ' || COALESCE(description, '')"
+    }
+
+    query := fmt.Sprintf(`SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '')
+         FROM product WHERE %s ILIKE '%%' || $1 || '%%' ORDER BY created_at`, searchColumn)
+
+    rows, err := s.pool.Query(ctx, query, params.Query)
     if err != nil {
         return nil, err
     }

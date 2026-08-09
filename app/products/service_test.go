@@ -1661,4 +1661,27 @@ func TestServiceSearchProducts(t *testing.T) {
         require.NoError(t, err)
         require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
     })
+
+    t.Run("when_search_products_in_description_then_matching_returned", func(t *testing.T) {
+        descProductID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, descProductID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   descProductID,
+            UserID:      userID,
+            Name:        "SearchDesc",
+            Description: "This is a unique description",
+        })
+        require.NoError(t, err)
+
+        products, err := service.SearchProducts(ctx, contract.SearchProducts{
+            Query:    "unique",
+            SearchIn: "description",
+        })
+        require.NoError(t, err)
+        require.Len(t, products, 1)
+        require.Equal(t, descProductID, products[0].ID)
+    })
 }
