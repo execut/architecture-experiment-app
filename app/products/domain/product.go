@@ -179,7 +179,7 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.name = name
 		p.user, _ = NewUser(payload.User)
 		p.category = NewProductCategory(payload.Category)
-		p.price = NewProductPrice(payload.Price)
+		p.price, _ = NewProductPrice(payload.Price)
 		p.quantity = NewProductQuantity(payload.Quantity)
 		p.description = NewProductDescription(payload.Description)
 		p.status = ProductStatusPending
@@ -208,7 +208,7 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.approveReason = ""
 		p.rejectionReason = ""
 	case ProductPriceChangedPayload:
-		p.price = NewProductPrice(payload.Price)
+		p.price, _ = NewProductPrice(payload.Price)
 	case ProductQuantityChangedPayload:
 		p.quantity = NewProductQuantity(payload.Quantity)
 	case ProductCategoryChangedPayload:

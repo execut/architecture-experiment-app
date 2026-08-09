@@ -37,7 +37,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	product := domain.NewProduct(productID)
 
 	category := domain.NewProductCategory(params.Category)
-	price := domain.NewProductPrice(params.Price)
+	price, err := domain.NewProductPrice(params.Price)
+	if err != nil {
+		if errors.Is(err, domain.ErrProductPriceExceeded) {
+			return contract.ErrProductPriceExceeded
+		}
+
+		return err
+	}
 	quantity := domain.NewProductQuantity(params.Quantity)
 	description := domain.NewProductDescription(params.Description)
 
@@ -120,7 +127,16 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		product.UpdateCategory(domain.NewProductCategory(*params.NewCategory))
 	}
 	if params.NewPrice != nil {
-		product.UpdatePrice(domain.NewProductPrice(*params.NewPrice))
+		price, err := domain.NewProductPrice(*params.NewPrice)
+		if err != nil {
+			if errors.Is(err, domain.ErrProductPriceExceeded) {
+				return contract.ErrProductPriceExceeded
+			}
+
+			return err
+		}
+
+		product.UpdatePrice(price)
 	}
 	if params.NewQuantity != nil {
 		product.UpdateQuantity(domain.NewProductQuantity(*params.NewQuantity))
@@ -157,7 +173,16 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 		return err
 	}
 
-	product.UpdatePrice(domain.NewProductPrice(params.Price))
+	price, err := domain.NewProductPrice(params.Price)
+	if err != nil {
+		if errors.Is(err, domain.ErrProductPriceExceeded) {
+			return contract.ErrProductPriceExceeded
+		}
+
+		return err
+	}
+
+	product.UpdatePrice(price)
 
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyChanged) {

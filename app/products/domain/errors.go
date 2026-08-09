@@ -15,4 +15,5 @@ var (
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 	ErrProductNameTooLong     = errors.New("product name too long")
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
+	ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 )
