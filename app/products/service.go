@@ -22,6 +22,7 @@ type ProductRepository interface {
     ) error
     Get(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus) error
+    UpdatePrice(ctx context.Context, productID string, price uint64, version int) error
     Approve(ctx context.Context, productID string, version int, approveReason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int, rejectionReason contract.ProductRejectionReason) error
     Delete(ctx context.Context, productID string, version int) error
@@ -144,7 +145,20 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    return s.productRepository.UpdatePrice(ctx, params.ProductID, params.Price, version)
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {

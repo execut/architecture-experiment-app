@@ -188,6 +188,23 @@ func (r *productRepository) UpdateName(
     return nil
 }
 
+func (r *productRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
+    result, err := r.pool.Exec(ctx,
+        `UPDATE product SET price = $1, version = version + 1, updated_at = NOW()
+         WHERE id = $2 AND version = $3`,
+        price, productID, version,
+    )
+    if err != nil {
+        return err
+    }
+
+    if result.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func (r *productRepository) Reject(
     ctx context.Context,
     productID string,

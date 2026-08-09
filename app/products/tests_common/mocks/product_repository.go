@@ -184,3 +184,17 @@ func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName,
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version, newStatus)
 }
+
+// UpdatePrice mocks base method.
+func (m *MockProductRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdatePrice", ctx, productID, price, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdatePrice indicates an expected call of UpdatePrice.
+func (mr *MockProductRepositoryMockRecorder) UpdatePrice(ctx, productID, price, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdatePrice", reflect.TypeOf((*MockProductRepository)(nil).UpdatePrice), ctx, productID, price, version)
+}
