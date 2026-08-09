@@ -143,6 +143,21 @@ func (mr *MockProductRepositoryMockRecorder) ListByCreatedAtSort(ctx, order any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByCreatedAtSort", reflect.TypeOf((*MockProductRepository)(nil).ListByCreatedAtSort), ctx, order)
 }
 
+// ListByCreatedRange mocks base method.
+func (m *MockProductRepository) ListByCreatedRange(ctx context.Context, from, to string) ([]contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByCreatedRange", ctx, from, to)
+	ret0, _ := ret[0].([]contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByCreatedRange indicates an expected call of ListByCreatedRange.
+func (mr *MockProductRepositoryMockRecorder) ListByCreatedRange(ctx, from, to any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByCreatedRange", reflect.TypeOf((*MockProductRepository)(nil).ListByCreatedRange), ctx, from, to)
+}
+
 // ListByPriceRange mocks base method.
 func (m *MockProductRepository) ListByPriceRange(ctx context.Context, from, to uint64) ([]contract.Product, error) {
 	m.ctrl.T.Helper()

@@ -44,6 +44,7 @@ type ProductRepository interface {
     ListByStatusPaginated(ctx context.Context, status contract.ProductStatus, page, limit uint64) ([]contract.Product, error)
     ListByCategory(ctx context.Context, category string) ([]contract.Product, error)
     ListByPriceRange(ctx context.Context, from, to uint64) ([]contract.Product, error)
+    ListByCreatedRange(ctx context.Context, from, to string) ([]contract.Product, error)
     ListByPriceSort(ctx context.Context, order string) ([]contract.Product, error)
     ListByCreatedAtSort(ctx context.Context, order string) ([]contract.Product, error)
     SearchByName(ctx context.Context, query string) ([]contract.Product, error)
@@ -414,6 +415,10 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 
     if params.PriceFrom != 0 || params.PriceTo != 0 {
         return s.productRepository.ListByPriceRange(ctx, params.PriceFrom, params.PriceTo)
+    }
+
+    if params.CreatedFrom != "" || params.CreatedTo != "" {
+        return s.productRepository.ListByCreatedRange(ctx, params.CreatedFrom, params.CreatedTo)
     }
 
     if params.SortBy == "price" {

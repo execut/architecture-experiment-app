@@ -59,7 +59,7 @@ func (r *productRepository) SaveEvent(
     payload map[string]any,
 ) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1, $2, $3, $4, NOW())`,
+        `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1, $2, $3, $4, clock_timestamp())`,
         uuid.NewString(), entryID, string(eventType), payload,
     )
 
@@ -261,6 +261,34 @@ func (r *productRepository) ListByCategory(ctx context.Context, category string)
             COALESCE(category, ''), price, quantity
          FROM product WHERE category = $1`,
         category,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []contract.Product
+
+    for rows.Next() {
+        var product contract.Product
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status,
+            &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    return products, rows.Err()
+}
+
+func (r *productRepository) ListByCreatedRange(ctx context.Context, from, to string) ([]contract.Product, error) {
+    rows, err := r.pool.Query(ctx,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''),
+            COALESCE(category, ''), price, quantity
+         FROM product WHERE created_at::date BETWEEN $1::date AND $2::date`,
+        from, to,
     )
     if err != nil {
         return nil, err

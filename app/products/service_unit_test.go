@@ -1258,6 +1258,26 @@ func TestServicePendingProducts_WhenPagination_ThenRepositoryListByStatusPaginat
     require.Equal(t, productID, productsList[0].ID)
 }
 
+func TestServiceListProducts_WhenCreatedRange_ThenRepositoryListByCreatedRangeCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    repository.EXPECT().ListByCreatedRange(gomock.Any(), "2099-01-01", "2099-12-31").Return([]contract.Product{}, nil)
+
+    productsList, err := service.ListProducts(context.Background(), contract.ListProducts{
+        CreatedFrom: "2099-01-01",
+        CreatedTo:   "2099-12-31",
+    })
+
+    require.NoError(t, err)
+    require.Empty(t, productsList)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
