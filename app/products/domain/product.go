@@ -20,6 +20,7 @@ type Product struct {
 	userID          UserID
 	name            Name
 	category        Category
+	price           Price
 	status          Status
 	approveReason   ApproveReason
 	rejectionReason RejectionReason
@@ -36,12 +37,13 @@ func NewProduct(id ProductID) *Product {
 }
 
 // Create создаёт товар и порождает событие создания.
-func (p *Product) Create(name Name, userID UserID, category Category) {
+func (p *Product) Create(name Name, userID UserID, category Category, price Price) {
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductCreated{
 		Name:     name,
 		UserID:   userID,
 		Status:   StatusPending,
 		Category: category,
+		Price:    price,
 	}))
 }
 
@@ -138,6 +140,10 @@ func (p *Product) Category() Category {
 	return p.category
 }
 
+func (p *Product) Price() Price {
+	return p.price
+}
+
 func (p *Product) UserID() UserID {
 	return p.userID
 }
@@ -173,6 +179,7 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.userID = payload.UserID
 		p.status = payload.Status
 		p.category = payload.Category
+		p.price = payload.Price
 	case EventProductUpdated:
 		p.name = payload.Name
 		switch p.status {

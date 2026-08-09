@@ -674,6 +674,42 @@ func TestProductServiceCreateWithCategory(t *testing.T) {
 	})
 }
 
+func TestProductServiceCreateWithPrice(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_create_product_with_price_then_price_saved", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Priced",
+			Price:     1500,
+		})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, uint64(1500), product.Price)
+	})
+}
+
 func TestProductServiceAutoApprove(t *testing.T) {
 	t.Parallel()
 

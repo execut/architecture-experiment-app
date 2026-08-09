@@ -27,6 +27,7 @@ type EventProductCreated struct {
 	UserID   UserID
 	Status   Status
 	Category Category
+	Price    Price
 }
 
 // EventProductUpdated — бизнес-событие обновления товара.
