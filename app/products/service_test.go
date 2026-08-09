@@ -1684,4 +1684,25 @@ func TestServiceSearchProducts(t *testing.T) {
         require.Len(t, products, 1)
         require.Equal(t, descProductID, products[0].ID)
     })
+
+    t.Run("when_search_products_case_insensitive_then_matching_returned", func(t *testing.T) {
+        caseProductID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, caseProductID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: caseProductID,
+            UserID:    userID,
+            Name:      "CaseSensitive",
+        })
+        require.NoError(t, err)
+
+        products, err := service.SearchProducts(ctx, contract.SearchProducts{
+            Query: "casesensitive",
+        })
+        require.NoError(t, err)
+        require.Len(t, products, 1)
+        require.Contains(t, products[0].ID, caseProductID)
+    })
 }
