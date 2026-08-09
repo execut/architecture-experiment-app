@@ -87,6 +87,8 @@ func eventName(payload interface{}) string {
 		return domain.EventTypeProductQuantityChanged
 	case domain.EventProductBlocked:
 		return domain.EventTypeProductBlocked
+	case domain.EventProductUnblocked:
+		return domain.EventTypeProductUnblocked
 	default:
 		return ""
 	}
@@ -341,6 +343,13 @@ func (r *ProductRepository) decodeEvent(eventType string, payload []byte, versio
 		return businessevents.NewEvent(version.Next(), event), nil
 	case domain.EventTypeProductBlocked:
 		var event domain.EventProductBlocked
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return businessevents.Event{}, err
+		}
+
+		return businessevents.NewEvent(version.Next(), event), nil
+	case domain.EventTypeProductUnblocked:
+		var event domain.EventProductUnblocked
 		if err := json.Unmarshal(payload, &event); err != nil {
 			return businessevents.Event{}, err
 		}

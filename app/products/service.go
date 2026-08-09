@@ -258,6 +258,27 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+	id, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	moderatorID, err := domain.NewUserID(params.ModeratorID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	product, err := s.repository.Load(ctx, id)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	product.Unblock(moderatorID)
+
+	if err := s.repository.Save(ctx, product); err != nil {
+		return s.mapper.Map(err)
+	}
+
 	return nil
 }
 
@@ -399,6 +420,10 @@ func mapHistoryRow(event businessevents.Event) contract.ProductHistoryRow {
 		row.Name = payload.Name.String()
 		row.ModeratorID = payload.ModeratorID.String()
 		row.Reason = payload.Reason
+	case domain.EventProductUnblocked:
+		row.Event = contract.EventProductUnblocked
+		row.Name = payload.Name.String()
+		row.ModeratorID = payload.ModeratorID.String()
 	}
 
 	return row

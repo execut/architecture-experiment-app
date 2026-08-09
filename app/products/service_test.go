@@ -955,6 +955,44 @@ func TestProductServiceBlockProduct(t *testing.T) {
 	})
 }
 
+func TestProductServiceUnblockProduct(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_unblock_product_then_not_blocked", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ToUnblock"})
+		require.NoError(t, err)
+
+		err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+		require.NoError(t, err)
+
+		err = application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+	})
+}
+
 func TestProductServiceAutoApprove(t *testing.T) {
 	t.Parallel()
 

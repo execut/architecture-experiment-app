@@ -155,6 +155,14 @@ func (p *Product) Block(moderatorID UserID, reason string) {
 	}))
 }
 
+// Unblock разблокирует товар и порождает событие разблокировки.
+func (p *Product) Unblock(moderatorID UserID) {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductUnblocked{
+		Name:        p.name,
+		ModeratorID: moderatorID,
+	}))
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -241,6 +249,8 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.quantity = payload.Quantity
 	case EventProductBlocked:
 		p.status = StatusBlocked
+	case EventProductUnblocked:
+		p.status = StatusPending
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)

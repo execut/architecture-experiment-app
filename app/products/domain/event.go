@@ -30,6 +30,9 @@ const EventTypeProductQuantityChanged = "product_quantity_changed"
 // EventTypeProductBlocked — тип события блокировки товара.
 const EventTypeProductBlocked = "product_blocked"
 
+// EventTypeProductUnblocked — тип события разблокировки товара.
+const EventTypeProductUnblocked = "product_unblocked"
+
 // EventProductCreated — бизнес-событие создания товара.
 type EventProductCreated struct {
 	Name     Name
@@ -92,4 +95,10 @@ type EventProductBlocked struct {
 	Name        Name
 	ModeratorID UserID
 	Reason      string
+}
+
+// EventProductUnblocked — бизнес-событие разблокировки товара.
+type EventProductUnblocked struct {
+	Name        Name
+	ModeratorID UserID
 }
