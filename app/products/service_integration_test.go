@@ -2,6 +2,9 @@ package products_test
 
 import (
     "context"
+    "errors"
+    "fmt"
+    "sync"
     "testing"
 
     "architecture-bricks/app"
@@ -59,6 +62,21 @@ func TestServiceCreateProduct_Lifecycle(t *testing.T) {
             Status: contract.ProductStatusPending,
         }, product)
     })
+
+    t.Run("update_name", func(t *testing.T) {
+        err = service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name)
+    })
 }
 
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
@@ -100,4 +118,77 @@ func TestServiceGetProduct_WhenProductNotFound_ThenErrProductNotFound(t *testing
     _, err = service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
 
     require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceUpdateProduct_WhenProductNotFound_ThenErrProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    err = service.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "Tea",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceUpdateProduct_WhenConcurrentUpdate_ThenConflict(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testhelper.TestProductName,
+    })
+    require.NoError(t, err)
+
+    const goroutines = 10
+    var wg sync.WaitGroup
+    var mu sync.Mutex
+    successCount := 0
+    conflictCount := 0
+
+    for i := range goroutines {
+        wg.Add(1)
+        go func(idx int) {
+            defer wg.Done()
+
+            err := service.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      fmt.Sprintf("Name-%d", idx),
+            })
+
+            mu.Lock()
+            switch {
+            case err == nil:
+                successCount++
+            case errors.Is(err, contract.ErrProductAlreadyChanged):
+                conflictCount++
+            default:
+                t.Error(err)
+            }
+            mu.Unlock()
+        }(i)
+    }
+
+    wg.Wait()
+
+    require.GreaterOrEqual(t, successCount, 1)
+    require.GreaterOrEqual(t, conflictCount, 1)
+    require.Equal(t, goroutines, successCount+conflictCount)
 }

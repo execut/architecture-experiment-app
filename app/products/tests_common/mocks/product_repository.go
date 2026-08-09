@@ -56,16 +56,31 @@ func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name
 }
 
 // Get mocks base method.
-func (m *MockProductRepository) Get(ctx context.Context, productID string) (contract.Product, error) {
+func (m *MockProductRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Get", ctx, productID)
 	ret0, _ := ret[0].(contract.Product)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // Get indicates an expected call of Get.
 func (mr *MockProductRepositoryMockRecorder) Get(ctx, productID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockProductRepository)(nil).Get), ctx, productID)
+}
+
+// UpdateName mocks base method.
+func (m *MockProductRepository) UpdateName(ctx context.Context, productID, newName string, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, newName, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateName indicates an expected call of UpdateName.
+func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version)
 }

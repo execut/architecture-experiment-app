@@ -120,7 +120,7 @@ func TestServiceGetProduct_WhenValidParams_ThenRepositoryGetCalled(t *testing.T)
         ID:     productID,
         Name:   testhelper.TestProductName,
         Status: contract.ProductStatusPending,
-    }, nil)
+    }, 1, nil)
 
     product, err := service.GetProduct(context.Background(), contract.GetProduct{ProductID: productID})
 
@@ -128,6 +128,118 @@ func TestServiceGetProduct_WhenValidParams_ThenRepositoryGetCalled(t *testing.T)
     require.Equal(t, productID, product.ID)
     require.Equal(t, testhelper.TestProductName, product.Name)
     require.Equal(t, contract.ProductStatusPending, product.Status)
+}
+
+func TestServiceUpdateProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: "not-a-uuid",
+        UserID:    uuid.NewString(),
+        Name:      "Tea",
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestServiceUpdateProduct_WhenNameEmpty_ThenErrProductNameRequired(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNameRequired)
+}
+
+func TestServiceUpdateProduct_WhenRepositoryGetNotFound_ThenErrProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "Tea",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceUpdateProduct_WhenNameNotChanged_ThenErrProductNameNotChanged(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      testhelper.TestProductName,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+}
+
+func TestServiceUpdateProduct_WhenValidParams_ThenRepositoryUpdateNameCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().UpdateName(gomock.Any(), productID, "Tea", 1).Return(nil)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Tea",
+    })
+
+    require.NoError(t, err)
 }
 
 func TestServiceCreateProduct_WhenRepositoryError_ThenPropagated(t *testing.T) {

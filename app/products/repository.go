@@ -43,20 +43,38 @@ func (r *productRepository) Create(ctx context.Context, productID, userID, name 
     return nil
 }
 
-func (r *productRepository) Get(ctx context.Context, productID string) (contract.Product, error) {
+func (r *productRepository) Get(ctx context.Context, productID string) (contract.Product, int, error) {
     var product contract.Product
+    var version int
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, version FROM product WHERE id = $1`,
         productID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
-            return contract.Product{}, contract.ErrProductNotFound
+            return contract.Product{}, 0, contract.ErrProductNotFound
         }
 
-        return contract.Product{}, err
+        return contract.Product{}, 0, err
     }
 
-    return product, nil
+    return product, version, nil
+}
+
+func (r *productRepository) UpdateName(ctx context.Context, productID, newName string, version int) error {
+    result, err := r.pool.Exec(ctx,
+        `UPDATE product SET name = $1, version = version + 1, updated_at = NOW()
+         WHERE id = $2 AND version = $3`,
+        newName, productID, version,
+    )
+    if err != nil {
+        return err
+    }
+
+    if result.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
 }

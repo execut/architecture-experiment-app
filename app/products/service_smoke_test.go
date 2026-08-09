@@ -32,7 +32,6 @@ func TestServiceSmoke_StubMethods(t *testing.T) {
     ctx := context.Background()
     id := uuid.NewString()
 
-    require.NoError(t, service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: id, Name: "Tea"}))
     require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, Price: 10}))
     require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, Quantity: 5}))
     require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: id}))

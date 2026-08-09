@@ -12,7 +12,8 @@ var _ contract.Application = (*Service)(nil)
 
 type ProductRepository interface {
     Create(ctx context.Context, productID, userID, name string, version int) error
-    Get(ctx context.Context, productID string) (contract.Product, error)
+    Get(ctx context.Context, productID string) (contract.Product, int, error)
+    UpdateName(ctx context.Context, productID, newName string, version int) error
 }
 
 type Service struct {
@@ -63,7 +64,28 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
-    return nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    product, version, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    if product.Name == params.Name {
+        return contract.ErrProductNameNotChanged
+    }
+
+    return s.productRepository.UpdateName(ctx, params.ProductID, params.Name, version)
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
@@ -103,7 +125,12 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, contract.ErrInvalidProductID
     }
 
-    return s.productRepository.Get(ctx, params.ProductID)
+    product, _, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return contract.Product{}, err
+    }
+
+    return product, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
