@@ -811,6 +811,27 @@ func TestCreateProductNameTooLong(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrProductNameTooLong)
 }
 
+func TestCreateProductWithDescription(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "Described",
+        Description: "Freshly brewed coffee beans",
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, "Freshly brewed coffee beans", product.Description)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

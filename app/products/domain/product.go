@@ -49,6 +49,7 @@ type Product struct {
     userID          UserID
     name            string
     category        string
+    description     string
     price           uint64
     quantity        uint64
     status          ProductStatus
@@ -57,7 +58,7 @@ type Product struct {
     version         int
 }
 
-func NewProduct(id ProductID, userID UserID, name string, category string, price uint64, quantity uint64, requirePriceQuantity bool) (*Product, error) {
+func NewProduct(id ProductID, userID UserID, name string, category string, description string, price uint64, quantity uint64, requirePriceQuantity bool) (*Product, error) {
     name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
@@ -75,14 +76,15 @@ func NewProduct(id ProductID, userID UserID, name string, category string, price
     }
 
     return &Product{
-        id:       id,
-        userID:   userID,
-        name:     name,
-        category: category,
-        price:    price,
-        quantity: quantity,
-        status:   ProductStatusPending,
-        version:  0,
+        id:          id,
+        userID:      userID,
+        name:        name,
+        category:    category,
+        description: description,
+        price:       price,
+        quantity:    quantity,
+        status:      ProductStatusPending,
+        version:     0,
     }, nil
 }
 
@@ -93,12 +95,13 @@ func normalizeName(name string) string {
 
 // LoadProduct восстанавливает Product из сохранённых данных без валидации.
 // Используется репозиторием для реконструкции доменного объекта из строки БД.
-func LoadProduct(id ProductID, userID UserID, name string, category string, price uint64, quantity uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int) *Product {
+func LoadProduct(id ProductID, userID UserID, name string, category string, description string, price uint64, quantity uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int) *Product {
     return &Product{
         id:              id,
         userID:          userID,
         name:            name,
         category:        category,
+        description:     description,
         price:           price,
         quantity:        quantity,
         status:          status,
@@ -122,6 +125,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Category() string {
     return p.category
+}
+
+func (p *Product) Description() string {
+    return p.description
 }
 
 func (p *Product) Price() uint64 {
