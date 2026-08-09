@@ -126,6 +126,19 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 	return nil
 }
 
+// Block блокирует товар. Если id модератора некорректен, возвращает ошибку.
+func (p *Product) Block(moderatorID string) error {
+	if _, err := uuid.Parse(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductBlocked{
+		ModeratorID: moderatorID,
+	}))
+
+	return nil
+}
+
 func (p *Product) Status() string {
 	return p.status
 }
@@ -266,6 +279,8 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.price = payload.Price
 	case ProductQuantityChanged:
 		p.quantity = payload.Quantity
+	case ProductBlocked:
+		p.status = "blocked"
 	}
 }
 

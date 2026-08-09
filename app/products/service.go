@@ -209,7 +209,22 @@ func (s *Service) RestoreProduct(ctx context.Context, params contract.RestorePro
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {
-	return nil
+	product, err := domain.NewProduct(params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	err = s.repo.Load(ctx, product)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	err = product.Block(params.ModeratorID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	return s.mapper.Map(s.repo.Save(ctx, product))
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
