@@ -422,6 +422,29 @@ func TestServiceUpdateProduct_WhenRejectedProductEdited_ThenResetToPending(t *te
     require.NoError(t, err)
 }
 
+func TestServiceRejectedProducts_ThenRepositoryListByStatusCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusRejected).Return([]contract.Product{
+        {ID: productID, Name: "Rejected", Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator},
+    }, nil)
+
+    productsList, err := service.RejectedProducts(context.Background(), contract.RejectedProducts{})
+
+    require.NoError(t, err)
+    require.Len(t, productsList, 1)
+    require.Equal(t, productID, productsList[0].ID)
+    require.Equal(t, contract.ProductStatusRejected, productsList[0].Status)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

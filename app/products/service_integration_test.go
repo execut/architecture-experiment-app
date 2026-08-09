@@ -401,6 +401,47 @@ func TestServiceNormalizeName_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceRejectedProducts_WhenMixedStatuses_ThenOnlyRejectedReturned(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    rejectedProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{rejectedProductID, approvedProductID} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    for _, id := range []string{rejectedProductID, approvedProductID} {
+        require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: id,
+            UserID:    userID,
+            Name:      "List",
+        }))
+    }
+
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   rejectedProductID,
+        ModeratorID: moderatorID,
+    }))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   approvedProductID,
+        ModeratorID: moderatorID,
+    }))
+
+    products, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: rejectedProductID, Name: "List", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+    require.NotContains(t, products, contract.Product{ID: approvedProductID, Name: "List", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
