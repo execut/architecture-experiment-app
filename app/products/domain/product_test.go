@@ -61,7 +61,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("approve", func(t *testing.T) {
-        err := product.Approve("moderator-1")
+        err := product.Approve("moderator-1", "")
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -69,7 +69,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("approve_again", func(t *testing.T) {
-        err := product.Approve("moderator-1")
+        err := product.Approve("moderator-1", "")
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
     })
@@ -130,7 +130,7 @@ func TestProductRenameResetsModeration(t *testing.T) {
         product, err := domain.NewProduct(productID, userID, "Old")
         require.NoError(t, err)
 
-        err = product.Approve("moderator-1")
+        err = product.Approve("moderator-1", "")
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status())
 
@@ -199,6 +199,47 @@ func TestProductNameNormalization(t *testing.T) {
 
         require.NoError(t, err)
         require.Equal(t, "Green Tea", product.Name())
+    })
+}
+
+func TestProductApproveCustomReason(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_approve_with_custom_reason_then_reason_saved", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.Approve("moderator-1", "All looks good")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReason("All looks good"), product.ApproveReason())
+    })
+
+    t.Run("when_approve_without_reason_then_default_reason_used", func(t *testing.T) {
+        t.Parallel()
+
+        productID, err := domain.NewProductID(uuid.NewString())
+        require.NoError(t, err)
+
+        userID, err := domain.NewUserID(uuid.NewString())
+        require.NoError(t, err)
+
+        product, err := domain.NewProduct(productID, userID, "Coffee")
+        require.NoError(t, err)
+
+        err = product.Approve("moderator-1", "")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
     })
 }
 

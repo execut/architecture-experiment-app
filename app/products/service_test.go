@@ -353,6 +353,35 @@ func TestListProductsByStatus(t *testing.T) {
     require.NotContains(t, approvedProducts, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
 }
 
+func TestApproveProductCustomReason(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "CustomApprove",
+    })
+    require.NoError(t, err)
+
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      "All looks good",
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusApproved, product.Status)
+    require.Equal(t, contract.ProductApproveReason("All looks good"), product.ApproveReason)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

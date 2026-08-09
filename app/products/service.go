@@ -124,7 +124,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return s.mapper.Map(err)
     }
 
-    err = product.Approve(params.ModeratorID)
+    err = product.Approve(params.ModeratorID, params.Reason)
     if err != nil {
         return s.mapper.Map(err)
     }
@@ -135,7 +135,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
             Event:         string(contract.EventProductApproved),
             Name:          product.Name(),
             ModeratorID:   params.ModeratorID,
-            ApproveReason: string(domain.ProductApproveReasonModerator),
+            ApproveReason: string(product.ApproveReason()),
         },
     }
 
