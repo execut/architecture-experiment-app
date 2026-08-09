@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"architecture-bricks/app/products/domain"
@@ -53,6 +54,14 @@ func TestName(t *testing.T) {
 		_, err := domain.NewName("   ")
 
 		require.ErrorIs(t, err, domain.ErrProductNameRequired)
+	})
+
+	t.Run("when_too_long_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := domain.NewName("A" + strings.Repeat("x", 200))
+
+		require.ErrorIs(t, err, domain.ErrProductNameTooLong)
 	})
 
 	t.Run("when_marshal_then_json_string", func(t *testing.T) {

@@ -7,6 +7,9 @@ import (
 )
 
 var ErrProductNameRequired = errors.New("product name is required")
+var ErrProductNameTooLong = errors.New("product name too long")
+
+const maxNameLength = 200
 
 // Name — VO названия товара.
 type Name struct {
@@ -17,6 +20,9 @@ func NewName(value string) (Name, error) {
 	normalized := strings.Join(strings.Fields(value), " ")
 	if normalized == "" {
 		return Name{}, ErrProductNameRequired
+	}
+	if len([]rune(normalized)) > maxNameLength {
+		return Name{}, ErrProductNameTooLong
 	}
 
 	return Name{value: normalized}, nil
