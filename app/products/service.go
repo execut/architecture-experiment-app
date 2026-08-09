@@ -1384,7 +1384,74 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
         return contract.ModerationStats{}, err
     }
 
+    byModerator, err := s.moderationByModerator(ctx, params)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    stats.ByModerator = byModerator
+
     return stats, nil
+}
+
+func (s *Service) moderationByModerator(ctx context.Context, params contract.ModerationStatistics) ([]contract.ModeratorStat, error) {
+    query := `
+        SELECT payload->>'moderator_id' AS moderator_id, event, COUNT(*)
+        FROM event
+        WHERE event IN ('product_approved', 'product_rejected')
+          AND payload->>'moderator_id' IS NOT NULL
+    `
+    args := make([]any, 0)
+
+    if params.DateFrom != "" {
+        query += fmt.Sprintf(" AND created_at >= $%d::date", len(args)+1)
+        args = append(args, params.DateFrom)
+    }
+    if params.DateTo != "" {
+        query += fmt.Sprintf(" AND created_at <= $%d::date", len(args)+1)
+        args = append(args, params.DateTo)
+    }
+
+    query += " GROUP BY payload->>'moderator_id', event"
+
+    rows, err := s.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    byModerator := make(map[string]*contract.ModeratorStat)
+    for rows.Next() {
+        var moderatorID string
+        var event string
+        var count uint64
+        if err := rows.Scan(&moderatorID, &event, &count); err != nil {
+            return nil, err
+        }
+
+        stat, ok := byModerator[moderatorID]
+        if !ok {
+            stat = &contract.ModeratorStat{ModeratorID: moderatorID}
+            byModerator[moderatorID] = stat
+        }
+
+        switch contract.ProductEvent(event) {
+        case contract.EventProductApproved:
+            stat.TotalApproved += count
+        case contract.EventProductRejected:
+            stat.TotalRejected += count
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    result := make([]contract.ModeratorStat, 0, len(byModerator))
+    for _, stat := range byModerator {
+        result = append(result, *stat)
+    }
+
+    return result, nil
 }
 
 func parseUUID(value string, err error) (string, error) {

@@ -1810,6 +1810,54 @@ func TestProductDeleteWithReason(t *testing.T) {
     })
 }
 
+func TestProductModerationStatisticsByModerator(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("setup", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "StatsByMod"})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+    })
+
+    t.Run("by_moderator_breakdown", func(t *testing.T) {
+        stats, err := svc.ModerationStatistics(ctx, contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, stats.ByModerator)
+        found := false
+        for _, m := range stats.ByModerator {
+            if m.ModeratorID == moderatorID {
+                require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+                found = true
+            }
+        }
+        require.True(t, found)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
