@@ -133,11 +133,18 @@ func (r *productRepository) Get(ctx context.Context, productID string) (contract
     return product, version, nil
 }
 
-func (r *productRepository) UpdateName(ctx context.Context, productID, newName string, version int) error {
+func (r *productRepository) UpdateName(
+    ctx context.Context,
+    productID, newName string,
+    version int,
+    newStatus contract.ProductStatus,
+) error {
     result, err := r.pool.Exec(ctx,
-        `UPDATE product SET name = $1, version = version + 1, updated_at = NOW()
-         WHERE id = $2 AND version = $3`,
-        newName, productID, version,
+        `UPDATE product SET name = $1, status = $2,
+            approve_reason = CASE WHEN $2 = $3 THEN NULL ELSE approve_reason END,
+            version = version + 1, updated_at = NOW()
+         WHERE id = $4 AND version = $5`,
+        newName, newStatus, contract.ProductStatusPending, productID, version,
     )
     if err != nil {
         return err

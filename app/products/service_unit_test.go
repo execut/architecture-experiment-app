@@ -233,7 +233,7 @@ func TestServiceUpdateProduct_WhenValidParams_ThenRepositoryUpdateNameCalled(t *
         Name:   testhelper.TestProductName,
         Status: contract.ProductStatusPending,
     }, 1, nil)
-    repository.EXPECT().UpdateName(gomock.Any(), productID, "Tea", 1).Return(nil)
+    repository.EXPECT().UpdateName(gomock.Any(), productID, "Tea", 1, contract.ProductStatusPending).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
 
     err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -360,6 +360,36 @@ func TestServiceRejectProduct_WhenAlreadyRejected_ThenErrProductAlreadyRejected(
     })
 
     require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+}
+
+func TestServiceUpdateProduct_WhenApprovedProductEdited_ThenResetToPending(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:            productID,
+        Name:          "Old approved",
+        Status:        contract.ProductStatusApproved,
+        ApproveReason: contract.ProductApproveReasonModerator,
+    }, 1, nil)
+    repository.EXPECT().UpdateName(gomock.Any(), productID, "New approved", 1,
+        contract.ProductStatusPending).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "New approved",
+    })
+
+    require.NoError(t, err)
 }
 
 func TestServiceCreateProduct_WhenAutoApproveName_ThenRepositoryCreateApprovedAndAutoEvent(t *testing.T) {

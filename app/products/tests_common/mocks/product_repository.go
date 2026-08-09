@@ -129,15 +129,15 @@ func (mr *MockProductRepositoryMockRecorder) SaveEvent(ctx, entryID, eventType, 
 }
 
 // UpdateName mocks base method.
-func (m *MockProductRepository) UpdateName(ctx context.Context, productID, newName string, version int) error {
+func (m *MockProductRepository) UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, newName, version)
+	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, newName, version, newStatus)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // UpdateName indicates an expected call of UpdateName.
-func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName, version any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName, version, newStatus any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version, newStatus)
 }
