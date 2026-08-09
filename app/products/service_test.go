@@ -291,6 +291,36 @@ func TestProductServiceApproveCustomReason(t *testing.T) {
     require.Equal(t, contract.ProductApproveReason("All looks good"), product.ApproveReason)
 }
 
+func TestProductServiceRejectCustomReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "CustomReject"})
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Wrong category",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusRejected, product.Status)
+    require.Equal(t, contract.ProductRejectionReason("Wrong category"), product.RejectionReason)
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 
