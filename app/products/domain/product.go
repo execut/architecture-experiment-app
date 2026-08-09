@@ -43,24 +43,26 @@ type Product struct {
     id              ProductID
     userID          UserID
     name            string
+    category        string
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
     version         int
 }
 
-func NewProduct(id ProductID, userID UserID, name string) (*Product, error) {
+func NewProduct(id ProductID, userID UserID, name string, category string) (*Product, error) {
     name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
     }
 
     return &Product{
-        id:      id,
-        userID:  userID,
-        name:    name,
-        status:  ProductStatusPending,
-        version: 0,
+        id:       id,
+        userID:   userID,
+        name:     name,
+        category: category,
+        status:   ProductStatusPending,
+        version:  0,
     }, nil
 }
 
@@ -71,11 +73,12 @@ func normalizeName(name string) string {
 
 // LoadProduct восстанавливает Product из сохранённых данных без валидации.
 // Используется репозиторием для реконструкции доменного объекта из строки БД.
-func LoadProduct(id ProductID, userID UserID, name string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int) *Product {
+func LoadProduct(id ProductID, userID UserID, name string, category string, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int) *Product {
     return &Product{
         id:              id,
         userID:          userID,
         name:            name,
+        category:        category,
         status:          status,
         approveReason:   approveReason,
         rejectionReason: rejectionReason,
@@ -93,6 +96,10 @@ func (p *Product) UserID() UserID {
 
 func (p *Product) Name() string {
     return p.name
+}
+
+func (p *Product) Category() string {
+    return p.category
 }
 
 func (p *Product) Status() ProductStatus {
