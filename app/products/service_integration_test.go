@@ -1458,6 +1458,57 @@ func TestProductCreateWithDescription(t *testing.T) {
     })
 }
 
+func TestProductExtendedUpdate(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    newCategory := "Food"
+    newPrice := uint64(2500)
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "ExtendedUpdate",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("update_extended_fields", func(t *testing.T) {
+        err := svc.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID:   productID,
+            UserID:      userID,
+            Name:        "Updated",
+            NewCategory: &newCategory,
+            NewPrice:    &newPrice,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Updated", product.Name)
+        require.Equal(t, "Food", product.Category)
+        require.Equal(t, uint64(2500), product.Price)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

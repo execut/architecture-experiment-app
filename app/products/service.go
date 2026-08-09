@@ -199,8 +199,12 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     newName := NormalizeName(params.Name)
 
-    if existingName == newName {
-        return contract.ErrProductNameNotChanged
+    nameChanged := false
+    if params.Name != "" {
+        if existingName == newName {
+            return contract.ErrProductNameNotChanged
+        }
+        nameChanged = true
     }
 
     tx, err := s.pool.Begin(ctx)
@@ -215,25 +219,55 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         }
     }()
 
-    var updateStmt string
-    var updateArgs []any
-    if existingStatus == string(contract.ProductStatusApproved) || existingStatus == string(contract.ProductStatusRejected) {
-        updateStmt = `
-            UPDATE product
-            SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1
-            WHERE id = $3 AND version = $4
-        `
-        updateArgs = []any{newName, string(contract.ProductStatusPending), parsedProductID, existingVersion}
-    } else {
-        updateStmt = `
-            UPDATE product
-            SET name = $1, version = version + 1
-            WHERE id = $2 AND version = $3
-        `
-        updateArgs = []any{newName, parsedProductID, existingVersion}
+    sets := make([]string, 0)
+    args := make([]any, 0)
+
+    if nameChanged {
+        sets = append(sets, fmt.Sprintf("name = $%d", len(args)+1))
+        args = append(args, newName)
+
+        if existingStatus == string(contract.ProductStatusApproved) || existingStatus == string(contract.ProductStatusRejected) {
+            sets = append(sets, fmt.Sprintf("status = $%d", len(args)+1))
+            args = append(args, string(contract.ProductStatusPending))
+            sets = append(sets, "approve_reason = NULL")
+            sets = append(sets, "rejection_reason = NULL")
+        }
     }
 
-    tag, err := tx.Exec(ctx, updateStmt, updateArgs...)
+    priceChanged := false
+    if params.NewPrice != nil {
+        priceChanged = true
+        sets = append(sets, fmt.Sprintf("price = $%d", len(args)+1))
+        args = append(args, *params.NewPrice)
+    }
+
+    quantityChanged := false
+    if params.NewQuantity != nil {
+        quantityChanged = true
+        sets = append(sets, fmt.Sprintf("quantity = $%d", len(args)+1))
+        args = append(args, *params.NewQuantity)
+    }
+
+    if params.NewCategory != nil {
+        sets = append(sets, fmt.Sprintf("category = $%d", len(args)+1))
+        args = append(args, *params.NewCategory)
+    }
+
+    if params.NewDescription != nil {
+        sets = append(sets, fmt.Sprintf("description = $%d", len(args)+1))
+        args = append(args, *params.NewDescription)
+    }
+
+    sets = append(sets, "version = version + 1")
+
+    whereID := fmt.Sprintf("id = $%d", len(args)+1)
+    args = append(args, parsedProductID)
+    whereVersion := fmt.Sprintf("version = $%d", len(args)+1)
+    args = append(args, existingVersion)
+
+    updateStmt := "UPDATE product SET " + strings.Join(sets, ", ") + " WHERE " + whereID + " AND " + whereVersion
+
+    tag, err := tx.Exec(ctx, updateStmt, args...)
     if err != nil {
         return err
     }
@@ -241,17 +275,49 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductAlreadyChanged
     }
 
-    updatedPayload, err := json.Marshal(map[string]string{"name": newName})
-    if err != nil {
-        return err
+    if nameChanged {
+        updatedPayload, err := json.Marshal(map[string]string{"name": newName})
+        if err != nil {
+            return err
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4::jsonb)
+        `, uuid.NewString(), parsedProductID, contract.EventProductUpdated, string(updatedPayload))
+        if err != nil {
+            return err
+        }
     }
 
-    _, err = tx.Exec(ctx, `
-        INSERT INTO event (id, entry_id, event, payload)
-        VALUES ($1, $2, $3, $4::jsonb)
-    `, uuid.NewString(), parsedProductID, contract.EventProductUpdated, string(updatedPayload))
-    if err != nil {
-        return err
+    if priceChanged {
+        payload, err := json.Marshal(map[string]uint64{"price": *params.NewPrice})
+        if err != nil {
+            return err
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4::jsonb)
+        `, uuid.NewString(), parsedProductID, contract.EventProductPriceChanged, string(payload))
+        if err != nil {
+            return err
+        }
+    }
+
+    if quantityChanged {
+        payload, err := json.Marshal(map[string]uint64{"quantity": *params.NewQuantity})
+        if err != nil {
+            return err
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4::jsonb)
+        `, uuid.NewString(), parsedProductID, contract.EventProductQuantityChanged, string(payload))
+        if err != nil {
+            return err
+        }
     }
 
     if err := tx.Commit(ctx); err != nil {
