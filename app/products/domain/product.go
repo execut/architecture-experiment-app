@@ -69,10 +69,16 @@ func (p *Product) AutoApproveIfEligible() {
 	}))
 }
 
-func (p *Product) Delete() {
+func (p *Product) Delete() error {
+	if p.status == ProductStatusDeleted {
+		return ErrProductAlreadyDeleted
+	}
+
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductDeletedPayload{
 		User: p.user.Value(),
 	}))
+
+	return nil
 }
 
 func (p *Product) Approve(moderator Moderator) error {

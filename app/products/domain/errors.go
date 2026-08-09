@@ -12,4 +12,5 @@ var (
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
+	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )

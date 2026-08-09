@@ -191,7 +191,13 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 		return err
 	}
 
-	product.Delete()
+	if err = product.Delete(); err != nil {
+		if errors.Is(err, domain.ErrProductAlreadyDeleted) {
+			return contract.ErrProductAlreadyDeleted
+		}
+
+		return err
+	}
 
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyChanged) {

@@ -78,7 +78,8 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("delete", func(t *testing.T) {
-		product.Delete()
+		err := product.Delete()
+		require.NoError(t, err)
 
 		require.Equal(t, domain.ProductStatusDeleted, product.Status())
 		require.Len(t, product.EventList(), 7)
@@ -88,6 +89,26 @@ func TestProductLifecycle(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())
 	})
+}
+
+func TestProductDeleteWhenAlreadyDeletedThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user))
+	product.CleanEventList()
+	require.NoError(t, product.Delete())
+	product.CleanEventList()
+
+	err = product.Delete()
+	require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
+	require.Empty(t, product.EventList())
 }
 
 func TestProductRenameWhenNameNotChangedThenError(t *testing.T) {
