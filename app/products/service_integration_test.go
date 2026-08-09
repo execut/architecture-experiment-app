@@ -1603,6 +1603,47 @@ func TestServiceProductHistoryDateRange_Lifecycle(t *testing.T) {
     require.Empty(t, history)
 }
 
+func TestServiceCreateProductIdempotency_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    t.Run("create_with_idempotency_key", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:      productID,
+            UserID:         userID,
+            Name:           "Idempotent",
+            IdempotencyKey: "key-42",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("repeat_with_same_key_no_duplicate", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:      productID,
+            UserID:         userID,
+            Name:           "Idempotent",
+            IdempotencyKey: "key-42",
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, "Idempotent", product.Name)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

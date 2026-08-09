@@ -29,20 +29,34 @@ func newProductRepository(ctx context.Context, databaseURL string) (*productRepo
 
 func (r *productRepository) Create(
     ctx context.Context,
-    productID, userID, name, category, description string,
+    productID, userID, name, category, description, idempotencyKey string,
     price, quantity uint64,
     version int,
     status contract.ProductStatus,
     approveReason contract.ProductApproveReason,
 ) error {
     _, err := r.pool.Exec(ctx,
-        `INSERT INTO product (id, user_id, name, category, description, price, quantity, status, approve_reason, version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NOW())`,
-        productID, userID, name, category, description, price, quantity, status, approveReason, version,
+        `INSERT INTO product (id, user_id, name, category, description, idempotency_key,
+            price, quantity, status, approve_reason, version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''),
+            $7, $8, $9, NULLIF($10, ''), $11, NOW())`,
+        productID, userID, name, category, description, idempotencyKey,
+        price, quantity, status, approveReason, version,
     )
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+            if idempotencyKey != "" {
+                var existingKey string
+
+                if qErr := r.pool.QueryRow(ctx,
+                    `SELECT COALESCE(idempotency_key, '') FROM product WHERE id = $1`,
+                    productID,
+                ).Scan(&existingKey); qErr == nil && existingKey == idempotencyKey {
+                    return nil
+                }
+            }
+
             return contract.ErrProductAlreadyExists
         }
 
