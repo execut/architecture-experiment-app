@@ -1329,6 +1329,31 @@ func TestServiceProductHistory_WhenEventTypeFilter_ThenRepositoryListEventsWithT
     require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
 
+func TestServiceBlockProduct_WhenProductDeleted_ThenErrProductAlreadyDeleted(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusDeleted,
+    }, 1, nil)
+
+    err = service.BlockProduct(context.Background(), contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

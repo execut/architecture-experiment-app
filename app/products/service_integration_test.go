@@ -1368,14 +1368,14 @@ func TestServiceSearchProductsInDescription_Lifecycle(t *testing.T) {
     })
 
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
-        ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description",
+        ProductID: pid, UserID: userID, Name: "SearchDesc1", Description: "UniqSearchXYZ unique",
     }))
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
-        ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description",
+        ProductID: otherPid, UserID: userID, Name: "OtherProduct1", Description: "Some other description",
     }))
 
     products, err := service.SearchProducts(ctx, contract.SearchProducts{
-        Query:    "unique",
+        Query:    "uniqsearchxyz",
         SearchIn: "description",
     })
 
