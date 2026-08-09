@@ -1219,12 +1219,21 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         return nil, err
     }
 
-    rows, err := s.pool.Query(ctx, `
+    query := `
         SELECT id::text, event, payload
         FROM event
         WHERE entry_id = $1
-        ORDER BY created_at
-    `, parsedProductID)
+    `
+    args := []any{parsedProductID}
+
+    if params.EventType != "" {
+        query += fmt.Sprintf(" AND event = $%d", len(args)+1)
+        args = append(args, string(params.EventType))
+    }
+
+    query += " ORDER BY created_at"
+
+    rows, err := s.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
