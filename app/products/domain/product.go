@@ -132,6 +132,10 @@ func (p *Product) Unblock(moderator Moderator) {
 }
 
 func (p *Product) Approve(moderator Moderator, reason string) error {
+	if p.user.Value() == moderator.Value() {
+		return ErrSelfModeration
+	}
+
 	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
 	}

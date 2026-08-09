@@ -248,6 +248,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 			return contract.ErrProductAlreadyApproved
 		}
 
+		if errors.Is(err, domain.ErrSelfModeration) {
+			return contract.ErrSelfModeration
+		}
+
 		return err
 	}
 

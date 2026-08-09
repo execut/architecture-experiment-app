@@ -319,3 +319,26 @@ func TestProductRejectWithCustomReason(t *testing.T) {
 	require.Equal(t, domain.ProductStatusRejected, product.Status())
 	require.Equal(t, domain.ProductRejectionReason("Wrong category"), product.RejectionReason())
 }
+
+func TestProductApproveOwnProductThenError(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.NewString()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(userID)
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(userID)
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(0), domain.NewProductQuantity(0), domain.NewProductDescription("")))
+	product.CleanEventList()
+
+	err = product.Approve(moderator, "")
+	require.ErrorIs(t, err, domain.ErrSelfModeration)
+	require.Empty(t, product.EventList())
+}
