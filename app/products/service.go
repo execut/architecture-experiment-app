@@ -199,7 +199,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     var updateStmt string
     var updateArgs []any
-    if existingStatus == string(contract.ProductStatusApproved) {
+    if existingStatus == string(contract.ProductStatusApproved) || existingStatus == string(contract.ProductStatusRejected) {
         updateStmt = `
             UPDATE product
             SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1

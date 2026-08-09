@@ -295,6 +295,67 @@ func TestProductReModerationLifecycle(t *testing.T) {
     })
 }
 
+func TestProductRejectedToPendingLifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    productName := "Old rejected"
+    updatedName := "New rejected"
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      productName,
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("reject", func(t *testing.T) {
+        err := svc.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+    })
+
+    t.Run("update_returns_to_pending", func(t *testing.T) {
+        err := svc.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      updatedName,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.RejectionReason)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
