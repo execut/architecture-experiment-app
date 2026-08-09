@@ -339,7 +339,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	products, err := s.repository.List(ctx, domain.Status(params.Status), domain.Category(params.Category), params.PriceFrom, params.PriceTo)
+	products, err := s.repository.List(ctx, domain.Status(params.Status), domain.Category(params.Category), params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

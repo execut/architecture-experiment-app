@@ -179,20 +179,20 @@ func (r *ProductRepository) Load(ctx context.Context, id domain.ProductID) (*dom
 
 // Pending возвращает товары, ожидающие модерации.
 func (r *ProductRepository) Pending(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusPending, "", 0, 0)
+	return r.listByStatus(ctx, domain.StatusPending, "", 0, 0, "", "")
 }
 
 // Rejected возвращает отклонённые товары.
 func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, domain.StatusRejected, "", 0, 0)
+	return r.listByStatus(ctx, domain.StatusRejected, "", 0, 0, "", "")
 }
 
-// List возвращает товары, опционально отфильтрованные по статусу, категории и диапазону цен.
-func (r *ProductRepository) List(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
-	return r.listByStatus(ctx, status, category, priceFrom, priceTo)
+// List возвращает товары, опционально отфильтрованные и отсортированные.
+func (r *ProductRepository) List(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, status, category, priceFrom, priceTo, sortBy, sortOrder)
 }
 
-func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
+func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status, category domain.Category, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
 	query := `SELECT id FROM product`
 	var conditions []string
 	var args []interface{}
@@ -221,7 +221,17 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Stat
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " ORDER BY created_at ASC, id ASC"
+	orderBy := "created_at ASC, id ASC"
+	switch sortBy {
+	case "price":
+		direction := "ASC"
+		if strings.EqualFold(sortOrder, "desc") {
+			direction = "DESC"
+		}
+		orderBy = "price " + direction + ", id ASC"
+	}
+
+	query += " ORDER BY " + orderBy
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
