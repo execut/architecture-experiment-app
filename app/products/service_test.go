@@ -818,12 +818,18 @@ func TestServiceProductBlock(t *testing.T) {
     err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ToBlock"})
     require.NoError(t, err)
 
-    err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID})
+    err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Violates policy"})
     require.NoError(t, err)
 
     product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
     require.NoError(t, err)
     require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Len(t, history, 2)
+    require.Equal(t, contract.EventProductBlocked, history[1].Event)
+    require.Equal(t, "Violates policy", history[1].Reason)
 
     err = application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID, ModeratorID: moderatorID})
     require.NoError(t, err)

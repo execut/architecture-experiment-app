@@ -169,6 +169,7 @@ func (r *ProductRepository) LoadEvents(ctx context.Context, productID string, ev
             ModeratorID:     payload["moderator_id"],
             Quantity:        quantity,
             Price:           price,
+            Reason:          payload["reason"],
         })
     }
 

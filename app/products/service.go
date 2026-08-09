@@ -301,6 +301,12 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return mapError(err)
     }
 
+    if err := s.productRepo.AddEvent(ctx, product.ID, domain.EventProductBlocked, map[string]string{
+        "reason": params.Reason,
+    }); err != nil {
+        return err
+    }
+
     return nil
 }
 
@@ -393,6 +399,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason: contract.ProductRejectionReason(event.RejectionReason),
             Quantity:        event.Quantity,
             Price:           event.Price,
+            Reason:          event.Reason,
         }
 
         if event.Event != domain.EventProductQuantityChanged && event.Event != domain.EventProductPriceChanged {

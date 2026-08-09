@@ -10,6 +10,7 @@ const (
     EventProductAutoApproved     ProductEventType = "product_auto_approved"
     EventProductQuantityChanged  ProductEventType = "product_quantity_changed"
     EventProductPriceChanged     ProductEventType = "product_price_changed"
+    EventProductBlocked          ProductEventType = "product_blocked"
 )
 
 type ProductEvent struct {
@@ -21,4 +22,5 @@ type ProductEvent struct {
     ModeratorID     string
     Quantity        uint64
     Price           uint64
+    Reason          string
 }
