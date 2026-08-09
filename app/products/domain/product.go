@@ -125,6 +125,7 @@ func (p *Product) UpdateName(name string) error {
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductApproved{
+        Name:          p.name,
         ModeratorID:   moderatorID,
         ApproveReason: reason,
     }))
@@ -135,6 +136,7 @@ func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error
 // Reject — отклонение товара модератором с указанной причиной.
 func (p *Product) Reject(moderatorID UserID, reason ProductRejectionReason) error {
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductRejected{
+        Name:            p.name,
         ModeratorID:     moderatorID,
         RejectionReason: reason,
     }))

@@ -4,9 +4,12 @@ import "context"
 
 // ProductHistoryRow — строка истории товара.
 type ProductHistoryRow struct {
-    Event         string
-    Name          string
-    ApproveReason ProductApproveReason
+    ID              string
+    Event           string
+    ModeratorID     string
+    Name            string
+    ApproveReason   ProductApproveReason
+    RejectionReason ProductRejectionReason
 }
 
 // ProductRepository — интерфейс репозитория агрегата Product.

@@ -141,7 +141,7 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
 
 func (r *ProductRepository) History(ctx context.Context, id domain.ProductID) ([]domain.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT event, payload
+        SELECT id, event, payload
         FROM event
         WHERE entry_id = $1
         ORDER BY created_at ASC`,
@@ -155,14 +155,15 @@ func (r *ProductRepository) History(ctx context.Context, id domain.ProductID) ([
     var history []domain.ProductHistoryRow
 
     for rows.Next() {
+        var eventID string
         var eventName string
         var payload []byte
 
-        if err := rows.Scan(&eventName, &payload); err != nil {
+        if err := rows.Scan(&eventID, &eventName, &payload); err != nil {
             return nil, err
         }
 
-        row, err := mapHistoryEvent(eventName, payload)
+        row, err := mapHistoryEvent(eventID, eventName, payload)
         if err != nil {
             return nil, err
         }
@@ -177,12 +178,18 @@ func (r *ProductRepository) History(ctx context.Context, id domain.ProductID) ([
     return history, nil
 }
 
-func mapHistoryEvent(eventName string, payload []byte) (domain.ProductHistoryRow, error) {
-    row := domain.ProductHistoryRow{Event: eventName}
+func mapHistoryEvent(eventID string, eventName string, payload []byte) (domain.ProductHistoryRow, error) {
+    row := domain.ProductHistoryRow{ID: eventID, Event: eventName}
 
     switch eventName {
     case "product_created":
         var e domain.ProductCreated
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.Name = e.Name
+    case "product_updated":
+        var e domain.ProductUpdated
         if err := json.Unmarshal(payload, &e); err != nil {
             return domain.ProductHistoryRow{}, err
         }
@@ -199,7 +206,17 @@ func mapHistoryEvent(eventName string, payload []byte) (domain.ProductHistoryRow
         if err := json.Unmarshal(payload, &e); err != nil {
             return domain.ProductHistoryRow{}, err
         }
+        row.ModeratorID = e.ModeratorID.String()
+        row.Name = e.Name
         row.ApproveReason = e.ApproveReason
+    case "product_rejected":
+        var e domain.ProductRejected
+        if err := json.Unmarshal(payload, &e); err != nil {
+            return domain.ProductHistoryRow{}, err
+        }
+        row.ModeratorID = e.ModeratorID.String()
+        row.Name = e.Name
+        row.RejectionReason = e.RejectionReason
     }
 
     return row, nil

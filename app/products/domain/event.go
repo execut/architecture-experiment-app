@@ -13,12 +13,14 @@ type ProductUpdated struct {
 
 // ProductApproved — бизнес-событие об одобрении товара.
 type ProductApproved struct {
+    Name          string
     ModeratorID   UserID
     ApproveReason ProductApproveReason
 }
 
 // ProductRejected — бизнес-событие об отклонении товара.
 type ProductRejected struct {
+    Name            string
     ModeratorID     UserID
     RejectionReason ProductRejectionReason
 }
