@@ -921,17 +921,42 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     product := contract.Product{}
     var status string
     var approveReason, rejectionReason *string
-    err = s.pool.QueryRow(ctx, `
-        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, category, price, quantity, description
-        FROM product
-        WHERE id = $1
-    `, parsedProductID).Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description)
-    if err != nil {
-        if errors.Is(err, pgx.ErrNoRows) {
-            return contract.Product{}, contract.ErrProductNotFound
+
+    if params.IncludeTimestamps {
+        var createdAt time.Time
+        var updatedAt *time.Time
+        err = s.pool.QueryRow(ctx, `
+            SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, category, price, quantity, description, created_at, updated_at
+            FROM product
+            WHERE id = $1
+        `, parsedProductID).Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description, &createdAt, &updatedAt)
+        if err != nil {
+            if errors.Is(err, pgx.ErrNoRows) {
+                return contract.Product{}, contract.ErrProductNotFound
+            }
+
+            return contract.Product{}, err
         }
 
-        return contract.Product{}, err
+        product.CreatedAt = createdAt.Format(time.RFC3339)
+        if updatedAt != nil {
+            product.UpdatedAt = updatedAt.Format(time.RFC3339)
+        } else {
+            product.UpdatedAt = product.CreatedAt
+        }
+    } else {
+        err = s.pool.QueryRow(ctx, `
+            SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason, category, price, quantity, description
+            FROM product
+            WHERE id = $1
+        `, parsedProductID).Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description)
+        if err != nil {
+            if errors.Is(err, pgx.ErrNoRows) {
+                return contract.Product{}, contract.ErrProductNotFound
+            }
+
+            return contract.Product{}, err
+        }
     }
 
     product.Status = contract.ProductStatus(status)

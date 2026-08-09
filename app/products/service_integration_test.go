@@ -1509,6 +1509,48 @@ func TestProductExtendedUpdate(t *testing.T) {
     })
 }
 
+func TestProductGetWithTimestamps(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Timestamps",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("get_with_timestamps", func(t *testing.T) {
+        product, err := svc.GetProduct(ctx, contract.GetProduct{
+            ProductID:         productID,
+            IncludeTimestamps: true,
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, product.CreatedAt)
+        require.NotEmpty(t, product.UpdatedAt)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
