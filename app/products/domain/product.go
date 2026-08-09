@@ -182,6 +182,15 @@ func (p *Product) UpdatePrice(price uint64) error {
     return nil
 }
 
+// UpdateQuantity — изменение количества товара.
+func (p *Product) UpdateQuantity(quantity uint64) error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductQuantityChanged{
+        Quantity: quantity,
+    }))
+
+    return nil
+}
+
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     if p.status == ProductStatusApproved {
@@ -256,6 +265,9 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.version = event.Version()
     case ProductPriceChanged:
         p.price = payload.Price
+        p.version = event.Version()
+    case ProductQuantityChanged:
+        p.quantity = payload.Quantity
         p.version = event.Version()
     }
 }

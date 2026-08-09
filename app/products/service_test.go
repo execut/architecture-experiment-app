@@ -427,6 +427,31 @@ func TestProductServiceUpdatePrice(t *testing.T) {
     require.Equal(t, uint64(2500), product.Price)
 }
 
+func TestProductServiceUpdateQuantity(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "QuantityUpdate"})
+    require.NoError(t, err)
+
+    err = application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 50})
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, uint64(50), product.Quantity)
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 
@@ -768,13 +793,7 @@ func TestProductServiceStubsSmoke(t *testing.T) {
     require.NoError(t, err)
 
     productID := uuid.NewString()
-    userID := uuid.NewString()
     moderatorID := uuid.NewString()
-
-    t.Run("update_product_quantity", func(t *testing.T) {
-        err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 5})
-        require.NoError(t, err)
-    })
 
     t.Run("block_product", func(t *testing.T) {
         err := application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: moderatorID})

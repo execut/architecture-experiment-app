@@ -316,6 +316,28 @@ func TestProductUpdatePrice(t *testing.T) {
     require.Equal(t, int64(2), product.Version())
 }
 
+func TestProductUpdateQuantity(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee", "", 0, 10)
+    require.NoError(t, err)
+    require.Equal(t, uint64(10), product.Quantity())
+
+    err = product.UpdateQuantity(50)
+
+    require.NoError(t, err)
+    require.Equal(t, uint64(50), product.Quantity())
+    require.Equal(t, int64(2), product.Version())
+}
+
 func TestProductRestore(t *testing.T) {
     t.Parallel()
 
