@@ -71,10 +71,6 @@ func TestServiceStubMethods(t *testing.T) {
     require.NoError(t, svc.BlockProduct(ctx, contract.BlockProduct{ProductID: id, ModeratorID: moderatorID}))
     require.NoError(t, svc.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id, ModeratorID: moderatorID}))
 
-    pending, err := svc.PendingProducts(ctx, contract.PendingProducts{})
-    require.NoError(t, err)
-    require.Nil(t, pending)
-
     rejected, err := svc.RejectedProducts(ctx, contract.RejectedProducts{})
     require.NoError(t, err)
     require.Nil(t, rejected)
