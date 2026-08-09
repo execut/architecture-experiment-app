@@ -39,7 +39,7 @@ type ProductRepository interface {
     Block(ctx context.Context, productID string, version int) error
     Unblock(ctx context.Context, productID string, version int) error
     SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
-    ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
+    ListEvents(ctx context.Context, entryID string, eventType contract.ProductEvent) ([]contract.ProductHistoryRow, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
     ListByStatusPaginated(ctx context.Context, status contract.ProductStatus, page, limit uint64) ([]contract.Product, error)
     ListByCategory(ctx context.Context, category string) ([]contract.Product, error)
@@ -446,7 +446,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         return nil, contract.ErrInvalidProductID
     }
 
-    return s.productRepository.ListEvents(ctx, params.ProductID)
+    return s.productRepository.ListEvents(ctx, params.ProductID, params.EventType)
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

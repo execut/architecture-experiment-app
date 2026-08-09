@@ -1303,6 +1303,31 @@ func TestServiceSearchProducts_WhenSearchInDescription_ThenRepositorySearchInDes
     require.Equal(t, productID, productsList[0].ID)
 }
 
+func TestServiceProductHistory_WhenEventTypeFilter_ThenRepositoryListEventsWithType(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().ListEvents(gomock.Any(), productID, contract.EventProductCreated).Return([]contract.ProductHistoryRow{
+        {Event: contract.EventProductCreated, Name: testhelper.TestProductName},
+    }, nil)
+
+    history, err := service.ProductHistory(context.Background(), contract.ProductHistory{
+        ProductID: productID,
+        EventType: contract.EventProductCreated,
+    })
+
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
@@ -1641,7 +1666,7 @@ func TestServiceProductHistory_WhenValidParams_ThenRepositoryListEventsCalled(t 
 
     productID := uuid.NewString()
 
-    repository.EXPECT().ListEvents(gomock.Any(), productID).Return([]contract.ProductHistoryRow{
+    repository.EXPECT().ListEvents(gomock.Any(), productID, contract.ProductEvent("")).Return([]contract.ProductHistoryRow{
         {Event: contract.EventProductCreated, Name: "Кот"},
         {Event: contract.EventProductAutoApproved, Name: "Кот", ApproveReason: contract.ProductApproveReasonAuto},
     }, nil)

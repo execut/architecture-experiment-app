@@ -1401,17 +1401,47 @@ func TestServiceSearchCaseInsensitive_Lifecycle(t *testing.T) {
     })
 
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
-        ProductID: pid, UserID: userID, Name: "CaseSensitive",
+        ProductID: pid, UserID: userID, Name: "UniqCaseSensitiveX",
     }))
     require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
         ProductID: otherPid, UserID: userID, Name: "OtherProduct",
     }))
 
-    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "casesensitive"})
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "uniqcasesensitivex"})
 
     require.NoError(t, err)
     require.Len(t, products, 1)
     require.Equal(t, pid, products[0].ID)
+}
+
+func TestServiceProductHistoryEventFilter_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID, UserID: userID, Name: "EventFilter",
+    }))
+    require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{
+        ProductID: productID, UserID: userID,
+    }))
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: productID,
+        EventType: contract.EventProductCreated,
+    })
+
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
 
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {

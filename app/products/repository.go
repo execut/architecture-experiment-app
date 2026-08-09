@@ -111,10 +111,16 @@ func (r *productRepository) ModerationStatistics(
     return stats, nil
 }
 
-func (r *productRepository) ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error) {
+func (r *productRepository) ListEvents(
+    ctx context.Context,
+    entryID string,
+    eventType contract.ProductEvent,
+) ([]contract.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx,
-        `SELECT id, event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
-        entryID,
+        `SELECT id, event, payload FROM event
+         WHERE entry_id = $1 AND ($2 = '' OR event = $2)
+         ORDER BY created_at, id`,
+        entryID, string(eventType),
     )
     if err != nil {
         return nil, err
