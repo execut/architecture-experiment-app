@@ -80,14 +80,3 @@ func TestServiceNormalizeName(t *testing.T) {
         })
     }
 }
-
-func TestServiceStubMethods(t *testing.T) {
-    t.Parallel()
-
-    svc := &products.Service{}
-    ctx := context.Background()
-
-    stats, err := svc.ModerationStatistics(ctx, contract.ModerationStatistics{})
-    require.NoError(t, err)
-    require.Equal(t, contract.ModerationStats{}, stats)
-}

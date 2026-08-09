@@ -1368,6 +1368,58 @@ func TestProductSortByCreatedAt(t *testing.T) {
     })
 }
 
+func TestProductModerationStatistics(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    statsApprovedID := uuid.NewString()
+    statsRejectedID := uuid.NewString()
+    productIDs := []string{statsApprovedID, statsRejectedID}
+
+    t.Cleanup(func() {
+        for _, id := range productIDs {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, id)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, id)
+        }
+    })
+
+    t.Run("setup", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: statsApprovedID, UserID: userID, Name: "StatsApproved"})
+        require.NoError(t, err)
+        err = svc.CreateProduct(ctx, contract.CreateProduct{ProductID: statsRejectedID, UserID: userID, Name: "StatsRejected"})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: statsApprovedID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+        err = svc.RejectProduct(ctx, contract.RejectProduct{ProductID: statsRejectedID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+    })
+
+    t.Run("get_statistics", func(t *testing.T) {
+        stats, err := svc.ModerationStatistics(ctx, contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, stats.PeriodStart)
+        require.NotEmpty(t, stats.PeriodEnd)
+        require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+        require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+        require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

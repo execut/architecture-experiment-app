@@ -1120,7 +1120,60 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    stats := contract.ModerationStats{
+        PeriodStart: params.DateFrom,
+        PeriodEnd:   params.DateTo,
+    }
+
+    query := `
+        SELECT event, COUNT(*)
+        FROM event
+    `
+    conditions := make([]string, 0)
+    args := make([]any, 0)
+
+    if params.DateFrom != "" {
+        conditions = append(conditions, fmt.Sprintf("created_at >= $%d::date", len(args)+1))
+        args = append(args, params.DateFrom)
+    }
+    if params.DateTo != "" {
+        conditions = append(conditions, fmt.Sprintf("created_at <= $%d::date", len(args)+1))
+        args = append(args, params.DateTo)
+    }
+
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+    query += " GROUP BY event"
+
+    rows, err := s.pool.Query(ctx, query, args...)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    for rows.Next() {
+        var event string
+        var count uint64
+        if err := rows.Scan(&event, &count); err != nil {
+            return contract.ModerationStats{}, err
+        }
+
+        switch contract.ProductEvent(event) {
+        case contract.EventProductCreated:
+            stats.TotalCreated += count
+        case contract.EventProductApproved, contract.EventProductAutoApproved:
+            stats.TotalApproved += count
+        case contract.EventProductRejected:
+            stats.TotalRejected += count
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    return stats, nil
 }
 
 func parseUUID(value string, err error) (string, error) {
