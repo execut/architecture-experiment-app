@@ -606,6 +606,28 @@ func TestFullProductHistory(t *testing.T) {
     require.Equal(t, contract.EventProductUpdated, history[1].Event)
 }
 
+func TestBlockProduct(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ToBlock"}))
+
+    err := service.BlockProduct(ctx, contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusBlocked, product.Status)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
@@ -704,11 +726,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
     productID := uuid.NewString()
-
-    t.Run("block_product", func(t *testing.T) {
-        err := service.BlockProduct(ctx, contract.BlockProduct{ProductID: productID})
-        require.NoError(t, err)
-    })
 
     t.Run("unblock_product", func(t *testing.T) {
         err := service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})

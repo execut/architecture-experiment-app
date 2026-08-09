@@ -23,6 +23,7 @@ const (
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
     ProductStatusDeleted  ProductStatus = "deleted"
+    ProductStatusBlocked  ProductStatus = "blocked"
 )
 
 type ProductApproveReason string
@@ -172,6 +173,10 @@ func (p *Product) ChangePrice(price uint64) {
 
 func (p *Product) ChangeQuantity(quantity uint64) {
     p.quantity = quantity
+}
+
+func (p *Product) Block(moderatorID string) {
+    p.status = ProductStatusBlocked
 }
 
 func (p *Product) Delete(userID string) error {
