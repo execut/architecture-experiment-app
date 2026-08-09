@@ -572,8 +572,23 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
     var product contract.Product
 
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '') FROM product WHERE id = $1`
+    if params.IncludeTimestamps {
+        query = `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, ''), to_char(created_at, 'YYYY-MM-DD HH24:MI:SS'), to_char(COALESCE(updated_at, created_at), 'YYYY-MM-DD HH24:MI:SS') FROM product WHERE id = $1`
+
+        err := s.pool.QueryRow(ctx, query, params.ProductID).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description, &product.CreatedAt, &product.UpdatedAt)
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.Product{}, contract.ErrProductNotFound
+        }
+        if err != nil {
+            return contract.Product{}, err
+        }
+
+        return product, nil
+    }
+
     err := s.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '') FROM product WHERE id = $1`,
+        query,
         params.ProductID,
     ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description)
     if errors.Is(err, pgx.ErrNoRows) {

@@ -196,6 +196,35 @@ func TestServiceGetProduct(t *testing.T) {
     })
 }
 
+func TestServiceGetProductTimestamps(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testProductName,
+    })
+    require.NoError(t, err)
+
+    t.Run("when_get_product_with_timestamps_then_dates_returned", func(t *testing.T) {
+        product, err := service.GetProduct(ctx, contract.GetProduct{
+            ProductID:         productID,
+            IncludeTimestamps: true,
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, product.CreatedAt)
+        require.NotEmpty(t, product.UpdatedAt)
+    })
+}
+
 func TestServiceUpdateProduct(t *testing.T) {
     t.Parallel()
 
