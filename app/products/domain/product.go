@@ -6,9 +6,11 @@ import (
 )
 
 var (
-    ErrProductNameRequired  = errors.New("product name is required")
-    ErrProductAlreadyExists = errors.New("product already exists")
-    ErrProductNotFound      = errors.New("product not found")
+    ErrProductNameRequired    = errors.New("product name is required")
+    ErrProductAlreadyExists   = errors.New("product already exists")
+    ErrProductNotFound        = errors.New("product not found")
+    ErrProductNameNotChanged  = errors.New("product name has not changed")
+    ErrProductAlreadyChanged  = errors.New("product already changed by other request")
 )
 
 type ProductStatus string
@@ -70,4 +72,18 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) Version() int {
     return p.version
+}
+
+func (p *Product) Rename(name string) error {
+    if p.name == name {
+        return ErrProductNameNotChanged
+    }
+
+    if strings.TrimSpace(name) == "" {
+        return ErrProductNameRequired
+    }
+
+    p.name = name
+
+    return nil
 }
