@@ -24,4 +24,5 @@ type Repository interface {
 	Events(ctx context.Context, id ProductID) ([]EventRecord, error)
 	Pending(ctx context.Context) ([]*Product, error)
 	Rejected(ctx context.Context) ([]*Product, error)
+	List(ctx context.Context, status Status) ([]*Product, error)
 }

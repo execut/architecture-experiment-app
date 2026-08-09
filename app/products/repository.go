@@ -177,8 +177,21 @@ func (r *ProductRepository) Rejected(ctx context.Context) ([]*domain.Product, er
 	return r.listByStatus(ctx, domain.StatusRejected)
 }
 
+// List возвращает товары, опционально отфильтрованные по статусу (пустой статус — все товары).
+func (r *ProductRepository) List(ctx context.Context, status domain.Status) ([]*domain.Product, error) {
+	return r.listByStatus(ctx, status)
+}
+
 func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Status) ([]*domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`, string(status))
+	query := `SELECT id FROM product ORDER BY created_at ASC, id ASC`
+	var args []interface{}
+
+	if status != "" {
+		query = `SELECT id FROM product WHERE status = $1 ORDER BY created_at ASC, id ASC`
+		args = append(args, string(status))
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
