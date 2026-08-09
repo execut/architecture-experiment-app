@@ -13,6 +13,20 @@ var ErrProductNameNotChanged = errors.New("product name has not changed")
 var ErrProductAlreadyApproved = errors.New("product already approved")
 var ErrProductAlreadyRejected = errors.New("product already rejected")
 var ErrProductAlreadyDeleted = errors.New("product already deleted")
+var ErrProductPriceRequired = errors.New("product price is required")
+var ErrProductQuantityRequired = errors.New("product quantity is required")
+
+// ValidateRequiredPriceQuantity проверяет, что цена и количество заданы, когда это обязательно.
+func ValidateRequiredPriceQuantity(price Price, quantity Quantity) error {
+	if price.Value() == 0 {
+		return ErrProductPriceRequired
+	}
+	if quantity.Value() == 0 {
+		return ErrProductQuantityRequired
+	}
+
+	return nil
+}
 
 // Product — агрегат товара.
 type Product struct {

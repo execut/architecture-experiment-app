@@ -294,6 +294,34 @@ func TestProductDeleteAlreadyDeleted(t *testing.T) {
 	})
 }
 
+func TestValidateRequiredPriceQuantity(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_price_zero_then_price_required", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateRequiredPriceQuantity(domain.NewPrice(0), domain.NewQuantity(100))
+
+		require.ErrorIs(t, err, domain.ErrProductPriceRequired)
+	})
+
+	t.Run("when_quantity_zero_then_quantity_required", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateRequiredPriceQuantity(domain.NewPrice(100), domain.NewQuantity(0))
+
+		require.ErrorIs(t, err, domain.ErrProductQuantityRequired)
+	})
+
+	t.Run("when_both_present_then_no_error", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateRequiredPriceQuantity(domain.NewPrice(100), domain.NewQuantity(10))
+
+		require.NoError(t, err)
+	})
+}
+
 func TestProductUpdateApprovedResetsToPending(t *testing.T) {
 	t.Parallel()
 

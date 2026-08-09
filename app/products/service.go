@@ -45,6 +45,12 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		return s.mapper.Map(err)
 	}
 
+	if params.RequirePriceQuantity {
+		if err := domain.ValidateRequiredPriceQuantity(domain.NewPrice(params.Price), domain.NewQuantity(params.Quantity)); err != nil {
+			return s.mapper.Map(err)
+		}
+	}
+
 	product := domain.NewProduct(productID)
 	product.Create(name, userID, domain.Category(params.Category), domain.NewPrice(params.Price), domain.NewQuantity(params.Quantity))
 

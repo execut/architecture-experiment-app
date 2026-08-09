@@ -1175,6 +1175,48 @@ func TestProductServiceModerationStatistics(t *testing.T) {
 	})
 }
 
+func TestProductServiceRequirePriceQuantity(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	userID := uuid.NewString()
+
+	t.Run("when_require_price_and_zero_price_then_error", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{
+			ProductID:            uuid.NewString(),
+			UserID:               userID,
+			Name:                 "NoPrice",
+			RequirePriceQuantity: true,
+			Price:                0,
+			Quantity:             100,
+		})
+
+		require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+	})
+
+	t.Run("when_require_quantity_and_zero_quantity_then_error", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{
+			ProductID:            uuid.NewString(),
+			UserID:               userID,
+			Name:                 "NoQuantity",
+			RequirePriceQuantity: true,
+			Price:                100,
+			Quantity:             0,
+		})
+
+		require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+	})
+}
+
 func TestProductServiceUnblockProduct(t *testing.T) {
 	t.Parallel()
 
