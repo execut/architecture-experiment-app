@@ -610,6 +610,73 @@ func TestServiceUpdateProductPrice_WhenValidParams_ThenRepositoryUpdatePriceCall
     require.NoError(t, err)
 }
 
+func TestServiceUpdateProductQuantity_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+        ProductID: "not-a-uuid",
+        UserID:    uuid.NewString(),
+        Quantity:  50,
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestServiceUpdateProductQuantity_WhenProductNotFound_ThenErrProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{}, 0, contract.ErrProductNotFound)
+
+    err = service.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Quantity:  50,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestServiceUpdateProductQuantity_WhenValidParams_ThenRepositoryUpdateQuantityCalled(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().UpdateQuantity(gomock.Any(), productID, uint64(50), 1).Return(nil)
+
+    err = service.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Quantity:  50,
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

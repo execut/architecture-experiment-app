@@ -205,6 +205,23 @@ func (r *productRepository) UpdatePrice(ctx context.Context, productID string, p
     return nil
 }
 
+func (r *productRepository) UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error {
+    result, err := r.pool.Exec(ctx,
+        `UPDATE product SET quantity = $1, version = version + 1, updated_at = NOW()
+         WHERE id = $2 AND version = $3`,
+        quantity, productID, version,
+    )
+    if err != nil {
+        return err
+    }
+
+    if result.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
 func (r *productRepository) Reject(
     ctx context.Context,
     productID string,
