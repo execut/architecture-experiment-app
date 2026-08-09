@@ -602,10 +602,20 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '')
-         FROM product WHERE status = 'pending' ORDER BY created_at`,
-    )
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, ''), price, quantity, low_stock_threshold, COALESCE(description, '')
+         FROM product WHERE status = 'pending' ORDER BY created_at`
+    args := make([]any, 0)
+    if params.Limit > 0 {
+        if params.Page == 0 {
+            params.Page = 1
+        }
+        args = append(args, params.Limit)
+        query += fmt.Sprintf(" LIMIT $%d", len(args))
+        args = append(args, (params.Page-1)*params.Limit)
+        query += fmt.Sprintf(" OFFSET $%d", len(args))
+    }
+
+    rows, err := s.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }

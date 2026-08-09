@@ -797,6 +797,33 @@ func TestServicePendingProducts(t *testing.T) {
     })
 }
 
+func TestServicePendingProductsPagination(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{pid1, pid2})
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "Pagination1"})
+    require.NoError(t, err)
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "Pagination2"})
+    require.NoError(t, err)
+
+    t.Run("when_get_pending_products_with_pagination_then_limit_applied", func(t *testing.T) {
+        products, err := service.PendingProducts(ctx, contract.PendingProducts{
+            Page:  1,
+            Limit: 1,
+        })
+        require.NoError(t, err)
+        require.Len(t, products, 1)
+    })
+}
+
 func TestServiceNameNormalization(t *testing.T) {
     t.Parallel()
 
