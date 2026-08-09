@@ -1432,6 +1432,41 @@ func TestProductHistoryFilterByEventType(t *testing.T) {
 	require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
 
+func TestBlockProductWithReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "BlockWithReason"})
+	require.NoError(t, err)
+
+	err = service.BlockProduct(ctx, contract.BlockProduct{
+		ProductID:   productID,
+		ModeratorID: moderatorID,
+		Reason:      "Violates policy",
+	})
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+	history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.Len(t, history, 2)
+	require.Equal(t, contract.EventProductBlocked, history[1].Event)
+	require.Equal(t, "Violates policy", history[1].Reason)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

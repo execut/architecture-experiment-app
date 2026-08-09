@@ -141,6 +141,7 @@ func (r *Repository) History(ctx context.Context, productID, eventType string) (
 			RejectionReason string
 			Price           uint64
 			Quantity        uint64
+			Reason          string
 		}
 		_ = json.Unmarshal(payloadBytes, &payload)
 
@@ -158,6 +159,7 @@ func (r *Repository) History(ctx context.Context, productID, eventType string) (
 			RejectionReason: payload.RejectionReason,
 			Price:           payload.Price,
 			Quantity:        payload.Quantity,
+			Reason:          payload.Reason,
 		})
 	}
 
@@ -355,7 +357,10 @@ func (r *Repository) blockProduct(ctx context.Context, entity *domain.Product, v
 		return domain.ErrProductAlreadyChanged
 	}
 
-	return r.insertEvent(ctx, entity.ID(), "product_blocked", struct{}{})
+	return r.insertEvent(ctx, entity.ID(), "product_blocked", struct {
+		ModeratorID string
+		Reason      string
+	}{ModeratorID: entity.ModeratorID(), Reason: entity.Reason()})
 }
 
 func (r *Repository) unblockProduct(ctx context.Context, entity *domain.Product, version int64) error {

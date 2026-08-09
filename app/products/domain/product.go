@@ -52,6 +52,7 @@ type Product struct {
 	approveReason   string
 	rejectionReason string
 	moderatorID     string
+	reason          string
 	createdAt       string
 	updatedAt       string
 	version         int64
@@ -208,13 +209,17 @@ func (p *Product) UpdateQuantity(quantity uint64) error {
 }
 
 // Block блокирует товар. Если id модератора некорректен, возвращает ошибку.
-func (p *Product) Block(moderatorID string) error {
+func (p *Product) Block(moderatorID, reason string) error {
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
 
+	p.moderatorID = moderatorID
+	p.reason = reason
+
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductBlocked{
 		ModeratorID: moderatorID,
+		Reason:      reason,
 	}))
 
 	return nil
@@ -251,6 +256,10 @@ func (p *Product) CreatedAt() string {
 
 func (p *Product) UpdatedAt() string {
 	return p.updatedAt
+}
+
+func (p *Product) Reason() string {
+	return p.reason
 }
 
 func (p *Product) ModeratorID() string {

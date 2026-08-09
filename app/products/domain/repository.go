@@ -12,6 +12,7 @@ type HistoryItem struct {
 	RejectionReason string
 	Price           uint64
 	Quantity        uint64
+	Reason          string
 }
 
 // ModerationStats — статистика модерации за период.

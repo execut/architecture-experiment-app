@@ -124,7 +124,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("when_block_then_product_blocked", func(t *testing.T) {
-		err := product.Block(uuid.NewString())
+		err := product.Block(uuid.NewString(), "Reason")
 
 		require.NoError(t, err)
 		require.Equal(t, "blocked", product.Status())

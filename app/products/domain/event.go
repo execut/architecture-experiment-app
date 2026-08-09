@@ -57,6 +57,7 @@ type ProductQuantityChanged struct {
 // ProductBlocked — бизнес-событие, возникающее при блокировке товара.
 type ProductBlocked struct {
 	ModeratorID string
+	Reason      string
 }
 
 // ProductUnblocked — бизнес-событие, возникающее при разблокировке товара.
