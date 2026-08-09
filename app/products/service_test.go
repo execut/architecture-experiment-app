@@ -1514,6 +1514,45 @@ func TestServiceBlockProduct(t *testing.T) {
     })
 }
 
+func TestServiceBlockProductWithReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "BlockWithReason",
+    })
+    require.NoError(t, err)
+
+    t.Run("when_block_product_with_reason_then_reason_saved", func(t *testing.T) {
+        err := service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+            Reason:      "Violates policy",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductBlocked, history[1].Event)
+        require.Equal(t, "Violates policy", history[1].Reason)
+    })
+}
+
 func TestServiceUnblockProduct(t *testing.T) {
     t.Parallel()
 

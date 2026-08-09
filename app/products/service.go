@@ -518,7 +518,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
     if _, err = tx.Exec(ctx,
         `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
         uuid.NewString(), params.ProductID, contract.EventProductBlocked,
-        map[string]any{"name": name},
+        map[string]any{"name": name, "reason": params.Reason},
     ); err != nil {
         return err
     }
@@ -747,7 +747,8 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
                 COALESCE(payload->>'rejection_reason', ''),
                 COALESCE(payload->>'moderator_id', ''),
                 COALESCE((payload->>'quantity')::bigint, 0),
-                COALESCE((payload->>'price')::bigint, 0)
+                COALESCE((payload->>'price')::bigint, 0),
+                COALESCE(payload->>'reason', '')
          FROM event WHERE entry_id = $1`
     args := []any{params.ProductID}
     if params.EventType != "" {
@@ -765,7 +766,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     history := make([]contract.ProductHistoryRow, 0)
     for rows.Next() {
         var row contract.ProductHistoryRow
-        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason, &row.RejectionReason, &row.ModeratorID, &row.Quantity, &row.Price); err != nil {
+        if err := rows.Scan(&row.ID, &row.Event, &row.Name, &row.ApproveReason, &row.RejectionReason, &row.ModeratorID, &row.Quantity, &row.Price, &row.Reason); err != nil {
             return nil, err
         }
 
