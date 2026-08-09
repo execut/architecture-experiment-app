@@ -48,9 +48,9 @@ func (r *productRepository) Get(ctx context.Context, productID string) (contract
     var version int
 
     err := r.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, version FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), version FROM product WHERE id = $1`,
         productID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &version)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &version)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.Product{}, 0, contract.ErrProductNotFound
@@ -67,6 +67,23 @@ func (r *productRepository) UpdateName(ctx context.Context, productID, newName s
         `UPDATE product SET name = $1, version = version + 1, updated_at = NOW()
          WHERE id = $2 AND version = $3`,
         newName, productID, version,
+    )
+    if err != nil {
+        return err
+    }
+
+    if result.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}
+
+func (r *productRepository) Approve(ctx context.Context, productID string, version int) error {
+    result, err := r.pool.Exec(ctx,
+        `UPDATE product SET status = $1, approve_reason = $2, version = version + 1, updated_at = NOW()
+         WHERE id = $3 AND version = $4`,
+        contract.ProductStatusApproved, contract.ProductApproveReasonModerator, productID, version,
     )
     if err != nil {
         return err

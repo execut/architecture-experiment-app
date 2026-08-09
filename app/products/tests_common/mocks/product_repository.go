@@ -41,6 +41,20 @@ func (m *MockProductRepository) EXPECT() *MockProductRepositoryMockRecorder {
 	return m.recorder
 }
 
+// Approve mocks base method.
+func (m *MockProductRepository) Approve(ctx context.Context, productID string, version int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Approve", ctx, productID, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Approve indicates an expected call of Approve.
+func (mr *MockProductRepositoryMockRecorder) Approve(ctx, productID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Approve", reflect.TypeOf((*MockProductRepository)(nil).Approve), ctx, productID, version)
+}
+
 // Create mocks base method.
 func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name string, version int) error {
 	m.ctrl.T.Helper()
