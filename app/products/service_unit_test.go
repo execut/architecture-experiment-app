@@ -650,6 +650,35 @@ func TestServiceApproveProduct_WhenCustomReason_ThenRepositoryApproveWithReason(
     require.NoError(t, err)
 }
 
+func TestServiceRejectProduct_WhenCustomReason_ThenRepositoryRejectWithReason(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().Reject(gomock.Any(), productID, 1,
+        contract.ProductRejectionReason("Wrong category")).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductRejected, gomock.Any()).Return(nil)
+
+    err = service.RejectProduct(context.Background(), contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Wrong category",
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceCreateProduct_WhenNameHasExtraSpaces_ThenRepositoryCreateWithNormalizedName(t *testing.T) {
     t.Parallel()
 
@@ -845,7 +874,7 @@ func TestServiceRejectProduct_WhenValidParams_ThenRepositoryRejectCalled(t *test
         Name:   testhelper.TestProductName,
         Status: contract.ProductStatusPending,
     }, 1, nil)
-    repository.EXPECT().Reject(gomock.Any(), productID, 1).Return(nil)
+    repository.EXPECT().Reject(gomock.Any(), productID, 1, contract.ProductRejectionReasonModerator).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductRejected, gomock.Any()).Return(nil)
 
     err = service.RejectProduct(context.Background(), contract.RejectProduct{

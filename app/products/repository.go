@@ -185,11 +185,16 @@ func (r *productRepository) UpdateName(
     return nil
 }
 
-func (r *productRepository) Reject(ctx context.Context, productID string, version int) error {
+func (r *productRepository) Reject(
+    ctx context.Context,
+    productID string,
+    version int,
+    rejectionReason contract.ProductRejectionReason,
+) error {
     result, err := r.pool.Exec(ctx,
         `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1, updated_at = NOW()
          WHERE id = $3 AND version = $4`,
-        contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, productID, version,
+        contract.ProductStatusRejected, rejectionReason, productID, version,
     )
     if err != nil {
         return err

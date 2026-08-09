@@ -22,7 +22,7 @@ type ProductRepository interface {
     Get(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus) error
     Approve(ctx context.Context, productID string, version int, approveReason contract.ProductApproveReason) error
-    Reject(ctx context.Context, productID string, version int) error
+    Reject(ctx context.Context, productID string, version int, rejectionReason contract.ProductRejectionReason) error
     Delete(ctx context.Context, productID string, version int) error
     Restore(ctx context.Context, productID string, version int) error
     SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
@@ -195,7 +195,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
-    if err := s.productRepository.Reject(ctx, params.ProductID, version); err != nil {
+    rejectionReason := contract.ProductRejectionReasonModerator
+    if params.Reason != "" {
+        rejectionReason = contract.ProductRejectionReason(params.Reason)
+    }
+
+    if err := s.productRepository.Reject(ctx, params.ProductID, version, rejectionReason); err != nil {
         return err
     }
 
@@ -203,7 +208,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         map[string]any{
             "name":             product.Name,
             "moderator_id":     params.ModeratorID,
-            "rejection_reason": string(contract.ProductRejectionReasonModerator),
+            "rejection_reason": string(rejectionReason),
         })
 }
 
