@@ -94,6 +94,19 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameTooLong
     }
 
+    if params.IdempotencyKey != "" {
+        var exists bool
+        err = s.pool.QueryRow(ctx, `
+            SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)
+        `, params.IdempotencyKey).Scan(&exists)
+        if err != nil {
+            return err
+        }
+        if exists {
+            return nil
+        }
+    }
+
     tx, err := s.pool.Begin(ctx)
     if err != nil {
         return err
@@ -118,10 +131,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         approveReason = &reason
     }
 
+    var idempotencyKey any
+    if params.IdempotencyKey != "" {
+        idempotencyKey = params.IdempotencyKey
+    }
+
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-    `, parsedProductID, name, parsedUserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description)
+        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    `, parsedProductID, name, parsedUserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, idempotencyKey)
     if err != nil {
         return mapCreateProductError(err)
     }
