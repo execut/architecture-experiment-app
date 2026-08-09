@@ -1090,6 +1090,43 @@ func TestServiceUpdateProduct_WhenExtendedFields_ThenRepositoryUpdateNameWithFie
     require.NoError(t, err)
 }
 
+func TestServiceUpdateProductPrice_WhenPriceExceedsMax_ThenErrProductPriceExceeded(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Price:     10_000_001,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+}
+
+func TestServiceCreateProduct_WhenPriceExceedsMax_ThenErrProductPriceExceeded(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "TooExpensive",
+        Price:     10_000_001,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

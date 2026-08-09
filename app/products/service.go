@@ -80,6 +80,8 @@ func NewService(ctx context.Context, databaseURL string, options ...ServiceOptio
     return service, nil
 }
 
+const maxProductPrice uint64 = 10_000_000
+
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
     if _, err := uuid.Parse(params.ProductID); err != nil {
         return contract.ErrInvalidProductID
@@ -106,6 +108,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         if params.Quantity == 0 {
             return contract.ErrProductQuantityRequired
         }
+    }
+
+    if params.Price > maxProductPrice {
+        return contract.ErrProductPriceExceeded
     }
 
     status, approveReason := s.autoApproveStatus(name)
@@ -157,6 +163,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameTooLong
     }
 
+    if params.NewPrice != nil && *params.NewPrice > maxProductPrice {
+        return contract.ErrProductPriceExceeded
+    }
+
     product, version, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err
@@ -187,6 +197,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 
     if _, err := uuid.Parse(params.UserID); err != nil {
         return contract.ErrInvalidUserID
+    }
+
+    if params.Price > maxProductPrice {
+        return contract.ErrProductPriceExceeded
     }
 
     _, version, err := s.productRepository.Get(ctx, params.ProductID)
