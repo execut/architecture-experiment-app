@@ -87,10 +87,6 @@ func TestServiceStubMethods(t *testing.T) {
     svc := &products.Service{}
     ctx := context.Background()
 
-    searched, err := svc.SearchProducts(ctx, contract.SearchProducts{})
-    require.NoError(t, err)
-    require.Nil(t, searched)
-
     stats, err := svc.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)
     require.Equal(t, contract.ModerationStats{}, stats)
