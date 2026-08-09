@@ -171,7 +171,7 @@ func TestServiceProductLifecycle(t *testing.T) {
         require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{
             ProductID:   productID,
             ModeratorID: moderatorID,
-            Reason:      "not good enough",
+            Reason:      "Причина отклонения должна содержать не менее пятидесяти символов для повторной модерации",
         }))
         require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{
             ProductID: productID,
@@ -1302,6 +1302,34 @@ func TestServiceCreateProductIdempotency(t *testing.T) {
     product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
     require.NoError(t, err)
     require.Equal(t, "Idempotent", product.Name)
+}
+
+func TestServiceRejectSecondReasonTooShort(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RejectAgain"})
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Первое отклонение с причиной"})
+    require.NoError(t, err)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainFixed"})
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Второе отклонение коротко"})
+    require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
 }
 
 func cleanupProduct(ctx context.Context, productID string) {

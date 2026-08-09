@@ -46,7 +46,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("when_reject_then_product_rejected", func(t *testing.T) {
-        err := product.Reject("")
+        err := product.Reject("", false)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status)
@@ -549,7 +549,7 @@ func TestProductUpdateRejectedReturnsToPending(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Old rejected")
         require.NoError(t, err)
 
-        err = product.Reject("")
+        err = product.Reject("", false)
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status)
 
@@ -571,10 +571,25 @@ func TestProductRejectShortReason(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "ShortReject")
         require.NoError(t, err)
 
-        err = product.Reject("Short")
+        err = product.Reject("Short", false)
 
         require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
         require.Equal(t, 1, product.Version)
+    })
+}
+
+func TestProductRejectSecondTooShort(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_repeat_with_short_reason_then_second_reason_too_short_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "RejectAgain")
+        require.NoError(t, err)
+
+        err = product.Reject("Второе отклонение коротко", true)
+
+        require.ErrorIs(t, err, domain.ErrSecondRejectReasonTooShort)
     })
 }
 
@@ -587,7 +602,7 @@ func TestProductRejectCustomReason(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
         require.NoError(t, err)
 
-        err = product.Reject("Wrong category")
+        err = product.Reject("Wrong category", false)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status)
@@ -604,10 +619,10 @@ func TestProductRejectAlreadyRejected(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
         require.NoError(t, err)
 
-        err = product.Reject("")
+        err = product.Reject("", false)
         require.NoError(t, err)
 
-        err = product.Reject("")
+        err = product.Reject("", false)
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
         require.Equal(t, 2, product.Version)

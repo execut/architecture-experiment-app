@@ -91,6 +91,8 @@ func mapError(err error) error {
         return contract.ErrSelfModeration
     case errors.Is(err, domain.ErrRejectReasonTooShort):
         return contract.ErrRejectReasonTooShort
+    case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+        return contract.ErrSecondRejectReasonTooShort
     case errors.Is(err, domain.ErrProductNotDeleted):
         return contract.ErrProductNotDeleted
     case errors.Is(err, domain.ErrProductBlocked):
@@ -235,8 +237,14 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return mapError(err)
     }
 
+    events, err := s.productRepo.LoadEvents(ctx, params.ProductID, domain.EventProductRejected, "", "")
+    if err != nil {
+        return err
+    }
+    isRepeat := len(events) > 0
+
     expectedVersion := product.Version
-    if err := product.Reject(params.Reason); err != nil {
+    if err := product.Reject(params.Reason, isRepeat); err != nil {
         return mapError(err)
     }
 

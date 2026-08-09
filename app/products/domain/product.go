@@ -50,6 +50,7 @@ type Product struct {
 const maxProductNameLength = 200
 const maxProductPrice = 10000000
 const minRejectReasonLength = 10
+const minSecondRejectReasonLength = 50
 const maxAutoApprovePrice = 5000
 
 func NewProduct(id string, userID string, name string, categories ...string) (*Product, error) {
@@ -184,15 +185,26 @@ func (p *Product) Approve(moderatorID string, reason string) error {
     return nil
 }
 
-func (p *Product) Reject(reason string) error {
+func (p *Product) Reject(reason string, isRepeat bool) error {
     if p.Status == ProductStatusRejected {
         return ErrProductAlreadyRejected
     }
 
     if reason == "" {
         reason = string(ProductRejectionReasonModerator)
-    } else if len(reason) < minRejectReasonLength {
-        return ErrRejectReasonTooShort
+    } else {
+        minLength := minRejectReasonLength
+        if isRepeat {
+            minLength = minSecondRejectReasonLength
+        }
+
+        if len(reason) < minLength {
+            if isRepeat {
+                return ErrSecondRejectReasonTooShort
+            }
+
+            return ErrRejectReasonTooShort
+        }
     }
 
     p.Status = ProductStatusRejected
