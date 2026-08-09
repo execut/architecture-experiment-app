@@ -56,17 +56,17 @@ func (mr *MockProductRepositoryMockRecorder) Approve(ctx, productID, version, ap
 }
 
 // Create mocks base method.
-func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name string, version int, status contract.ProductStatus, approveReason contract.ProductApproveReason) error {
+func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name, category string, version int, status contract.ProductStatus, approveReason contract.ProductApproveReason) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", ctx, productID, userID, name, version, status, approveReason)
+	ret := m.ctrl.Call(m, "Create", ctx, productID, userID, name, category, version, status, approveReason)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name, version, status, approveReason any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name, category, version, status, approveReason any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, productID, userID, name, version, status, approveReason)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, productID, userID, name, category, version, status, approveReason)
 }
 
 // Delete mocks base method.

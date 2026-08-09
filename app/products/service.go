@@ -14,7 +14,7 @@ var _ contract.Application = (*Service)(nil)
 type ProductRepository interface {
     Create(
         ctx context.Context,
-        productID, userID, name string,
+        productID, userID, name, category string,
         version int,
         status contract.ProductStatus,
         approveReason contract.ProductApproveReason,
@@ -77,7 +77,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     status, approveReason := s.autoApproveStatus(name)
 
-    if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, name, 1, status, approveReason); err != nil {
+    if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, name, params.Category, 1, status, approveReason); err != nil {
         return err
     }
 

@@ -80,7 +80,7 @@ func TestServiceCreateProduct_WhenValidParams_ThenRepositoryCreateCalled(t *test
     productID := uuid.NewString()
     userID := uuid.NewString()
 
-    repository.EXPECT().Create(gomock.Any(), productID, userID, testhelper.TestProductName, 1,
+    repository.EXPECT().Create(gomock.Any(), productID, userID, testhelper.TestProductName, "", 1,
         contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
@@ -468,6 +468,31 @@ func TestServiceListProducts_WhenStatusFilter_ThenRepositoryListByStatusCalled(t
     require.Equal(t, contract.ProductStatusApproved, productsList[0].Status)
 }
 
+func TestServiceCreateProduct_WhenCategoryProvided_ThenRepositoryCreateWithCategory(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Categorized", "Drinks", 1,
+        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "Categorized",
+        Category:  "Drinks",
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
@@ -690,7 +715,7 @@ func TestServiceCreateProduct_WhenNameHasExtraSpaces_ThenRepositoryCreateWithNor
 
     productID := uuid.NewString()
 
-    repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Coffee", 1,
+    repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Coffee", "", 1,
         contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
@@ -767,7 +792,7 @@ func TestServiceCreateProduct_WhenAutoApproveName_ThenRepositoryCreateApprovedAn
     productID := uuid.NewString()
     userID := uuid.NewString()
 
-    repository.EXPECT().Create(gomock.Any(), productID, userID, "Кот", 1,
+    repository.EXPECT().Create(gomock.Any(), productID, userID, "Кот", "", 1,
         contract.ProductStatusApproved, contract.ProductApproveReasonAuto).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductAutoApproved, gomock.Any()).Return(nil)
@@ -894,7 +919,7 @@ func TestServiceCreateProduct_WhenRepositoryError_ThenPropagated(t *testing.T) {
     service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
     require.NoError(t, err)
 
-    repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+    repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
         Return(contract.ErrProductAlreadyExists)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
