@@ -22,6 +22,6 @@ type ProductRepository interface {
     GetHistory(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
     ListPending(ctx context.Context) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)
-    List(ctx context.Context, status ProductStatus, category string) ([]*Product, error)
+    List(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]*Product, error)
     SearchByName(ctx context.Context, query string) ([]*Product, error)
 }

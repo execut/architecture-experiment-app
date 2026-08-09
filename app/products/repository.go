@@ -122,12 +122,12 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
     return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
     query := `
         SELECT id::text, user_id::text, name, category, price, quantity, status, approve_reason, rejection_reason, version
         FROM product
         WHERE 1=1`
-    args := make([]any, 0, 2)
+    args := make([]any, 0, 4)
     if status != "" {
         args = append(args, string(status))
         query += fmt.Sprintf(" AND status = $%d", len(args))
@@ -135,6 +135,14 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
     if category != "" {
         args = append(args, category)
         query += fmt.Sprintf(" AND category = $%d", len(args))
+    }
+    if priceFrom > 0 {
+        args = append(args, priceFrom)
+        query += fmt.Sprintf(" AND price >= $%d", len(args))
+    }
+    if priceTo > 0 {
+        args = append(args, priceTo)
+        query += fmt.Sprintf(" AND price <= $%d", len(args))
     }
     query += " ORDER BY created_at"
 
