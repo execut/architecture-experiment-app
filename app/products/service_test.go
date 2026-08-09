@@ -490,6 +490,34 @@ func TestProductServiceLowStockNotification(t *testing.T) {
     })
 }
 
+func TestProductServicePriceChangeHistory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "PriceHistory"})
+    require.NoError(t, err)
+
+    err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID, Price: 2000})
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{
+        Event: contract.EventProductPriceChanged,
+        Price: 2000,
+    })
+}
+
 func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     t.Parallel()
 
