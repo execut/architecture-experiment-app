@@ -48,3 +48,7 @@ type ProductBlockedPayload struct {
 	ModeratorID string
 	Reason      string
 }
+
+type ProductUnblockedPayload struct {
+	ModeratorID string
+}

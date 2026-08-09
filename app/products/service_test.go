@@ -174,6 +174,18 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Equal(t, contract.ProductStatusBlocked, product.Status)
 	})
 
+	t.Run("unblock", func(t *testing.T) {
+		err := application.UnblockProduct(ctx, contract.UnblockProduct{
+			ProductID:   productID,
+			ModeratorID: uuid.NewString(),
+		})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

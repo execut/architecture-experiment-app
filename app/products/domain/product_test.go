@@ -119,6 +119,16 @@ func TestProductLifecycle(t *testing.T) {
 		require.Len(t, product.EventList(), 11)
 	})
 
+	t.Run("unblock", func(t *testing.T) {
+		moderator, err := domain.NewModerator(uuid.NewString())
+		require.NoError(t, err)
+
+		product.Unblock(moderator)
+
+		require.Equal(t, domain.ProductStatusPending, product.Status())
+		require.Len(t, product.EventList(), 12)
+	})
+
 	t.Run("clean_event_list", func(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())

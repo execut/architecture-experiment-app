@@ -111,6 +111,12 @@ func (p *Product) Block(moderator Moderator) {
 	}))
 }
 
+func (p *Product) Unblock(moderator Moderator) {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductUnblockedPayload{
+		ModeratorID: moderator.Value(),
+	}))
+}
+
 func (p *Product) Approve(moderator Moderator, reason string) error {
 	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
@@ -192,6 +198,10 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.quantity = NewProductQuantity(payload.Quantity)
 	case ProductBlockedPayload:
 		p.status = ProductStatusBlocked
+	case ProductUnblockedPayload:
+		p.status = ProductStatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
 	}
 }
 

@@ -321,7 +321,34 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-	return nil
+	productID, err := domain.NewProductID(params.ProductID)
+	if err != nil {
+		return contract.ErrInvalidProductID
+	}
+
+	moderator, err := domain.NewModerator(params.ModeratorID)
+	if err != nil {
+		return contract.ErrInvalidUserID
+	}
+
+	product := domain.NewProduct(productID)
+
+	if err = s.repo.Load(ctx, product); err != nil {
+		if errors.Is(err, domain.ErrProductNotFound) {
+			return contract.ErrProductNotFound
+		}
+
+		return err
+	}
+
+	product.Unblock(moderator)
+
+	err = s.repo.Save(ctx, product)
+	if errors.Is(err, domain.ErrProductAlreadyChanged) {
+		return contract.ErrProductAlreadyChanged
+	}
+
+	return err
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
