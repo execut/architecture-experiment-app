@@ -237,7 +237,7 @@ func (r *postgresProductRepository) History(ctx context.Context, productID strin
 
         eventAsType := contract.ProductEvent(eventType)
         rowID := id
-        if eventAsType == contract.EventProductQuantityChanged {
+        if eventAsType == contract.EventProductQuantityChanged || eventAsType == contract.EventProductPriceChanged {
             rowID = ""
         }
 
