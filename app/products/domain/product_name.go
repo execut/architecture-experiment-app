@@ -2,13 +2,13 @@ package domain
 
 import "strings"
 
-// ProductName — VO имени продукта. Инкапсулирует имя с триммингом и валидацией.
+// ProductName — VO имени продукта. Инкапсулирует нормализованное имя (лишние пробелы убираются).
 type ProductName struct {
 	value string
 }
 
 func NewProductName(name string) (ProductName, error) {
-	name = strings.TrimSpace(name)
+	name = strings.Join(strings.Fields(name), " ")
 	if name == "" {
 		return ProductName{}, ErrProductNameRequired
 	}

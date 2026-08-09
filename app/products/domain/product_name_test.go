@@ -18,6 +18,15 @@ func TestNewProductName(t *testing.T) {
 		require.Equal(t, "Coffee", name.Value())
 	})
 
+	t.Run("when_multiple_inner_spaces_then_collapsed", func(t *testing.T) {
+		t.Parallel()
+
+		name, err := domain.NewProductName("  Green   Tea  ")
+
+		require.NoError(t, err)
+		require.Equal(t, "Green Tea", name.Value())
+	})
+
 	t.Run("when_empty_name_then_error", func(t *testing.T) {
 		t.Parallel()
 
