@@ -34,6 +34,18 @@ func TestMapper(t *testing.T) {
 		require.ErrorIs(t, err, contract.ErrProductNameRequired)
 	})
 
+	t.Run("when_price_required_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrProductPriceRequired)
+
+		require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+	})
+
+	t.Run("when_quantity_required_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrProductQuantityRequired)
+
+		require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+	})
+
 	t.Run("when_already_exists_then_mapped", func(t *testing.T) {
 		err := mapper.Map(domain.ErrProductAlreadyExists)
 

@@ -11,16 +11,18 @@ import (
 var _ pkgdomain.Entity = (*Product)(nil)
 
 var (
-	ErrInvalidProductID       = errors.New("invalid product id")
-	ErrInvalidUserID          = errors.New("invalid user id")
-	ErrProductNameRequired    = errors.New("product name is required")
-	ErrProductNameNotChanged  = errors.New("product name has not changed")
-	ErrProductAlreadyExists   = errors.New("product already exists")
-	ErrProductNotFound        = errors.New("product not found")
-	ErrProductAlreadyChanged  = errors.New("product already changed by other request")
-	ErrProductAlreadyApproved = errors.New("product already approved")
-	ErrProductAlreadyRejected = errors.New("product already rejected")
-	ErrProductAlreadyDeleted  = errors.New("product already deleted")
+	ErrInvalidProductID        = errors.New("invalid product id")
+	ErrInvalidUserID           = errors.New("invalid user id")
+	ErrProductNameRequired     = errors.New("product name is required")
+	ErrProductNameNotChanged   = errors.New("product name has not changed")
+	ErrProductAlreadyExists    = errors.New("product already exists")
+	ErrProductNotFound         = errors.New("product not found")
+	ErrProductAlreadyChanged   = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved  = errors.New("product already approved")
+	ErrProductAlreadyRejected  = errors.New("product already rejected")
+	ErrProductAlreadyDeleted   = errors.New("product already deleted")
+	ErrProductPriceRequired    = errors.New("product price is required")
+	ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -51,12 +53,20 @@ func NewProduct(id string) (*Product, error) {
 }
 
 // Create создаёт товар: валидирует данные и порождает событие ProductCreated.
-func (p *Product) Create(userID, name, category string, price, quantity uint64) error {
+func (p *Product) Create(userID, name, category string, price, quantity uint64, requirePriceQuantity bool) error {
 	if _, err := uuid.Parse(userID); err != nil {
 		return ErrInvalidUserID
 	}
 	if name == "" {
 		return ErrProductNameRequired
+	}
+	if requirePriceQuantity {
+		if price == 0 {
+			return ErrProductPriceRequired
+		}
+		if quantity == 0 {
+			return ErrProductQuantityRequired
+		}
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductCreated{
