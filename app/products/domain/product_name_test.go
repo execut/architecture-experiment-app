@@ -34,4 +34,22 @@ func TestNewProductName(t *testing.T) {
 
 		require.ErrorIs(t, err, domain.ErrProductNameRequired)
 	})
+
+	t.Run("when_name_too_long_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		name := "A" + string(make([]byte, 200))
+
+		_, err := domain.NewProductName(name)
+
+		require.ErrorIs(t, err, domain.ErrProductNameTooLong)
+	})
+
+	t.Run("when_name_has_special_chars_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := domain.NewProductName("Coffee@!")
+
+		require.ErrorIs(t, err, domain.ErrProductNameInvalidChars)
+	})
 }

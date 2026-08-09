@@ -55,6 +55,14 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 			return contract.ErrProductNameRequired
 		}
 
+		if errors.Is(err, domain.ErrProductNameTooLong) {
+			return contract.ErrProductNameTooLong
+		}
+
+		if errors.Is(err, domain.ErrProductNameInvalidChars) {
+			return contract.ErrProductNameInvalidChars
+		}
+
 		return err
 	}
 
@@ -94,6 +102,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
 		if errors.Is(err, domain.ErrProductNameRequired) {
 			return contract.ErrProductNameRequired
+		}
+
+		if errors.Is(err, domain.ErrProductNameTooLong) {
+			return contract.ErrProductNameTooLong
+		}
+
+		if errors.Is(err, domain.ErrProductNameInvalidChars) {
+			return contract.ErrProductNameInvalidChars
 		}
 
 		return err

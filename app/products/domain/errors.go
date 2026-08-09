@@ -13,4 +13,6 @@ var (
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
+	ErrProductNameTooLong     = errors.New("product name too long")
+	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 )
