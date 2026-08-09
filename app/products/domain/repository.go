@@ -10,6 +10,7 @@ type HistoryItem struct {
 	Name            string
 	ApproveReason   string
 	RejectionReason string
+	Quantity        uint64
 }
 
 // Repository — интерфейс репозитория агрегата Product. Загружает и сохраняет

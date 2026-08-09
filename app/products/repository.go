@@ -124,16 +124,23 @@ func (r *Repository) History(ctx context.Context, productID string) ([]domain.Hi
 			ModeratorID     string
 			ApproveReason   string
 			RejectionReason string
+			Quantity        uint64
 		}
 		_ = json.Unmarshal(payloadBytes, &payload)
 
+		itemID := id
+		if eventName == "product_quantity_changed" {
+			itemID = ""
+		}
+
 		items = append(items, domain.HistoryItem{
-			ID:              id,
+			ID:              itemID,
 			Event:           eventName,
 			ModeratorID:     payload.ModeratorID,
 			Name:            payload.Name,
 			ApproveReason:   payload.ApproveReason,
 			RejectionReason: payload.RejectionReason,
+			Quantity:        payload.Quantity,
 		})
 	}
 
