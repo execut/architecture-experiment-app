@@ -674,6 +674,28 @@ func TestProductServiceListSortedByPrice(t *testing.T) {
     require.Contains(t, productsAsc, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
 }
 
+func TestProductServiceListByCreatedDate(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "DateFilter"})
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{CreatedFrom: "2099-01-01", CreatedTo: "2099-12-31"})
+    require.NoError(t, err)
+    require.Empty(t, products)
+}
+
 func TestProductServiceListSortedByCreatedAt(t *testing.T) {
     t.Parallel()
 

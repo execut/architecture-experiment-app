@@ -30,7 +30,7 @@ type ProductRepository interface {
     History(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
     PendingProducts(ctx context.Context, limit int, offset int) ([]*Product, error)
     RejectedProducts(ctx context.Context) ([]*Product, error)
-    ListProducts(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
+    ListProducts(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*Product, error)
     SearchProducts(ctx context.Context, query string) ([]*Product, error)
     ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
 }
