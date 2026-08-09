@@ -1340,6 +1340,39 @@ func TestProductServiceBlockProduct(t *testing.T) {
 	})
 }
 
+func TestProductServiceBlockDeleted(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_block_deleted_product_then_error", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "BlockDeleted"})
+		require.NoError(t, err)
+
+		err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+		require.NoError(t, err)
+
+		err = application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+
+		require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+	})
+}
+
 func TestProductServiceSearch(t *testing.T) {
 	t.Parallel()
 

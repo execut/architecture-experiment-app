@@ -201,12 +201,18 @@ func (p *Product) UpdateQuantity(quantity Quantity) {
 }
 
 // Block блокирует товар и порождает событие блокировки.
-func (p *Product) Block(moderatorID UserID, reason string) {
+func (p *Product) Block(moderatorID UserID, reason string) error {
+	if p.status == StatusDeleted {
+		return ErrProductAlreadyDeleted
+	}
+
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductBlocked{
 		Name:        p.name,
 		ModeratorID: moderatorID,
 		Reason:      reason,
 	}))
+
+	return nil
 }
 
 // Unblock разблокирует товар и порождает событие разблокировки.
