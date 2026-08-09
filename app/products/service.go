@@ -122,7 +122,13 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return err
 	}
 
-	product.Approve(moderator)
+	if err = product.Approve(moderator); err != nil {
+		if errors.Is(err, domain.ErrProductAlreadyApproved) {
+			return contract.ErrProductAlreadyApproved
+		}
+
+		return err
+	}
 
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyChanged) {

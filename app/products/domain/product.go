@@ -69,11 +69,17 @@ func (p *Product) AutoApproveIfEligible() {
 	}))
 }
 
-func (p *Product) Approve(moderator Moderator) {
+func (p *Product) Approve(moderator Moderator) error {
+	if p.status == ProductStatusApproved {
+		return ErrProductAlreadyApproved
+	}
+
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductApprovedPayload{
 		ModeratorID:   moderator.Value(),
 		ApproveReason: string(ProductApproveReasonModerator),
 	}))
+
+	return nil
 }
 
 func (p *Product) Reject(moderator Moderator) {
