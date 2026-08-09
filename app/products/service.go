@@ -263,9 +263,14 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
+    rejectionReason := contract.ProductRejectionReason(params.Reason)
+    if rejectionReason == "" {
+        rejectionReason = contract.ProductRejectionReasonModerator
+    }
+
     tag, err := tx.Exec(ctx,
         `UPDATE product SET status = 'rejected', rejection_reason = $1 WHERE id = $2`,
-        contract.ProductRejectionReasonModerator, params.ProductID,
+        rejectionReason, params.ProductID,
     )
     if err != nil {
         return err
@@ -280,7 +285,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         map[string]any{
             "name":             name,
             "moderator_id":     params.ModeratorID,
-            "rejection_reason": contract.ProductRejectionReasonModerator,
+            "rejection_reason": rejectionReason,
         },
     ); err != nil {
         return err
