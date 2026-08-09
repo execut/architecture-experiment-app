@@ -37,6 +37,10 @@ func (id *UserID) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	if value == "" {
+		return nil
+	}
+
 	userID, err := NewUserID(value)
 	if err != nil {
 		return err

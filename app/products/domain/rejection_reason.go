@@ -15,7 +15,10 @@ const minSecondRejectionReasonLength = 50
 // RejectionReason — VO причины отклонения товара.
 type RejectionReason string
 
-const RejectionReasonModerator RejectionReason = "Moderator"
+const (
+	RejectionReasonModerator RejectionReason = "Moderator"
+	RejectionReasonAuto      RejectionReason = "Auto"
+)
 
 func (r RejectionReason) String() string {
 	return string(r)

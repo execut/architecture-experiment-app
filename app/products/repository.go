@@ -122,9 +122,14 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	oldVersion := product.Version().Value() - 1
-	tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, rejection_reason=$4, price=$5, quantity=$6, updated_at=NOW(), version=version+1 WHERE id=$7 AND version=$8`,
-		product.Name().String(), product.Status().String(), product.ApproveReason().String(), product.RejectionReason().String(), product.Price().Value(), product.Quantity().Value(), product.ID().String(), oldVersion)
+	if len(product.EventList()) == 0 {
+		return errors.New("no events to save")
+	}
+
+	oldVersion := product.EventList()[0].Version().Value() - 1
+	newVersion := product.Version().Value()
+	tag, err := tx.Exec(ctx, `UPDATE product SET name=$1, status=$2, approve_reason=$3, rejection_reason=$4, price=$5, quantity=$6, updated_at=NOW(), version=$9 WHERE id=$7 AND version=$8`,
+		product.Name().String(), product.Status().String(), product.ApproveReason().String(), product.RejectionReason().String(), product.Price().Value(), product.Quantity().Value(), product.ID().String(), oldVersion, newVersion)
 	if err != nil {
 		return err
 	}

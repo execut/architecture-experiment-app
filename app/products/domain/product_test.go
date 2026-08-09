@@ -499,6 +499,72 @@ func TestProductPriceChangeModeration(t *testing.T) {
 	})
 }
 
+func TestProductAutoReject(t *testing.T) {
+	t.Parallel()
+
+	t.Run("when_auto_reject_then_rejected_auto", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0), "")
+		product.AutoReject()
+
+		require.Equal(t, domain.StatusRejected, product.Status())
+		require.Equal(t, domain.RejectionReasonAuto, product.RejectionReason())
+	})
+
+	t.Run("when_free_keyword_then_auto_rejectable", func(t *testing.T) {
+		t.Parallel()
+
+		require.True(t, domain.IsAutoRejectable(domain.Description("Получите подарок бесплатно")))
+	})
+
+	t.Run("when_guarantee_keyword_then_auto_rejectable", func(t *testing.T) {
+		t.Parallel()
+
+		require.True(t, domain.IsAutoRejectable(domain.Description("Гарантия 100%")))
+	})
+
+	t.Run("when_clean_description_then_not_auto_rejectable", func(t *testing.T) {
+		t.Parallel()
+
+		require.False(t, domain.IsAutoRejectable(domain.Description("Обычное описание")))
+	})
+
+	t.Run("when_approve_auto_rejected_then_cannot_be_approved", func(t *testing.T) {
+		t.Parallel()
+
+		id, err := domain.NewProductID(uuid.NewString())
+		require.NoError(t, err)
+
+		userID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		moderatorID, err := domain.NewUserID(uuid.NewString())
+		require.NoError(t, err)
+
+		name, err := domain.NewName("Coffee")
+		require.NoError(t, err)
+
+		product := domain.NewProduct(id)
+		product.Create(name, userID, "", domain.NewPrice(0), domain.NewQuantity(0), "")
+		product.AutoReject()
+
+		err = product.Approve(moderatorID, domain.ApproveReasonModerator)
+
+		require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+	})
+}
+
 func TestValidateRequiredPriceQuantity(t *testing.T) {
 	t.Parallel()
 

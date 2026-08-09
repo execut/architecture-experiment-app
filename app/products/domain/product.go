@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 
 	businessevents "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
 	version "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
@@ -17,6 +18,7 @@ var ErrProductPriceRequired = errors.New("product price is required")
 var ErrProductQuantityRequired = errors.New("product quantity is required")
 var ErrSelfModeration = errors.New("cannot moderate own product")
 var ErrProductBlocked = errors.New("product blocked")
+var ErrProductCannotBeApproved = errors.New("product cannot be approved")
 
 // ValidateRequiredPriceQuantity проверяет, что цена и количество заданы, когда это обязательно.
 func ValidateRequiredPriceQuantity(price Price, quantity Quantity) error {
@@ -123,6 +125,9 @@ func (p *Product) Approve(moderatorID UserID, reason ApproveReason) error {
 	if p.status == StatusApproved {
 		return ErrProductAlreadyApproved
 	}
+	if p.rejectionReason == RejectionReasonAuto {
+		return ErrProductCannotBeApproved
+	}
 
 	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductApproved{
 		ModeratorID: moderatorID,
@@ -156,6 +161,21 @@ func (p *Product) Reject(moderatorID UserID, reason RejectionReason) error {
 	}))
 
 	return nil
+}
+
+// AutoReject автоматически отклоняет товар из-за мошеннических ключевых слов.
+func (p *Product) AutoReject() {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductRejected{
+		Name:   p.name,
+		Reason: RejectionReasonAuto,
+	}))
+}
+
+// IsAutoRejectable возвращает true, если описание содержит мошеннические ключевые слова.
+func IsAutoRejectable(description Description) bool {
+	lower := strings.ToLower(string(description))
+
+	return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 // ApproveAuto автоматически одобряет товар и порождает событие авто-одобрения.

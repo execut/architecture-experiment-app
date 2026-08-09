@@ -58,6 +58,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		product.ApproveAuto()
 	}
 
+	if domain.IsAutoRejectable(domain.Description(params.Description)) {
+		product.AutoReject()
+	}
+
 	if err := s.repository.Create(ctx, product, params.IdempotencyKey); err != nil {
 		return s.mapper.Map(err)
 	}
@@ -104,6 +108,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
 	if err := product.Update(name, newCategory, newPrice, newQuantity, newDescription); err != nil {
 		return s.mapper.Map(err)
+	}
+
+	if newDescription != nil && domain.IsAutoRejectable(*newDescription) {
+		product.AutoReject()
 	}
 
 	if err := s.repository.Save(ctx, product); err != nil {
