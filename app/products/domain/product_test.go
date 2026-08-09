@@ -298,6 +298,16 @@ func TestProductCreate(t *testing.T) {
 		require.Empty(t, product.EventList())
 	})
 
+	t.Run("when_name_too_long_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+
+		err = product.Create(uuid.NewString(), "A"+string(make([]byte, 200)), "", 0, 0, false)
+
+		require.ErrorIs(t, err, domain.ErrProductNameTooLong)
+		require.Empty(t, product.EventList())
+	})
+
 	t.Run("when_create_then_event_applied_and_list_kept", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)

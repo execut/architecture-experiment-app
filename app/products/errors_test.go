@@ -46,6 +46,12 @@ func TestMapper(t *testing.T) {
 		require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
 	})
 
+	t.Run("when_name_too_long_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrProductNameTooLong)
+
+		require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+	})
+
 	t.Run("when_already_exists_then_mapped", func(t *testing.T) {
 		err := mapper.Map(domain.ErrProductAlreadyExists)
 

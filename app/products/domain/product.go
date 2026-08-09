@@ -10,6 +10,9 @@ import (
 
 var _ pkgdomain.Entity = (*Product)(nil)
 
+// maxProductNameLength — максимальная длина названия товара.
+const maxProductNameLength = 200
+
 var (
 	ErrInvalidProductID        = errors.New("invalid product id")
 	ErrInvalidUserID           = errors.New("invalid user id")
@@ -23,6 +26,7 @@ var (
 	ErrProductAlreadyDeleted   = errors.New("product already deleted")
 	ErrProductPriceRequired    = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
+	ErrProductNameTooLong      = errors.New("product name too long")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -59,6 +63,9 @@ func (p *Product) Create(userID, name, category string, price, quantity uint64, 
 	}
 	if name == "" {
 		return ErrProductNameRequired
+	}
+	if len(name) > maxProductNameLength {
+		return ErrProductNameTooLong
 	}
 	if requirePriceQuantity {
 		if price == 0 {
