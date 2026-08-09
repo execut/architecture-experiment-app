@@ -1858,6 +1858,48 @@ func TestProductModerationStatisticsByModerator(t *testing.T) {
     })
 }
 
+func TestProductHistoryFilterByDateRange(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "DateRange",
+        })
+        require.NoError(t, err)
+    })
+
+    t.Run("filter_by_date_range", func(t *testing.T) {
+        history, err := svc.ProductHistory(ctx, contract.ProductHistory{
+            ProductID: productID,
+            DateFrom:  "2020-01-01",
+            DateTo:    "2020-12-31",
+        })
+        require.NoError(t, err)
+        require.Empty(t, history)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 
