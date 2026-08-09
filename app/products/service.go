@@ -86,6 +86,16 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    if params.RequirePriceQuantity {
+        if params.Price == 0 {
+            return contract.ErrProductPriceRequired
+        }
+
+        if params.Quantity == 0 {
+            return contract.ErrProductQuantityRequired
+        }
+    }
+
     status, approveReason := s.autoApproveStatus(name)
 
     if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, name, params.Category, params.Price, params.Quantity, 1, status, approveReason); err != nil {

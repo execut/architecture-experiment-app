@@ -954,6 +954,48 @@ func TestServiceModerationStatistics_ThenRepositoryModerationStatisticsCalled(t 
     require.Equal(t, uint64(1), stats.TotalRejected)
 }
 
+func TestServiceCreateProduct_WhenRequirePriceAndZeroPrice_ThenErrProductPriceRequired(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID:            uuid.NewString(),
+        UserID:               uuid.NewString(),
+        Name:                 "NoPrice",
+        RequirePriceQuantity: true,
+        Price:                0,
+        Quantity:             100,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+}
+
+func TestServiceCreateProduct_WhenRequirePriceAndZeroQuantity_ThenErrProductQuantityRequired(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID:            uuid.NewString(),
+        UserID:               uuid.NewString(),
+        Name:                 "NoQuantity",
+        RequirePriceQuantity: true,
+        Price:                100,
+        Quantity:             0,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 
