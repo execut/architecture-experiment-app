@@ -236,11 +236,16 @@ func (r *productRepository) Delete(ctx context.Context, productID string, versio
     return nil
 }
 
-func (r *productRepository) Approve(ctx context.Context, productID string, version int) error {
+func (r *productRepository) Approve(
+    ctx context.Context,
+    productID string,
+    version int,
+    approveReason contract.ProductApproveReason,
+) error {
     result, err := r.pool.Exec(ctx,
         `UPDATE product SET status = $1, approve_reason = $2, version = version + 1, updated_at = NOW()
          WHERE id = $3 AND version = $4`,
-        contract.ProductStatusApproved, contract.ProductApproveReasonModerator, productID, version,
+        contract.ProductStatusApproved, approveReason, productID, version,
     )
     if err != nil {
         return err

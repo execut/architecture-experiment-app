@@ -299,7 +299,7 @@ func TestServiceApproveProduct_WhenValidParams_ThenRepositoryApproveCalled(t *te
         Name:   testhelper.TestProductName,
         Status: contract.ProductStatusPending,
     }, 1, nil)
-    repository.EXPECT().Approve(gomock.Any(), productID, 1).Return(nil)
+    repository.EXPECT().Approve(gomock.Any(), productID, 1, contract.ProductApproveReasonModerator).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductApproved, gomock.Any()).Return(nil)
 
     err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
@@ -616,6 +616,35 @@ func TestServiceDeleteProduct_WhenValidParams_ThenRepositoryDeleteCalled(t *test
     err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
         ProductID: productID,
         UserID:    uuid.NewString(),
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceApproveProduct_WhenCustomReason_ThenRepositoryApproveWithReason(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+    repository.EXPECT().Approve(gomock.Any(), productID, 1,
+        contract.ProductApproveReason("All looks good")).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductApproved, gomock.Any()).Return(nil)
+
+    err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "All looks good",
     })
 
     require.NoError(t, err)

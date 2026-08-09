@@ -21,7 +21,7 @@ type ProductRepository interface {
     ) error
     Get(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus) error
-    Approve(ctx context.Context, productID string, version int) error
+    Approve(ctx context.Context, productID string, version int, approveReason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int) error
     Delete(ctx context.Context, productID string, version int) error
     Restore(ctx context.Context, productID string, version int) error
@@ -164,7 +164,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
-    if err := s.productRepository.Approve(ctx, params.ProductID, version); err != nil {
+    approveReason := contract.ProductApproveReasonModerator
+    if params.Reason != "" {
+        approveReason = contract.ProductApproveReason(params.Reason)
+    }
+
+    if err := s.productRepository.Approve(ctx, params.ProductID, version, approveReason); err != nil {
         return err
     }
 
@@ -172,7 +177,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         map[string]any{
             "name":           product.Name,
             "moderator_id":   params.ModeratorID,
-            "approve_reason": string(contract.ProductApproveReasonModerator),
+            "approve_reason": string(approveReason),
         })
 }
 
