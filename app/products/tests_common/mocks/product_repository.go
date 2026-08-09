@@ -85,6 +85,21 @@ func (mr *MockProductRepositoryMockRecorder) Get(ctx, productID any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockProductRepository)(nil).Get), ctx, productID)
 }
 
+// ListByStatus mocks base method.
+func (m *MockProductRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByStatus", ctx, status)
+	ret0, _ := ret[0].([]contract.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByStatus indicates an expected call of ListByStatus.
+func (mr *MockProductRepositoryMockRecorder) ListByStatus(ctx, status any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByStatus", reflect.TypeOf((*MockProductRepository)(nil).ListByStatus), ctx, status)
+}
+
 // ListEvents mocks base method.
 func (m *MockProductRepository) ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error) {
 	m.ctrl.T.Helper()

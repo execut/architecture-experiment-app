@@ -46,11 +46,7 @@ func TestServiceSmoke_ReadMethods(t *testing.T) {
     service := newSmokeService(t)
     ctx := context.Background()
 
-    productsList, err := service.PendingProducts(ctx, contract.PendingProducts{})
-    require.NoError(t, err)
-    require.Empty(t, productsList)
-
-    productsList, err = service.RejectedProducts(ctx, contract.RejectedProducts{})
+    productsList, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
     require.NoError(t, err)
     require.Empty(t, productsList)
 

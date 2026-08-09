@@ -286,6 +286,49 @@ func TestServiceUpdateRejectedProduct_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServicePendingProducts_WhenMixedStatuses_ThenOnlyPendingReturned(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    pendingProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    rejectedProductID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{pendingProductID, approvedProductID, rejectedProductID} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    for _, id := range []string{pendingProductID, approvedProductID, rejectedProductID} {
+        require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: id,
+            UserID:    userID,
+            Name:      "Pending list",
+        }))
+    }
+
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   approvedProductID,
+        ModeratorID: moderatorID,
+    }))
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   rejectedProductID,
+        ModeratorID: moderatorID,
+    }))
+
+    products, err := service.PendingProducts(ctx, contract.PendingProducts{})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "Pending list", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, products, contract.Product{ID: approvedProductID, Name: "Pending list", UserID: userID, Status: contract.ProductStatusApproved})
+    require.NotContains(t, products, contract.Product{ID: rejectedProductID, Name: "Pending list", UserID: userID, Status: contract.ProductStatusRejected})
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

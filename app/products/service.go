@@ -24,6 +24,7 @@ type ProductRepository interface {
     Reject(ctx context.Context, productID string, version int) error
     SaveEvent(ctx context.Context, entryID string, eventType contract.ProductEvent, payload map[string]any) error
     ListEvents(ctx context.Context, entryID string) ([]contract.ProductHistoryRow, error)
+    ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
 }
 
 type Service struct {
@@ -222,7 +223,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    return s.productRepository.ListByStatus(ctx, contract.ProductStatusPending)
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
