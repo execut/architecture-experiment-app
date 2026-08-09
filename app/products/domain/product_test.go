@@ -100,6 +100,43 @@ func TestProductCreateWhenAutoApproveNameThenAutoApproved(t *testing.T) {
     require.Len(t, product.EventList(), 2)
 }
 
+func TestProductCreateWhenCatWithHighPriceThenNotAutoApproved(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Кот", "", 6000, 0, false, "")
+
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+    require.Empty(t, product.ApproveReason())
+    require.Len(t, product.EventList(), 1)
+}
+
+func TestProductCreateWhenCatWithPrice5000ThenAutoApproved(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Кот", "", 5000, 0, false, "")
+
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusApproved, product.Status())
+    require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+}
+
 func TestProductApproveWhenAlreadyApprovedThenErrorAndNoEvent(t *testing.T) {
     t.Parallel()
 

@@ -50,6 +50,8 @@ const (
     autoApproveNameDog = "Собака"
 )
 
+const maxAutoApprovePrice uint64 = 5000
+
 // ProductRejectionReason — причина отклонения товара.
 type ProductRejectionReason string
 
@@ -179,7 +181,7 @@ func (p *Product) Create(userID UserID, name string, category string, price uint
         Description: description,
     }))
 
-    if name == autoApproveNameCat || name == autoApproveNameDog {
+    if (name == autoApproveNameCat || name == autoApproveNameDog) && price <= maxAutoApprovePrice {
         p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductAutoApproved{
             Name:          name,
             ApproveReason: ProductApproveReasonAuto,
