@@ -1710,3 +1710,43 @@ func TestService_DeleteProduct_WithReason(t *testing.T) {
     require.Equal(t, contract.EventProductDeleted, history[1].Event)
     require.Equal(t, "No longer needed", history[1].Reason)
 }
+
+func TestService_ModerationStatistics_ByModerator(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "StatsByMod"})
+    require.NoError(t, err)
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: pid, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{DateFrom: "2024-01-01", DateTo: "2030-12-31"})
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.ByModerator)
+    found := false
+    for _, m := range stats.ByModerator {
+        if m.ModeratorID == moderatorID {
+            require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+            found = true
+        }
+    }
+    require.True(t, found)
+}

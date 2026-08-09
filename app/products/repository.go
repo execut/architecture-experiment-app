@@ -475,7 +475,33 @@ func (r *postgresProductRepository) Stats(ctx context.Context, dateFrom string, 
     stats.PeriodStart = dateFrom
     stats.PeriodEnd = dateTo
 
-    return stats, nil
+    rows, err := r.pool.Query(ctx, `
+        SELECT COALESCE(payload->>'ModeratorID', '') AS moderator_id,
+               COUNT(*) FILTER (WHERE event = $3) AS approved,
+               COUNT(*) FILTER (WHERE event = $4) AS rejected
+        FROM event
+        WHERE created_at >= $1::timestamptz AND created_at <= $2::timestamptz
+          AND event IN ($3, $4)
+        GROUP BY payload->>'ModeratorID'`,
+        dateFrom, dateTo,
+        string(contract.EventProductApproved),
+        string(contract.EventProductRejected),
+    )
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    stats.ByModerator = make([]contract.ModeratorStat, 0)
+    for rows.Next() {
+        var m contract.ModeratorStat
+        if err := rows.Scan(&m.ModeratorID, &m.TotalApproved, &m.TotalRejected); err != nil {
+            return contract.ModerationStats{}, err
+        }
+        stats.ByModerator = append(stats.ByModerator, m)
+    }
+
+    return stats, rows.Err()
 }
 
 // Delete переводит товар в статус deleted (мягкое удаление). Обновление
