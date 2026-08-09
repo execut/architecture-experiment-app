@@ -405,8 +405,9 @@ func (r *Repository) Rejected(ctx context.Context) ([]domain.Product, error) {
 	return r.listByStatus(ctx, "rejected")
 }
 
-// List возвращает товары, опционально фильтруя по статусу и категории.
-func (r *Repository) List(ctx context.Context, status, category string) ([]domain.Product, error) {
+// List возвращает товары, опционально фильтруя по статусу, категории
+// и диапазону цен.
+func (r *Repository) List(ctx context.Context, status, category string, priceFrom, priceTo uint64) ([]domain.Product, error) {
 	query := `SELECT id, name, user_id, category, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product`
 	args := []interface{}{}
@@ -418,6 +419,14 @@ func (r *Repository) List(ctx context.Context, status, category string) ([]domai
 	if category != "" {
 		conditions = append(conditions, fmt.Sprintf(`category = $%d`, len(args)+1))
 		args = append(args, category)
+	}
+	if priceFrom > 0 {
+		conditions = append(conditions, fmt.Sprintf(`price >= $%d`, len(args)+1))
+		args = append(args, priceFrom)
+	}
+	if priceTo > 0 {
+		conditions = append(conditions, fmt.Sprintf(`price <= $%d`, len(args)+1))
+		args = append(args, priceTo)
 	}
 	if len(conditions) > 0 {
 		query += ` WHERE ` + strings.Join(conditions, " AND ")
