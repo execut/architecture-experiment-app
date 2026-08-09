@@ -2,6 +2,7 @@ package domain
 
 import (
     "errors"
+    "strings"
 
     pevent "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 )
@@ -92,6 +93,8 @@ func (p *Product) Version() int64 {
 
 // Create — создание товара с указанным идентификатором пользователя и названием.
 func (p *Product) Create(userID UserID, name string) error {
+    name = normalizeName(name)
+
     if name == "" {
         return ErrProductNameRequired
     }
@@ -113,6 +116,8 @@ func (p *Product) Create(userID UserID, name string) error {
 
 // UpdateName — изменение названия товара.
 func (p *Product) UpdateName(name string) error {
+    name = normalizeName(name)
+
     if name == p.name {
         return ErrProductNameNotChanged
     }
@@ -122,6 +127,11 @@ func (p *Product) UpdateName(name string) error {
     }))
 
     return nil
+}
+
+// normalizeName — убирает лишние пробелы в названии товара.
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 // Approve — одобрение товара модератором с указанной причиной.

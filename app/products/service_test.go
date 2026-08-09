@@ -339,6 +339,43 @@ func TestProductServicePendingProducts(t *testing.T) {
     require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
 }
 
+func TestProductServiceNameSpacesNormalized(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "  Coffee  ",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Coffee", product.Name)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "  Green   Tea  ",
+    })
+    require.NoError(t, err)
+
+    product, err = application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Green Tea", product.Name)
+}
+
 func TestProductServiceUpdateWhenConflictThenError(t *testing.T) {
     t.Parallel()
 

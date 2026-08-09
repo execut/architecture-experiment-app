@@ -212,6 +212,43 @@ func TestProductUpdateNameWhenRejectedThenReturnsToPending(t *testing.T) {
     require.Empty(t, product.RejectionReason())
 }
 
+func TestProductCreateWhenNameHasExtraSpacesThenNormalized(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "  Coffee  ")
+
+    require.NoError(t, err)
+    require.Equal(t, "Coffee", product.Name())
+}
+
+func TestProductUpdateNameWhenHasExtraSpacesThenNormalized(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee")
+    require.NoError(t, err)
+
+    err = product.UpdateName("  Green   Tea  ")
+
+    require.NoError(t, err)
+    require.Equal(t, "Green Tea", product.Name())
+}
+
 func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
     t.Parallel()
 
