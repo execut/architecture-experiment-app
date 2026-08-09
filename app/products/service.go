@@ -349,7 +349,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    products, err := s.repo.SearchProducts(ctx, params.Query)
+    products, err := s.repo.SearchProducts(ctx, params.Query, params.SearchIn)
     if err != nil {
         return nil, err
     }

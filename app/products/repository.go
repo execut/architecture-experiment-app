@@ -340,11 +340,16 @@ func (r *ProductRepository) ListProducts(ctx context.Context, status domain.Prod
     return r.queryProducts(ctx, string(status), category, priceFrom, priceTo, sortBy, sortOrder, createdFrom, createdTo, 0, 0)
 }
 
-func (r *ProductRepository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
+func (r *ProductRepository) SearchProducts(ctx context.Context, query string, searchIn string) ([]*domain.Product, error) {
+    col := "name"
+    if searchIn == "description" {
+        col = "description"
+    }
+
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, category, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), price, quantity, description, version
         FROM product
-        WHERE name ILIKE $1`, "%"+query+"%")
+        WHERE `+col+` ILIKE $1`, "%"+query+"%")
     if err != nil {
         return nil, err
     }
