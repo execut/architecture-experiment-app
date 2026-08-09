@@ -278,7 +278,9 @@ func (r *Repository) deleteProduct(ctx context.Context, entity *domain.Product, 
 		return domain.ErrProductAlreadyChanged
 	}
 
-	return r.insertEvent(ctx, entity.ID(), "product_deleted", struct{}{})
+	return r.insertEvent(ctx, entity.ID(), "product_deleted", struct {
+		Reason string
+	}{Reason: entity.Reason()})
 }
 
 func (r *Repository) restoreProduct(ctx context.Context, entity *domain.Product, version int64) error {

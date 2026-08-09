@@ -94,7 +94,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("when_delete_then_product_deleted", func(t *testing.T) {
-		err := product.Delete()
+		err := product.Delete("")
 
 		require.NoError(t, err)
 		require.Equal(t, "deleted", product.Status())
@@ -134,7 +134,7 @@ func TestProductLifecycle(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
-		require.NoError(t, product.Delete())
+		require.NoError(t, product.Delete(""))
 		require.Len(t, product.EventList(), 2)
 
 		err = product.Block(uuid.NewString(), "Reason")
@@ -234,10 +234,10 @@ func TestProductDelete(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
-		require.NoError(t, product.Delete())
+		require.NoError(t, product.Delete(""))
 		require.Len(t, product.EventList(), 2)
 
-		err = product.Delete()
+		err = product.Delete("")
 
 		require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
 		require.Len(t, product.EventList(), 2, "повторное удаление не должно добавлять событие")

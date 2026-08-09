@@ -279,12 +279,16 @@ func (p *Product) AutoApprove(reason string) error {
 }
 
 // Delete удаляет товар.
-func (p *Product) Delete() error {
+func (p *Product) Delete(reason string) error {
 	if p.status == "deleted" {
 		return ErrProductAlreadyDeleted
 	}
 
-	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductDeleted{}))
+	p.reason = reason
+
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductDeleted{
+		Reason: reason,
+	}))
 
 	return nil
 }
