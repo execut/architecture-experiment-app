@@ -451,6 +451,26 @@ func TestServiceApproveProduct(t *testing.T) {
         require.Equal(t, historyBefore, historyAfter)
     })
 
+    t.Run("when_approve_own_product_then_error", func(t *testing.T) {
+        ownProductID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, ownProductID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: ownProductID,
+            UserID:    userID,
+            Name:      "OwnApprove",
+        })
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   ownProductID,
+            ModeratorID: userID,
+        })
+        require.ErrorIs(t, err, contract.ErrSelfModeration)
+    })
+
     t.Run("when_approve_missing_product_then_not_found", func(t *testing.T) {
         err := service.ApproveProduct(ctx, contract.ApproveProduct{
             ProductID:   uuid.NewString(),
