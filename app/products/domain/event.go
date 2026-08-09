@@ -24,3 +24,7 @@ type ProductRejectedPayload struct {
 type ProductAutoApprovedPayload struct {
 	ApproveReason string
 }
+
+type ProductDeletedPayload struct {
+	User string
+}

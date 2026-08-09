@@ -69,6 +69,12 @@ func (p *Product) AutoApproveIfEligible() {
 	}))
 }
 
+func (p *Product) Delete() {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductDeletedPayload{
+		User: p.user.Value(),
+	}))
+}
+
 func (p *Product) Approve(moderator Moderator) error {
 	if p.status == ProductStatusApproved {
 		return ErrProductAlreadyApproved
@@ -127,6 +133,8 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.status = ProductStatusApproved
 		p.approveReason = ProductApproveReason(payload.ApproveReason)
 		p.rejectionReason = ""
+	case ProductDeletedPayload:
+		p.status = ProductStatusDeleted
 	}
 }
 

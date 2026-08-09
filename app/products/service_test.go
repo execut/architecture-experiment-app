@@ -112,6 +112,18 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Empty(t, product.ApproveReason)
 	})
 
+	t.Run("delete", func(t *testing.T) {
+		err := application.DeleteProduct(ctx, contract.DeleteProduct{
+			ProductID: productID,
+			UserID:    userID,
+		})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusDeleted, product.Status)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,

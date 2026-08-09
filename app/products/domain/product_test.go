@@ -77,6 +77,13 @@ func TestProductLifecycle(t *testing.T) {
 		require.Len(t, product.EventList(), 6)
 	})
 
+	t.Run("delete", func(t *testing.T) {
+		product.Delete()
+
+		require.Equal(t, domain.ProductStatusDeleted, product.Status())
+		require.Len(t, product.EventList(), 7)
+	})
+
 	t.Run("clean_event_list", func(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())
