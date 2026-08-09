@@ -104,6 +104,12 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, uint64(2500), product.Price())
     })
 
+    t.Run("change_quantity", func(t *testing.T) {
+        product.ChangeQuantity(50)
+
+        require.Equal(t, uint64(50), product.Quantity())
+    })
+
     t.Run("delete", func(t *testing.T) {
         err := product.Delete(userID.String())
 

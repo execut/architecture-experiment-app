@@ -170,6 +170,10 @@ func (p *Product) ChangePrice(price uint64) {
     p.price = price
 }
 
+func (p *Product) ChangeQuantity(quantity uint64) {
+    p.quantity = quantity
+}
+
 func (p *Product) Delete(userID string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
