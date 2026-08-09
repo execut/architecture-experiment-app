@@ -106,6 +106,29 @@ func TestProductLifecycle(t *testing.T) {
         })
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("approve", func(t *testing.T) {
+        moderatorID := uuid.NewString()
+
+        err := svc.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+    })
+
+    t.Run("approve_not_found", func(t *testing.T) {
+        err := svc.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   uuid.NewString(),
+            ModeratorID: uuid.NewString(),
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
 }
 
 func TestProductConcurrentUpdate(t *testing.T) {
