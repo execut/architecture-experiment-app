@@ -283,6 +283,34 @@ func TestProductQuantity(t *testing.T) {
     })
 }
 
+func TestProductLowStock(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_quantity_below_threshold_then_low_stock", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        product.SetLowStockThreshold(10)
+        product.SetQuantity(5)
+
+        require.True(t, product.IsLowStock())
+    })
+
+    t.Run("when_quantity_above_threshold_then_not_low_stock", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        product.SetLowStockThreshold(10)
+        product.SetQuantity(50)
+
+        require.False(t, product.IsLowStock())
+    })
+}
+
 func TestProductUpdateApprovedReturnsToPending(t *testing.T) {
     t.Parallel()
 

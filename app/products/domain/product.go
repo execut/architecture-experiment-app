@@ -35,6 +35,7 @@ type Product struct {
     Category        string
     Price           uint64
     Quantity        uint64
+    LowStockThreshold uint64
     Status          ProductStatus
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
@@ -80,6 +81,14 @@ func (p *Product) SetPrice(price uint64) {
 
 func (p *Product) SetQuantity(quantity uint64) {
     p.Quantity = quantity
+}
+
+func (p *Product) SetLowStockThreshold(threshold uint64) {
+    p.LowStockThreshold = threshold
+}
+
+func (p *Product) IsLowStock() bool {
+    return p.LowStockThreshold > 0 && p.Quantity < p.LowStockThreshold
 }
 
 func (p *Product) UpdateName(name string) error {

@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "errors"
+    "strconv"
 
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
@@ -35,6 +36,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
     product.SetPrice(params.Price)
     product.SetQuantity(params.Quantity)
+    product.SetLowStockThreshold(params.LowStockThreshold)
 
     if product.ShouldAutoApprove() {
         if err := product.AutoApprove(); err != nil {
@@ -150,6 +152,14 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 
     if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {
         return mapError(err)
+    }
+
+    if product.IsLowStock() {
+        if err := s.productRepo.AddEvent(ctx, product.ID, domain.EventProductQuantityChanged, map[string]string{
+            "quantity": strconv.FormatUint(product.Quantity, 10),
+        }); err != nil {
+            return err
+        }
     }
 
     return nil
@@ -303,14 +313,20 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
     rows := make([]contract.ProductHistoryRow, 0, len(events))
     for _, event := range events {
-        rows = append(rows, contract.ProductHistoryRow{
-            ID:              event.ID,
+        row := contract.ProductHistoryRow{
             Event:           contract.ProductEvent(event.Event),
             ModeratorID:     event.ModeratorID,
             Name:            event.Name,
             ApproveReason:   contract.ProductApproveReason(event.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(event.RejectionReason),
-        })
+            Quantity:        event.Quantity,
+        }
+
+        if event.Event != domain.EventProductQuantityChanged {
+            row.ID = event.ID
+        }
+
+        rows = append(rows, row)
     }
 
     return rows, nil
