@@ -188,6 +188,19 @@ func TestProductApprove(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
 		require.Len(t, product.EventList(), 1, "повторное одобрение не должно добавлять событие")
 	})
+
+	t.Run("when_approve_own_product_then_error", func(t *testing.T) {
+		userID := uuid.NewString()
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(userID, testProductName, "", "", 0, 0, false))
+		require.Len(t, product.EventList(), 1)
+
+		err = product.Approve(userID, "Moderator")
+
+		require.ErrorIs(t, err, domain.ErrSelfModeration)
+		require.Len(t, product.EventList(), 1, "самоодобрение не должно добавлять событие")
+	})
 }
 
 func TestProductDelete(t *testing.T) {

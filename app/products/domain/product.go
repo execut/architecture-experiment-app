@@ -31,6 +31,7 @@ var (
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong      = errors.New("product name too long")
 	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
+	ErrSelfModeration          = errors.New("cannot moderate own product")
 )
 
 // Product — агрегат товара. Создание и изменение состояния производится
@@ -295,6 +296,9 @@ func (p *Product) Reject(moderatorID, reason string) error {
 func (p *Product) Approve(moderatorID, reason string) error {
 	if p.status == "approved" {
 		return ErrProductAlreadyApproved
+	}
+	if p.userID == moderatorID {
+		return ErrSelfModeration
 	}
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID

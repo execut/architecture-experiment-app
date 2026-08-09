@@ -58,6 +58,12 @@ func TestMapper(t *testing.T) {
 		require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
 	})
 
+	t.Run("when_self_moderation_then_mapped", func(t *testing.T) {
+		err := mapper.Map(domain.ErrSelfModeration)
+
+		require.ErrorIs(t, err, contract.ErrSelfModeration)
+	})
+
 	t.Run("when_already_exists_then_mapped", func(t *testing.T) {
 		err := mapper.Map(domain.ErrProductAlreadyExists)
 
