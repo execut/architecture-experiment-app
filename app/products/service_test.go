@@ -970,6 +970,32 @@ func TestServiceCreateProductPrice(t *testing.T) {
     })
 }
 
+func TestServiceCreateProductQuantity(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    t.Run("when_create_product_with_quantity_then_quantity_saved", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Stocked",
+            Quantity:  100,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, uint64(100), product.Quantity)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
