@@ -1501,6 +1501,43 @@ func TestDeleteProductWithReason(t *testing.T) {
 	require.Equal(t, "No longer needed", history[1].Reason)
 }
 
+func TestModerationStatisticsByModerator(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "StatsByMod"})
+	require.NoError(t, err)
+
+	err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+	require.NoError(t, err)
+
+	stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+		DateFrom: "2024-01-01",
+		DateTo:   "2030-12-31",
+	})
+	require.NoError(t, err)
+
+	require.NotEmpty(t, stats.ByModerator)
+	found := false
+	for _, m := range stats.ByModerator {
+		if m.ModeratorID == moderatorID {
+			require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+			found = true
+		}
+	}
+	require.True(t, found)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

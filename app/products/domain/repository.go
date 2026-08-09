@@ -15,11 +15,20 @@ type HistoryItem struct {
 	Reason          string
 }
 
+// ModeratorStat — статистика модератора за период.
+type ModeratorStat struct {
+	ModeratorID    string
+	TotalApproved  uint64
+	TotalRejected  uint64
+	AvgTimeSeconds float64
+}
+
 // ModerationStats — статистика модерации за период.
 type ModerationStats struct {
 	TotalCreated  uint64
 	TotalApproved uint64
 	TotalRejected uint64
+	ByModerator   []ModeratorStat
 }
 
 // Repository — интерфейс репозитория агрегата Product. Загружает и сохраняет
