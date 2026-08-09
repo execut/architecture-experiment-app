@@ -1337,6 +1337,46 @@ func TestListProductsFilterByCreatedDate(t *testing.T) {
 	require.Empty(t, products)
 }
 
+func TestSearchProductsInDescription(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	otherPid := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, pid)
+		cleanupProduct(ctx, otherPid)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID:   pid,
+		UserID:      userID,
+		Name:        "SearchDesc",
+		Description: "This is a unique description",
+	})
+	require.NoError(t, err)
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID:   otherPid,
+		UserID:      userID,
+		Name:        "OtherProduct",
+		Description: "Some other description",
+	})
+	require.NoError(t, err)
+
+	products, err := service.SearchProducts(ctx, contract.SearchProducts{
+		Query:    "unique",
+		SearchIn: "description",
+	})
+	require.NoError(t, err)
+	require.Len(t, products, 1)
+	require.Equal(t, pid, products[0].ID)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {

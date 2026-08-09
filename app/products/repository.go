@@ -471,11 +471,21 @@ func sortDirection(order string) string {
 	return "ASC"
 }
 
-// Search возвращает товары, у которых название содержит query.
-func (r *Repository) Search(ctx context.Context, query string) ([]domain.Product, error) {
+// Search возвращает товары, у которых название или описание содержат query.
+func (r *Repository) Search(ctx context.Context, query, searchIn string) ([]domain.Product, error) {
+	var where string
+	switch searchIn {
+	case "description":
+		where = `description ILIKE $1`
+	case "all":
+		where = `(name ILIKE $1 OR description ILIKE $1)`
+	default:
+		where = `name ILIKE $1`
+	}
+
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, name, user_id, category, description, price, quantity, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
-		FROM product WHERE name ILIKE $1 ORDER BY created_at ASC`,
+		FROM product WHERE `+where+` ORDER BY created_at ASC`,
 		"%"+query+"%",
 	)
 	if err != nil {
