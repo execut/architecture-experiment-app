@@ -16,6 +16,9 @@ var ErrProductAlreadyDeleted = errors.New("product already deleted")
 var ErrProductPriceRequired = errors.New("product price is required")
 var ErrProductQuantityRequired = errors.New("product quantity is required")
 var ErrProductNameTooLong = errors.New("product name too long")
+var ErrProductPriceExceeded = errors.New("product price exceeds maximum")
+
+const maxProductPrice uint64 = 10_000_000
 
 var _ pevent.Entity = (*Product)(nil)
 
@@ -140,6 +143,10 @@ func (p *Product) Create(userID UserID, name string, category string, price uint
         }
     }
 
+    if price > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductCreated{
         UserID:      userID,
         Name:        name,
@@ -188,6 +195,10 @@ func (p *Product) UpdateDetails(name string, newCategory *string, newPrice *uint
         return ErrProductNameNotChanged
     }
 
+    if newPrice != nil && *newPrice > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductUpdated{
         Name:        name,
         Category:    newCategory,
@@ -233,6 +244,10 @@ func (p *Product) Restore() error {
 
 // UpdatePrice — изменение цены товара.
 func (p *Product) UpdatePrice(price uint64) error {
+    if price > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductPriceChanged{
         Price: price,
     }))

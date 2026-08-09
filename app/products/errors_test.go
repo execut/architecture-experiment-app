@@ -30,6 +30,7 @@ func TestErrorMapper(t *testing.T) {
         {name: "product_price_required", err: domain.ErrProductPriceRequired, expected: contract.ErrProductPriceRequired},
         {name: "product_quantity_required", err: domain.ErrProductQuantityRequired, expected: contract.ErrProductQuantityRequired},
         {name: "product_name_too_long", err: domain.ErrProductNameTooLong, expected: contract.ErrProductNameTooLong},
+        {name: "product_price_exceeded", err: domain.ErrProductPriceExceeded, expected: contract.ErrProductPriceExceeded},
         {name: "unknown_error_passthrough", err: contract.ErrProductAlreadyExists, expected: contract.ErrProductAlreadyExists},
     }
 

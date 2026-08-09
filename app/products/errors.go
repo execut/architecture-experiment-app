@@ -36,6 +36,8 @@ func (m *ErrorMapper) Map(err error) error {
         return contract.ErrProductQuantityRequired
     case errors.Is(err, domain.ErrProductNameTooLong):
         return contract.ErrProductNameTooLong
+    case errors.Is(err, domain.ErrProductPriceExceeded):
+        return contract.ErrProductPriceExceeded
     default:
         return err
     }
