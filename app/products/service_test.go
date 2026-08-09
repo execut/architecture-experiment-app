@@ -1118,6 +1118,15 @@ func TestServiceListProducts(t *testing.T) {
         require.NoError(t, err)
         require.Contains(t, products, contract.Product{ID: pendingProductID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
     })
+
+    t.Run("when_list_products_filter_by_created_date_then_filtered", func(t *testing.T) {
+        products, err := service.ListProducts(ctx, contract.ListProducts{
+            CreatedFrom: "2099-01-01",
+            CreatedTo:   "2099-12-31",
+        })
+        require.NoError(t, err)
+        require.Empty(t, products)
+    })
 }
 
 func TestServiceCreateProductCategory(t *testing.T) {
