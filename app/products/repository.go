@@ -512,6 +512,27 @@ func (r *Repository) listByStatus(ctx context.Context, status string) ([]domain.
 	return r.scanProducts(rows)
 }
 
+// Statistics возвращает статистику модерации за период.
+func (r *Repository) Statistics(ctx context.Context, dateFrom, dateTo string) (domain.ModerationStats, error) {
+	const query = `SELECT
+		COUNT(*) FILTER (WHERE event = 'product_created'),
+		COUNT(*) FILTER (WHERE event IN ('product_approved', 'product_auto_approved')),
+		COUNT(*) FILTER (WHERE event = 'product_rejected')
+		FROM event WHERE created_at BETWEEN $1::timestamptz AND $2::timestamptz`
+
+	var created, approved, rejected uint64
+	err := r.pool.QueryRow(ctx, query, dateFrom, dateTo).Scan(&created, &approved, &rejected)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+
+	return domain.ModerationStats{
+		TotalCreated:  created,
+		TotalApproved: approved,
+		TotalRejected: rejected,
+	}, nil
+}
+
 func (r *Repository) insertEvent(ctx context.Context, productID, eventName string, payload interface{}) error {
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
