@@ -29,6 +29,27 @@ func TestServiceLifecycle(t *testing.T) {
 
         require.NoError(t, err)
     })
+
+    t.Run("get", func(t *testing.T) {
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   "Coffee",
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+}
+
+func TestGetProductNotFound(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+
+    _, err := service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
 }
 
 func TestCreateProductAlreadyExists(t *testing.T) {
@@ -113,12 +134,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
     t.Run("unblock_product", func(t *testing.T) {
         err := service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID})
         require.NoError(t, err)
-    })
-
-    t.Run("get_product", func(t *testing.T) {
-        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
-        require.NoError(t, err)
-        require.Empty(t, product)
     })
 
     t.Run("pending_products", func(t *testing.T) {

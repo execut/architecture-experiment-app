@@ -25,7 +25,18 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, productID.String(), product.ID().String())
         require.Equal(t, userID.String(), product.UserID().String())
         require.Equal(t, "Coffee", product.Name())
+        require.Equal(t, domain.ProductStatusPending, product.Status())
         require.Equal(t, 0, product.Version())
+    })
+
+    t.Run("load_product", func(t *testing.T) {
+        loaded := domain.LoadProduct(productID, userID, "Coffee", domain.ProductStatusPending, 1)
+
+        require.Equal(t, productID.String(), loaded.ID().String())
+        require.Equal(t, userID.String(), loaded.UserID().String())
+        require.Equal(t, "Coffee", loaded.Name())
+        require.Equal(t, domain.ProductStatusPending, loaded.Status())
+        require.Equal(t, 1, loaded.Version())
     })
 }
 

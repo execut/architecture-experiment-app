@@ -6,8 +6,15 @@ import (
 )
 
 var (
-    ErrProductNameRequired = errors.New("product name is required")
+    ErrProductNameRequired  = errors.New("product name is required")
     ErrProductAlreadyExists = errors.New("product already exists")
+    ErrProductNotFound      = errors.New("product not found")
+)
+
+type ProductStatus string
+
+const (
+    ProductStatusPending ProductStatus = "pending"
 )
 
 // Product — агрегат товара. Корень агрегата для всех операций с товаром.
@@ -15,6 +22,7 @@ type Product struct {
     id      ProductID
     userID  UserID
     name    string
+    status  ProductStatus
     version int
 }
 
@@ -27,8 +35,21 @@ func NewProduct(id ProductID, userID UserID, name string) (*Product, error) {
         id:      id,
         userID:  userID,
         name:    name,
+        status:  ProductStatusPending,
         version: 0,
     }, nil
+}
+
+// LoadProduct восстанавливает Product из сохранённых данных без валидации.
+// Используется репозиторием для реконструкции доменного объекта из строки БД.
+func LoadProduct(id ProductID, userID UserID, name string, status ProductStatus, version int) *Product {
+    return &Product{
+        id:      id,
+        userID:  userID,
+        name:    name,
+        status:  status,
+        version: version,
+    }
 }
 
 func (p *Product) ID() ProductID {
@@ -41,6 +62,10 @@ func (p *Product) UserID() UserID {
 
 func (p *Product) Name() string {
     return p.name
+}
+
+func (p *Product) Status() ProductStatus {
+    return p.status
 }
 
 func (p *Product) Version() int {

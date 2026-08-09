@@ -6,6 +6,7 @@ import (
 
     "architecture-bricks/app/products/domain"
 
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -41,4 +42,37 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
     }
 
     return nil
+}
+
+func (r *ProductRepository) Get(ctx context.Context, id domain.ProductID) (*domain.Product, error) {
+    var productID string
+    var userID string
+    var name string
+    var status string
+    var version int
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id::text, user_id::text, name, status, version
+        FROM product
+        WHERE id = $1
+    `, id.String()).Scan(&productID, &userID, &name, &status, &version)
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return nil, domain.ErrProductNotFound
+        }
+
+        return nil, err
+    }
+
+    productIDVO, err := domain.NewProductID(productID)
+    if err != nil {
+        return nil, err
+    }
+
+    userIDVO, err := domain.NewUserID(userID)
+    if err != nil {
+        return nil, err
+    }
+
+    return domain.LoadProduct(productIDVO, userIDVO, name, domain.ProductStatus(status), version), nil
 }
