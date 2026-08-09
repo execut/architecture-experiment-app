@@ -924,6 +924,36 @@ func TestProductServiceSelfModeration(t *testing.T) {
 	})
 }
 
+func TestProductServiceRejectShortReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, conn.Close(ctx))
+	})
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+		_, _ = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+	})
+
+	t.Run("when_reject_with_short_reason_then_error", func(t *testing.T) {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ShortReject"})
+		require.NoError(t, err)
+
+		err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: uuid.NewString(), Reason: "Short"})
+
+		require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+	})
+}
+
 func TestProductServiceUpdateQuantity(t *testing.T) {
 	t.Parallel()
 
@@ -1479,7 +1509,7 @@ func TestApplicationContractSmoke(t *testing.T) {
 		require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID, Price: 100}))
 		require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 5}))
 		require.NoError(t, application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: uuid.NewString()}))
-		require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: userID, Reason: "reason"}))
+		require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: uuid.NewString(), Reason: "sufficiently long reason"}))
 		require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID}))
 		require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID, UserID: userID}))
 		require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: userID}))

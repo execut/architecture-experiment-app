@@ -37,4 +37,28 @@ func TestRejectionReason(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, domain.RejectionReasonModerator, reason)
 	})
+
+	t.Run("when_empty_then_required", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateRejectionReason("")
+
+		require.ErrorIs(t, err, domain.ErrRejectReasonRequired)
+	})
+
+	t.Run("when_too_short_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateRejectionReason("Short")
+
+		require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+	})
+
+	t.Run("when_valid_then_no_error", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidateRejectionReason("sufficiently long")
+
+		require.NoError(t, err)
+	})
 }
