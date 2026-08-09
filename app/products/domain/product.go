@@ -16,6 +16,10 @@ const maxProductNameLength = 200
 // maxProductPrice — максимальная цена товара.
 const maxProductPrice = 10_000_000
 
+// maxPriceChangePercent — максимальный процент изменения цены без повторной
+// модерации.
+const maxPriceChangePercent = 30
+
 var (
 	ErrInvalidProductID           = errors.New("invalid product id")
 	ErrInvalidUserID              = errors.New("invalid user id")
@@ -194,10 +198,25 @@ func (p *Product) Update(name string, category *string, price *uint64, quantity 
 	return nil
 }
 
-// UpdatePrice изменяет цену товара.
+// UpdatePrice изменяет цену товара. Если цена изменяется более чем на 30%
+// (в любую сторону), товар возвращается на модерацию.
 func (p *Product) UpdatePrice(price uint64) error {
 	if price > maxProductPrice {
 		return ErrProductPriceExceeded
+	}
+
+	if p.price > 0 {
+		var diff uint64
+		if price > p.price {
+			diff = price - p.price
+		} else {
+			diff = p.price - price
+		}
+		if diff*100 > p.price*maxPriceChangePercent {
+			p.status = "pending"
+			p.approveReason = ""
+			p.rejectionReason = ""
+		}
 	}
 
 	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductPriceChanged{

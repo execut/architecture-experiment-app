@@ -327,11 +327,14 @@ func (r *Repository) restoreProduct(ctx context.Context, entity *domain.Product,
 }
 
 func (r *Repository) updateProductPrice(ctx context.Context, entity *domain.Product, version int64) error {
-	const query = `UPDATE product SET price = $1, version = version + 1
-		WHERE id = $2 AND version = $3`
+	const query = `UPDATE product SET price = $1, status = $2, approve_reason = $3,
+		rejection_reason = $4, version = version + 1 WHERE id = $5 AND version = $6`
 
 	cmd, err := r.pool.Exec(ctx, query,
 		entity.Price(),
+		entity.Status(),
+		entity.ApproveReason(),
+		entity.RejectionReason(),
 		entity.ID(),
 		version-1,
 	)

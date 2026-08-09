@@ -381,6 +381,32 @@ func TestProductCreate(t *testing.T) {
 		require.Empty(t, product.EventList())
 	})
 
+	t.Run("when_price_change_over_30_percent_then_status_pending", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 1000, 0, false, ""))
+		require.NoError(t, product.Approve(uuid.NewString(), "Moderator"))
+		require.Equal(t, "approved", product.Status())
+
+		err = product.UpdatePrice(1310)
+
+		require.NoError(t, err)
+		require.Equal(t, "pending", product.Status())
+		require.Empty(t, product.ApproveReason())
+	})
+
+	t.Run("when_price_change_exactly_30_percent_then_stays_approved", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 1000, 0, false, ""))
+		require.NoError(t, product.Approve(uuid.NewString(), "Moderator"))
+
+		err = product.UpdatePrice(1300)
+
+		require.NoError(t, err)
+		require.Equal(t, "approved", product.Status())
+	})
+
 	t.Run("when_create_then_event_applied_and_list_kept", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
