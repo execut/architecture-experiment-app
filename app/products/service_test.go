@@ -666,6 +666,26 @@ func TestSearchProductsByName(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
 }
 
+func TestListProductsByCategory(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    catFilterID := uuid.NewString()
+    otherCatID := uuid.NewString()
+    cleanupProduct(t, ctx, catFilterID)
+    cleanupProduct(t, ctx, otherCatID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: catFilterID, UserID: userID, Name: "CategoryFilter", Category: "Drinks"}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: otherCatID, UserID: userID, Name: "OtherCategory", Category: "Food"}))
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{Category: "Drinks"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: catFilterID, Name: "CategoryFilter", UserID: userID, Status: contract.ProductStatusPending, Category: "Drinks"})
+    require.NotContains(t, products, contract.Product{ID: otherCatID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "Food"})
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

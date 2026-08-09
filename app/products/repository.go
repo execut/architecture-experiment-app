@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
     "time"
 
     "architecture-bricks/app/products/domain"
@@ -121,8 +122,58 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
     return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
-func (r *ProductRepository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
-    return r.listByStatus(ctx, string(status))
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
+    query := `
+        SELECT id::text, user_id::text, name, category, price, quantity, status, approve_reason, rejection_reason, version
+        FROM product
+        WHERE 1=1`
+    args := make([]any, 0, 2)
+    if status != "" {
+        args = append(args, string(status))
+        query += fmt.Sprintf(" AND status = $%d", len(args))
+    }
+    if category != "" {
+        args = append(args, category)
+        query += fmt.Sprintf(" AND category = $%d", len(args))
+    }
+    query += " ORDER BY created_at"
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]*domain.Product, 0)
+    for rows.Next() {
+        var productID string
+        var userID string
+        var name string
+        var category string
+        var price uint64
+        var quantity uint64
+        var productStatus string
+        var approveReason *string
+        var rejectionReason *string
+        var version int
+
+        if err := rows.Scan(&productID, &userID, &name, &category, &price, &quantity, &productStatus, &approveReason, &rejectionReason, &version); err != nil {
+            return nil, err
+        }
+
+        product, err := r.buildProduct(productID, userID, name, category, price, quantity, productStatus, approveReason, rejectionReason, version)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]*domain.Product, error) {

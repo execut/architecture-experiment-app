@@ -418,11 +418,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    if params.Status == "" {
-        return []contract.Product{}, nil
-    }
-
-    products, err := s.productRepository.ListByStatus(ctx, domain.ProductStatus(params.Status))
+    products, err := s.productRepository.List(ctx, domain.ProductStatus(params.Status), params.Category)
     if err != nil {
         return nil, s.mapper.Map(err)
     }
