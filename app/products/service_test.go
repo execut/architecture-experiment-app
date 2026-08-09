@@ -978,6 +978,35 @@ func TestServiceListProducts(t *testing.T) {
         require.NotContains(t, products, contract.Product{ID: cheapID, Name: "Cheap", UserID: userID, Status: contract.ProductStatusPending, Price: 500})
         require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
     })
+
+    t.Run("when_list_products_sort_by_price_then_sorted_returned", func(t *testing.T) {
+        lowPriceID := uuid.NewString()
+        highPriceID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProducts(t, ctx, []string{lowPriceID, highPriceID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: lowPriceID,
+            UserID:    userID,
+            Name:      "LowPrice",
+            Price:     100,
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: highPriceID,
+            UserID:    userID,
+            Name:      "HighPrice",
+            Price:     9999,
+        })
+        require.NoError(t, err)
+
+        products, err := service.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: lowPriceID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
+        require.Contains(t, products, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
+    })
 }
 
 func TestServiceCreateProductCategory(t *testing.T) {
