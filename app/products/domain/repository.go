@@ -10,6 +10,7 @@ type HistoryItem struct {
 	Name            string
 	ApproveReason   string
 	RejectionReason string
+	Price           uint64
 	Quantity        uint64
 }
 
