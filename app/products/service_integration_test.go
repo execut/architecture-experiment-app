@@ -698,3 +698,42 @@ func TestService_ListProducts_Integration(t *testing.T) {
     require.Contains(t, approvedProducts, contract.Product{ID: approvedFilterID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
     require.NotContains(t, approvedProducts, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
 }
+
+func TestService_ApproveProduct_CustomReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "CustomApprove"})
+    require.NoError(t, err)
+
+    customReason := "All looks good"
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      customReason,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusApproved, product.Status)
+    require.Equal(t, contract.ProductApproveReason(customReason), product.ApproveReason)
+}

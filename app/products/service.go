@@ -148,7 +148,12 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
-    err = s.productRepository.Approve(ctx, params.ProductID, version, contract.ProductApproveReasonModerator)
+    reason := contract.ProductApproveReason(params.Reason)
+    if reason == "" {
+        reason = contract.ProductApproveReasonModerator
+    }
+
+    err = s.productRepository.Approve(ctx, params.ProductID, version, reason)
     if err != nil {
         return err
     }
@@ -158,7 +163,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         Payload: contract.ProductEventPayload{
             Name:          product.Name,
             ModeratorID:   params.ModeratorID,
-            ApproveReason: contract.ProductApproveReasonModerator,
+            ApproveReason: reason,
         },
     })
 }

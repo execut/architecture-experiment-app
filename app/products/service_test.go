@@ -467,6 +467,28 @@ func TestService_ApproveProduct(t *testing.T) {
 
         require.NoError(t, err)
     })
+
+    t.Run("when_approve_with_custom_reason_then_custom_reason_used", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Approve(gomock.Any(), productID, 1, contract.ProductApproveReason("All looks good")).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.ApproveProduct(context.Background(), contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+            Reason:      "All looks good",
+        })
+
+        require.NoError(t, err)
+    })
 }
 
 func TestService_RejectProduct(t *testing.T) {
