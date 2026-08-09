@@ -229,6 +229,12 @@ func (r *ProductRepository) listByStatus(ctx context.Context, status domain.Stat
 			direction = "DESC"
 		}
 		orderBy = "price " + direction + ", id ASC"
+	case "created_at":
+		direction := "ASC"
+		if strings.EqualFold(sortOrder, "desc") {
+			direction = "DESC"
+		}
+		orderBy = "created_at " + direction + ", id ASC"
 	}
 
 	query += " ORDER BY " + orderBy
