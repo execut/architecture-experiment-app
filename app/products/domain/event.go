@@ -35,12 +35,13 @@ const EventTypeProductUnblocked = "product_unblocked"
 
 // EventProductCreated — бизнес-событие создания товара.
 type EventProductCreated struct {
-	Name     Name
-	UserID   UserID
-	Status   Status
-	Category Category
-	Price    Price
-	Quantity Quantity
+	Name        Name
+	UserID      UserID
+	Status      Status
+	Category    Category
+	Price       Price
+	Quantity    Quantity
+	Description Description
 }
 
 // EventProductUpdated — бизнес-событие обновления товара.
