@@ -1750,3 +1750,32 @@ func TestService_ModerationStatistics_ByModerator(t *testing.T) {
     }
     require.True(t, found)
 }
+
+func TestService_ProductHistory_DateRange(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "DateRange"})
+    require.NoError(t, err)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: pid, DateFrom: "2020-01-01", DateTo: "2020-12-31"})
+    require.NoError(t, err)
+    require.Empty(t, history)
+}

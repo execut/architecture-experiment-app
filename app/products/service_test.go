@@ -654,7 +654,7 @@ func TestService_ProductHistory(t *testing.T) {
             {ID: uuid.NewString(), Event: contract.EventProductCreated, Name: "Кот"},
             {ID: uuid.NewString(), Event: contract.EventProductAutoApproved, Name: "Кот", ApproveReason: contract.ProductApproveReasonAuto},
         }
-        repo.EXPECT().History(gomock.Any(), productID, contract.ProductEvent("")).Return(expected, nil)
+        repo.EXPECT().History(gomock.Any(), productID, contract.ProductEvent(""), "", "").Return(expected, nil)
 
         history, err := s.ProductHistory(context.Background(), contract.ProductHistory{ProductID: productID})
 
