@@ -22,6 +22,7 @@ type Product struct {
 	rejectionReason ProductRejectionReason
 	createdAt       string
 	updatedAt       string
+	idempotencyKey  string
 	version         vo.Version
 	events          []biz.Event
 }
@@ -289,6 +290,14 @@ func (p *Product) CreatedAt() string {
 
 func (p *Product) UpdatedAt() string {
 	return p.updatedAt
+}
+
+func (p *Product) SetIdempotencyKey(key string) {
+	p.idempotencyKey = key
+}
+
+func (p *Product) IdempotencyKey() string {
+	return p.idempotencyKey
 }
 
 func (p *Product) Status() ProductStatus {

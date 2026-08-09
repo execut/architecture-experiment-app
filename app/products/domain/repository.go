@@ -36,4 +36,5 @@ type Repository interface {
 	ListFiltered(ctx context.Context, status ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string, createdFrom, createdTo string) ([]Product, error)
 	ListSearch(ctx context.Context, query string, searchIn string) ([]Product, error)
 	ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
+	ExistsByIdempotencyKey(ctx context.Context, key string) (bool, error)
 }

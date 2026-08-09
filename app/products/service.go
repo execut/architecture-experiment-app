@@ -58,6 +58,17 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 		}
 	}
 
+	if params.IdempotencyKey != "" {
+		exists, err := s.repo.ExistsByIdempotencyKey(ctx, params.IdempotencyKey)
+		if err != nil {
+			return err
+		}
+
+		if exists {
+			return nil
+		}
+	}
+
 	if err = product.Create(params.Name, user, category, price, quantity, description); err != nil {
 		if errors.Is(err, domain.ErrProductNameRequired) {
 			return contract.ErrProductNameRequired
@@ -73,6 +84,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
 		return err
 	}
+
+	product.SetIdempotencyKey(params.IdempotencyKey)
 
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyExists) {

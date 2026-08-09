@@ -123,10 +123,15 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 	for _, event := range product.EventList() {
 		switch payload := event.Payload().(type) {
 		case domain.ProductCreatedPayload:
+			var idempotencyKey any
+			if product.IdempotencyKey() != "" {
+				idempotencyKey = product.IdempotencyKey()
+			}
+
 			_, err = tx.Exec(ctx, `
-				INSERT INTO product (id, name, user_id, status, category, price, quantity, description, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-			`, productID, product.Name(), product.UserID(), string(product.Status()), product.Category(), product.Price(), product.Quantity(), product.Description())
+				INSERT INTO product (id, name, user_id, status, category, price, quantity, description, updated_at, idempotency_key)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9)
+			`, productID, product.Name(), product.UserID(), string(product.Status()), product.Category(), product.Price(), product.Quantity(), product.Description(), idempotencyKey)
 			if err != nil {
 				return mapCreateProductError(err)
 			}
@@ -496,6 +501,18 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 	committed = true
 
 	return nil
+}
+
+func (r *Repository) ExistsByIdempotencyKey(ctx context.Context, key string) (bool, error) {
+	var exists bool
+	err := r.pool.QueryRow(ctx, `
+		SELECT EXISTS(SELECT 1 FROM product WHERE idempotency_key = $1)
+	`, key).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
 }
 
 func marshalEventPayload(fields map[string]any) ([]byte, error) {

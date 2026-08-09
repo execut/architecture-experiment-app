@@ -761,6 +761,39 @@ func TestServiceProductHistoryDateRange(t *testing.T) {
 	require.Empty(t, history)
 }
 
+func TestServiceCreateProductIdempotent(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	req := contract.CreateProduct{
+		ProductID:      productID,
+		UserID:         userID,
+		Name:           "Idempotent",
+		IdempotencyKey: "key-42",
+	}
+
+	err = application.CreateProduct(ctx, req)
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, req)
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, "Idempotent", product.Name)
+}
+
 func TestServiceBlockProductWithReason(t *testing.T) {
 	t.Parallel()
 
