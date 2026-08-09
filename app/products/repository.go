@@ -108,6 +108,43 @@ func (r *productRepository) ModerationStatistics(
     stats.TotalApproved = uint64(approved)
     stats.TotalRejected = uint64(rejected)
 
+    rows, err := r.pool.Query(ctx,
+        `SELECT payload->>'moderator_id' AS moderator_id,
+            count(*) FILTER (WHERE event = $1) AS approved,
+            count(*) FILTER (WHERE event = $2) AS rejected
+         FROM event
+         WHERE created_at::date BETWEEN $3::date AND $4::date AND payload ? 'moderator_id'
+         GROUP BY payload->>'moderator_id'`,
+        contract.EventProductApproved, contract.EventProductRejected, dateFrom, dateTo,
+    )
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    var byModerator []contract.ModeratorStat
+
+    for rows.Next() {
+        var moderatorID string
+        var approvedCount, rejectedCount int
+
+        if err := rows.Scan(&moderatorID, &approvedCount, &rejectedCount); err != nil {
+            return contract.ModerationStats{}, err
+        }
+
+        byModerator = append(byModerator, contract.ModeratorStat{
+            ModeratorID:   moderatorID,
+            TotalApproved: uint64(approvedCount),
+            TotalRejected: uint64(rejectedCount),
+        })
+    }
+
+    if err := rows.Err(); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    stats.ByModerator = byModerator
+
     return stats, nil
 }
 

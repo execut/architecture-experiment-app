@@ -1537,6 +1537,45 @@ func TestServiceDeleteProductWithReason_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceModerationStatisticsByModerator_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, app.DatabaseURL, productID)
+    })
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID, UserID: userID, Name: "StatsByMod",
+    }))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID: productID, ModeratorID: moderatorID,
+    }))
+
+    stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.ByModerator)
+
+    found := false
+    for _, m := range stats.ByModerator {
+        if m.ModeratorID == moderatorID {
+            require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+            found = true
+        }
+    }
+    require.True(t, found)
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
