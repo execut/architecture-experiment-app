@@ -368,6 +368,60 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 				return err
 			}
 
+		case domain.ProductCategoryChangedPayload:
+			tag, err := tx.Exec(ctx, `
+				UPDATE product
+				SET category = $1, version = version + 1
+				WHERE id = $2 AND version = $3
+			`, product.Category(), productID, event.Version().Value()-1)
+			if err != nil {
+				return err
+			}
+
+			if tag.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{"category": product.Category()})
+			if marshalErr != nil {
+				return marshalErr
+			}
+
+			_, err = tx.Exec(ctx, `
+				INSERT INTO event (id, entry_id, event, payload)
+				VALUES ($1, $2, $3, $4::jsonb)
+			`, uuid.NewString(), productID, "product_category_changed", string(eventPayload))
+			if err != nil {
+				return err
+			}
+
+		case domain.ProductDescriptionChangedPayload:
+			tag, err := tx.Exec(ctx, `
+				UPDATE product
+				SET description = $1, version = version + 1
+				WHERE id = $2 AND version = $3
+			`, product.Description(), productID, event.Version().Value()-1)
+			if err != nil {
+				return err
+			}
+
+			if tag.RowsAffected() == 0 {
+				return domain.ErrProductAlreadyChanged
+			}
+
+			eventPayload, marshalErr := marshalEventPayload(map[string]any{"description": product.Description()})
+			if marshalErr != nil {
+				return marshalErr
+			}
+
+			_, err = tx.Exec(ctx, `
+				INSERT INTO event (id, entry_id, event, payload)
+				VALUES ($1, $2, $3, $4::jsonb)
+			`, uuid.NewString(), productID, "product_description_changed", string(eventPayload))
+			if err != nil {
+				return err
+			}
+
 		case domain.ProductBlockedPayload:
 			tag, err := tx.Exec(ctx, `
 				UPDATE product

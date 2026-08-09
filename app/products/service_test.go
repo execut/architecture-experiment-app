@@ -162,6 +162,26 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Equal(t, uint64(50), product.Quantity)
 	})
 
+	t.Run("update_extended", func(t *testing.T) {
+		category := "food"
+		desc := "fresh beans"
+
+		err := application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID:     productID,
+			UserID:        userID,
+			Name:          "Extended",
+			NewCategory:   &category,
+			NewDescription: &desc,
+		})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, "Extended", product.Name)
+		require.Equal(t, "food", product.Category)
+		require.Equal(t, "fresh beans", product.Description)
+	})
+
 	t.Run("block", func(t *testing.T) {
 		err := application.BlockProduct(ctx, contract.BlockProduct{
 			ProductID:   productID,

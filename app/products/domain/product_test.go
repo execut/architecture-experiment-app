@@ -129,6 +129,20 @@ func TestProductLifecycle(t *testing.T) {
 		require.Len(t, product.EventList(), 12)
 	})
 
+	t.Run("update_category", func(t *testing.T) {
+		product.UpdateCategory(domain.NewProductCategory("food"))
+
+		require.Equal(t, "food", product.Category())
+		require.Len(t, product.EventList(), 13)
+	})
+
+	t.Run("update_description", func(t *testing.T) {
+		product.UpdateDescription(domain.NewProductDescription("fresh"))
+
+		require.Equal(t, "fresh", product.Description())
+		require.Len(t, product.EventList(), 14)
+	})
+
 	t.Run("clean_event_list", func(t *testing.T) {
 		product.CleanEventList()
 		require.Empty(t, product.EventList())

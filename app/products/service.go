@@ -116,6 +116,19 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return err
 	}
 
+	if params.NewCategory != nil {
+		product.UpdateCategory(domain.NewProductCategory(*params.NewCategory))
+	}
+	if params.NewPrice != nil {
+		product.UpdatePrice(domain.NewProductPrice(*params.NewPrice))
+	}
+	if params.NewQuantity != nil {
+		product.UpdateQuantity(domain.NewProductQuantity(*params.NewQuantity))
+	}
+	if params.NewDescription != nil {
+		product.UpdateDescription(domain.NewProductDescription(*params.NewDescription))
+	}
+
 	err = s.repo.Save(ctx, product)
 	if errors.Is(err, domain.ErrProductAlreadyChanged) {
 		return contract.ErrProductAlreadyChanged

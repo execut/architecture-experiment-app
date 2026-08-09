@@ -107,6 +107,18 @@ func (p *Product) UpdateQuantity(quantity ProductQuantity) {
 	}))
 }
 
+func (p *Product) UpdateCategory(category ProductCategory) {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductCategoryChangedPayload{
+		Category: category.Value(),
+	}))
+}
+
+func (p *Product) UpdateDescription(description ProductDescription) {
+	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductDescriptionChangedPayload{
+		Description: description.Value(),
+	}))
+}
+
 func (p *Product) Block(moderator Moderator) {
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductBlockedPayload{
 		ModeratorID: moderator.Value(),
@@ -199,6 +211,10 @@ func (p *Product) AddAndApplyEvent(event biz.Event) {
 		p.price = NewProductPrice(payload.Price)
 	case ProductQuantityChangedPayload:
 		p.quantity = NewProductQuantity(payload.Quantity)
+	case ProductCategoryChangedPayload:
+		p.category = NewProductCategory(payload.Category)
+	case ProductDescriptionChangedPayload:
+		p.description = NewProductDescription(payload.Description)
 	case ProductBlockedPayload:
 		p.status = ProductStatusBlocked
 	case ProductUnblockedPayload:
