@@ -924,6 +924,40 @@ func TestQuantityChangeEventInHistory(t *testing.T) {
 	})
 }
 
+func TestFullProductHistory(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "FullHistory",
+	})
+	require.NoError(t, err)
+
+	err = service.UpdateProduct(ctx, contract.UpdateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "FullHistoryUpdated",
+	})
+	require.NoError(t, err)
+
+	history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(history), 2)
+	require.Equal(t, contract.EventProductCreated, history[0].Event)
+	require.Equal(t, contract.EventProductUpdated, history[1].Event)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {
