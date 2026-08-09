@@ -262,6 +262,56 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
     return products, nil
 }
 
+func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string, dateTo string) (domain.ModerationStats, error) {
+    query := `SELECT event, COUNT(*) FROM event`
+    var conditions []string
+    var args []any
+
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        conditions = append(conditions, "created_at >= $"+strconv.Itoa(len(args))+"::timestamptz")
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        conditions = append(conditions, "created_at <= $"+strconv.Itoa(len(args))+"::timestamptz")
+    }
+
+    if len(conditions) > 0 {
+        query += " WHERE " + strings.Join(conditions, " AND ")
+    }
+    query += " GROUP BY event"
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    var stats domain.ModerationStats
+    for rows.Next() {
+        var event domain.ProductEventType
+        var count uint64
+        if err := rows.Scan(&event, &count); err != nil {
+            return domain.ModerationStats{}, err
+        }
+
+        switch event {
+        case domain.EventProductCreated:
+            stats.TotalCreated += count
+        case domain.EventProductApproved, domain.EventProductAutoApproved:
+            stats.TotalApproved += count
+        case domain.EventProductRejected:
+            stats.TotalRejected += count
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    return stats, nil
+}
+
 func (r *ProductRepository) SearchByName(ctx context.Context, query string) ([]domain.Product, error) {
     rows, err := r.pool.Query(
         ctx,
