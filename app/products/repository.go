@@ -201,7 +201,7 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status domain.Prod
     return products, nil
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]domain.Product, error) {
     query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
     var conditions []string
     var args []any
@@ -226,7 +226,18 @@ func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatu
     if len(conditions) > 0 {
         query += " WHERE " + strings.Join(conditions, " AND ")
     }
-    query += " ORDER BY created_at"
+
+    orderColumn := "created_at"
+    if sortBy == "price" {
+        orderColumn = "price"
+    }
+
+    orderDirection := "ASC"
+    if strings.EqualFold(sortOrder, "desc") {
+        orderDirection = "DESC"
+    }
+
+    query += " ORDER BY " + orderColumn + " " + orderDirection
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
