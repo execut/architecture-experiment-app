@@ -328,7 +328,9 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 	rows := make([]contract.ProductHistoryRow, 0, len(events))
 	for _, record := range events {
 		row := mapHistoryRow(record.Event)
-		row.ID = record.ID
+		if hasHistoryID(record.Event.Payload()) {
+			row.ID = record.ID
+		}
 		rows = append(rows, row)
 	}
 
@@ -367,15 +369,24 @@ func mapHistoryRow(event businessevents.Event) contract.ProductHistoryRow {
 		row.Name = payload.Name.String()
 	case domain.EventProductPriceChanged:
 		row.Event = contract.EventProductPriceChanged
-		row.Name = payload.Name.String()
 		row.Price = payload.Price.Value()
 	case domain.EventProductQuantityChanged:
 		row.Event = contract.EventProductQuantityChanged
-		row.Name = payload.Name.String()
 		row.Quantity = payload.Quantity.Value()
 	}
 
 	return row
+}
+
+// hasHistoryID возвращает true, если для события в истории должен заполняться идентификатор.
+// Полевые изменения (цена, количество) не являются действиями модерации и не имеют идентификатора.
+func hasHistoryID(payload interface{}) bool {
+	switch payload.(type) {
+	case domain.EventProductPriceChanged, domain.EventProductQuantityChanged:
+		return false
+	default:
+		return true
+	}
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
