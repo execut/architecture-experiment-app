@@ -944,6 +944,44 @@ func TestServiceDeleteProduct(t *testing.T) {
     })
 }
 
+func TestServiceDeleteProductWithReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "DeleteReason",
+    })
+    require.NoError(t, err)
+
+    t.Run("when_delete_product_with_reason_then_reason_in_event", func(t *testing.T) {
+        err := service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Reason:    "No longer needed",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusDeleted, product.Status)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductDeleted, history[1].Event)
+        require.Equal(t, "No longer needed", history[1].Reason)
+    })
+}
+
 func TestServiceRestoreProduct(t *testing.T) {
     t.Parallel()
 

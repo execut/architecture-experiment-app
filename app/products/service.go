@@ -432,7 +432,7 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
     if _, err = tx.Exec(ctx,
         `INSERT INTO event (id, entry_id, event, payload) VALUES ($1, $2, $3, $4)`,
         uuid.NewString(), params.ProductID, contract.EventProductDeleted,
-        map[string]any{"name": name},
+        map[string]any{"name": name, "reason": params.Reason},
     ); err != nil {
         return err
     }
