@@ -302,6 +302,43 @@ func TestProductServiceUpdateRejectedNameReturnsToPending(t *testing.T) {
     require.Equal(t, "New", product.Name)
 }
 
+func TestProductServicePendingProducts(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    application, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    pendingID := uuid.NewString()
+    approvedID := uuid.NewString()
+    rejectedID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProducts(t, ctx, []string{pendingID, approvedID, rejectedID})
+    })
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingID, UserID: userID, Name: "Pending"})
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "Approved list"})
+    require.NoError(t, err)
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedID, UserID: userID, Name: "Rejected list"})
+    require.NoError(t, err)
+    err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    products, err := application.PendingProducts(ctx, contract.PendingProducts{})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: pendingID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Approved list", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+}
+
 func TestProductServiceUpdateWhenConflictThenError(t *testing.T) {
     t.Parallel()
 
@@ -431,11 +468,6 @@ func TestProductServiceStubsSmoke(t *testing.T) {
         require.NoError(t, err)
     })
 
-    t.Run("pending_products", func(t *testing.T) {
-        _, err := application.PendingProducts(ctx, contract.PendingProducts{})
-        require.NoError(t, err)
-    })
-
     t.Run("rejected_products", func(t *testing.T) {
         _, err := application.RejectedProducts(ctx, contract.RejectedProducts{})
         require.NoError(t, err)
@@ -468,4 +500,19 @@ func cleanupProduct(t *testing.T, ctx context.Context, productID string) {
 
     _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
     require.NoError(t, err)
+}
+
+func cleanupProducts(t *testing.T, ctx context.Context, productIDs []string) {
+    t.Helper()
+
+    conn, err := pgx.Connect(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    for _, productID := range productIDs {
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
+        require.NoError(t, err)
+
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+        require.NoError(t, err)
+    }
 }
