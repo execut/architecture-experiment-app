@@ -124,6 +124,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 		return s.mapper.Map(err)
 	}
 
+	if err := domain.ValidatePrice(domain.NewPrice(params.Price)); err != nil {
+		return s.mapper.Map(err)
+	}
+
 	product.UpdatePrice(domain.NewPrice(params.Price))
 
 	if err := s.repository.Save(ctx, product); err != nil {

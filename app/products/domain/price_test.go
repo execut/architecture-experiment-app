@@ -39,4 +39,20 @@ func TestPrice(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, uint64(1500), price.Value())
 	})
+
+	t.Run("when_validate_within_max_then_no_error", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidatePrice(domain.NewPrice(5_000_000))
+
+		require.NoError(t, err)
+	})
+
+	t.Run("when_validate_above_max_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		err := domain.ValidatePrice(domain.NewPrice(10_000_001))
+
+		require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
+	})
 }

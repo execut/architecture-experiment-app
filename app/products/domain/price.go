@@ -1,6 +1,14 @@
 package domain
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+)
+
+var ErrProductPriceExceeded = errors.New("product price exceeds maximum")
+
+// MaxProductPrice — максимально допустимая цена товара.
+const MaxProductPrice = 10_000_000
 
 // Price — VO цены товара.
 type Price struct {
@@ -13,6 +21,15 @@ func NewPrice(value uint64) Price {
 
 func (p Price) Value() uint64 {
 	return p.value
+}
+
+// ValidatePrice проверяет, что цена не превышает максимально допустимую.
+func ValidatePrice(price Price) error {
+	if price.Value() > MaxProductPrice {
+		return ErrProductPriceExceeded
+	}
+
+	return nil
 }
 
 func (p Price) MarshalJSON() ([]byte, error) {
