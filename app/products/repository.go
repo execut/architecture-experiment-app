@@ -565,7 +565,7 @@ func (r *Repository) ListSearch(ctx context.Context, query string) ([]domain.Pro
 	return products, nil
 }
 
-func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]domain.Product, error) {
+func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string, createdFrom, createdTo string) ([]domain.Product, error) {
 	query := `SELECT id::text, name, user_id::text, category, price, quantity, description, status, approve_reason, rejection_reason FROM product`
 	var conditions []string
 	var args []any
@@ -585,6 +585,14 @@ func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStat
 	if priceTo > 0 {
 		args = append(args, priceTo)
 		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
+	}
+	if createdFrom != "" {
+		args = append(args, createdFrom)
+		conditions = append(conditions, fmt.Sprintf("created_at >= $%d::timestamptz", len(args)))
+	}
+	if createdTo != "" {
+		args = append(args, createdTo)
+		conditions = append(conditions, fmt.Sprintf("created_at <= $%d::timestamptz", len(args)))
 	}
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
