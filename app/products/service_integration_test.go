@@ -1633,3 +1633,42 @@ func TestService_ProductHistory_FilterByEventType(t *testing.T) {
     require.Len(t, history, 1)
     require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
+
+func TestService_BlockProduct_WithReason(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "BlockWithReason"})
+    require.NoError(t, err)
+
+    err = service.BlockProduct(ctx, contract.BlockProduct{ProductID: pid, ModeratorID: moderatorID, Reason: "Violates policy"})
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: pid})
+    require.NoError(t, err)
+    require.Len(t, history, 2)
+    require.Equal(t, contract.EventProductBlocked, history[1].Event)
+    require.Equal(t, "Violates policy", history[1].Reason)
+}

@@ -367,7 +367,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 
     return s.productRepository.AddEvent(ctx, params.ProductID, contract.ProductEventRecord{
         Type:    contract.EventProductBlocked,
-        Payload: contract.ProductEventPayload{ModeratorID: params.ModeratorID},
+        Payload: contract.ProductEventPayload{ModeratorID: params.ModeratorID, Reason: params.Reason},
     })
 }
 
