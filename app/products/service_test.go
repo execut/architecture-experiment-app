@@ -633,6 +633,41 @@ func TestApproveProductCustomReason(t *testing.T) {
 	require.Equal(t, contract.ProductApproveReason(customReason), product.ApproveReason)
 }
 
+func TestRejectProductCustomReason(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "CustomReject",
+	})
+	require.NoError(t, err)
+
+	customReason := "Wrong category"
+	err = service.RejectProduct(ctx, contract.RejectProduct{
+		ProductID:   productID,
+		ModeratorID: moderatorID,
+		Reason:      customReason,
+	})
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusRejected, product.Status)
+	require.Equal(t, contract.ProductRejectionReason(customReason), product.RejectionReason)
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, testDatabaseURL)
 	if err != nil {
