@@ -527,6 +527,52 @@ func TestProductDeleteLifecycle(t *testing.T) {
     })
 }
 
+func TestProductRejectedList(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    rejectedListID := uuid.NewString()
+    approvedListID := uuid.NewString()
+    productIDs := []string{rejectedListID, approvedListID}
+
+    t.Cleanup(func() {
+        for _, id := range productIDs {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, id)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, id)
+        }
+    })
+
+    t.Run("setup", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: rejectedListID, UserID: userID, Name: "RejectedList"})
+        require.NoError(t, err)
+        err = svc.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedListID, UserID: userID, Name: "ApprovedList"})
+        require.NoError(t, err)
+        err = svc.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedListID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedListID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+    })
+
+    t.Run("list_rejected", func(t *testing.T) {
+        products, err := svc.RejectedProducts(ctx, contract.RejectedProducts{})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: rejectedListID, Name: "RejectedList", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+        require.NotContains(t, products, contract.Product{ID: approvedListID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

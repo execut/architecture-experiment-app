@@ -627,7 +627,43 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+    rows, err := s.pool.Query(ctx, `
+        SELECT id::text, name, user_id::text, status, approve_reason, rejection_reason
+        FROM product
+        WHERE status = $1
+        ORDER BY created_at
+    `, string(contract.ProductStatusRejected))
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]contract.Product, 0)
+    for rows.Next() {
+        product := contract.Product{}
+        var status string
+        var approveReason, rejectionReason *string
+
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &status, &approveReason, &rejectionReason); err != nil {
+            return nil, err
+        }
+
+        product.Status = contract.ProductStatus(status)
+        if approveReason != nil {
+            product.ApproveReason = contract.ProductApproveReason(*approveReason)
+        }
+        if rejectionReason != nil {
+            product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
