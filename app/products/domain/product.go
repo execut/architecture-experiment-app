@@ -20,6 +20,8 @@ type Product struct {
 	status          ProductStatus
 	approveReason   ProductApproveReason
 	rejectionReason ProductRejectionReason
+	createdAt       string
+	updatedAt       string
 	version         vo.Version
 	events          []biz.Event
 }
@@ -262,6 +264,19 @@ func (p *Product) Quantity() uint64 {
 
 func (p *Product) Description() string {
 	return p.description.Value()
+}
+
+func (p *Product) SetTimestamps(createdAt, updatedAt string) {
+	p.createdAt = createdAt
+	p.updatedAt = updatedAt
+}
+
+func (p *Product) CreatedAt() string {
+	return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+	return p.updatedAt
 }
 
 func (p *Product) Status() ProductStatus {

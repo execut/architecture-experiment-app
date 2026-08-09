@@ -47,12 +47,13 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 	var status string
 	var approveReason, rejectionReason *string
 	var dbVersion int
+	var createdAt, updatedAt string
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id::text, name, user_id::text, category, price, quantity, description, status, approve_reason, rejection_reason, version
+		SELECT id::text, name, user_id::text, category, price, quantity, description, status, approve_reason, rejection_reason, version, created_at::text, COALESCE(updated_at, created_at)::text
 		FROM product
 		WHERE id = $1
-	`, product.ID()).Scan(&productID, &productName, &userID, &category, &price, &quantity, &description, &status, &approveReason, &rejectionReason, &dbVersion)
+	`, product.ID()).Scan(&productID, &productName, &userID, &category, &price, &quantity, &description, &status, &approveReason, &rejectionReason, &dbVersion, &createdAt, &updatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrProductNotFound
@@ -99,6 +100,8 @@ func (r *Repository) Load(ctx context.Context, product *domain.Product) error {
 
 	product.CleanEventList()
 
+	product.SetTimestamps(createdAt, updatedAt)
+
 	return nil
 }
 
@@ -121,8 +124,8 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 		switch payload := event.Payload().(type) {
 		case domain.ProductCreatedPayload:
 			_, err = tx.Exec(ctx, `
-				INSERT INTO product (id, name, user_id, status, category, price, quantity, description)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+				INSERT INTO product (id, name, user_id, status, category, price, quantity, description, updated_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
 			`, productID, product.Name(), product.UserID(), string(product.Status()), product.Category(), product.Price(), product.Quantity(), product.Description())
 			if err != nil {
 				return mapCreateProductError(err)
