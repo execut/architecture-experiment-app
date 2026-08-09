@@ -1042,3 +1042,33 @@ func TestService_ListProducts(t *testing.T) {
         require.Equal(t, expected, products)
     })
 }
+
+func TestService_CreateProduct_Category(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_category_then_category_saved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        var created contract.Product
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p contract.Product) error {
+            created = p
+            return nil
+        })
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Categorized",
+            Category:  "Drinks",
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, "Drinks", created.Category)
+    })
+}

@@ -42,10 +42,11 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     err := s.productRepository.Create(ctx, contract.Product{
-        ID:     params.ProductID,
-        Name:   name,
-        UserID: params.UserID,
-        Status: contract.ProductStatusPending,
+        ID:       params.ProductID,
+        Name:     name,
+        UserID:   params.UserID,
+        Category: params.Category,
+        Status:   contract.ProductStatusPending,
     })
     if err != nil {
         return err
