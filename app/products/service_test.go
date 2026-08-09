@@ -149,6 +149,19 @@ func TestServiceProductLifecycle(t *testing.T) {
 		require.Equal(t, uint64(2500), product.Price)
 	})
 
+	t.Run("update_quantity", func(t *testing.T) {
+		err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+			ProductID: productID,
+			UserID:    userID,
+			Quantity:  50,
+		})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+		require.NoError(t, err)
+		require.Equal(t, uint64(50), product.Quantity)
+	})
+
 	t.Run("create_duplicate", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
 			ProductID: productID,
