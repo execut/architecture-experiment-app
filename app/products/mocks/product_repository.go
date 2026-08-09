@@ -330,3 +330,18 @@ func (mr *MockProductRepositoryMockRecorder) UpdateQuantity(ctx, productID, vers
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateQuantity", reflect.TypeOf((*MockProductRepository)(nil).UpdateQuantity), ctx, productID, version, quantity)
 }
+
+// WasPreviouslyRejected mocks base method.
+func (m *MockProductRepository) WasPreviouslyRejected(ctx context.Context, productID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "WasPreviouslyRejected", ctx, productID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// WasPreviouslyRejected indicates an expected call of WasPreviouslyRejected.
+func (mr *MockProductRepositoryMockRecorder) WasPreviouslyRejected(ctx, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WasPreviouslyRejected", reflect.TypeOf((*MockProductRepository)(nil).WasPreviouslyRejected), ctx, productID)
+}

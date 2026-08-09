@@ -613,6 +613,7 @@ func TestService_RejectProduct(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().WasPreviouslyRejected(gomock.Any(), productID).Return(false, nil)
         repo.EXPECT().Reject(gomock.Any(), productID, 1, contract.ProductRejectionReason("Wrong category")).Return(nil)
         repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
@@ -1715,6 +1716,7 @@ func TestService_RejectProduct_ShortReason(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().WasPreviouslyRejected(gomock.Any(), productID).Return(false, nil)
 
         err := s.RejectProduct(context.Background(), contract.RejectProduct{
             ProductID:   productID,
@@ -1886,6 +1888,54 @@ func TestService_AutoApprove_PriceBoundary(t *testing.T) {
             UserID:    uuid.NewString(),
             Name:      "Кот",
             Price:     5000,
+        })
+
+        require.NoError(t, err)
+    })
+}
+
+func TestService_RejectProduct_SecondRejectReason(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_reject_again_with_short_reason_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().WasPreviouslyRejected(gomock.Any(), productID).Return(true, nil)
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+            Reason:      "Второе отклонение коротко",
+        })
+
+        require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+    })
+
+    t.Run("when_reject_again_with_long_reason_then_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().WasPreviouslyRejected(gomock.Any(), productID).Return(true, nil)
+        repo.EXPECT().Reject(gomock.Any(), productID, 1, contract.ProductRejectionReason("Причина отклонения должна содержать не менее пятидесяти символов.")).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+            Reason:      "Причина отклонения должна содержать не менее пятидесяти символов.",
         })
 
         require.NoError(t, err)

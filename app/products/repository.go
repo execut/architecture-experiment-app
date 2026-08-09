@@ -26,6 +26,7 @@ type ProductRepository interface {
     UpdateQuantity(ctx context.Context, productID string, version int, quantity uint64) error
     Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int, reason contract.ProductRejectionReason) error
+    WasPreviouslyRejected(ctx context.Context, productID string) (bool, error)
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
     History(ctx context.Context, productID string, eventType contract.ProductEvent, dateFrom string, dateTo string) ([]contract.ProductHistoryRow, error)
     Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error)
@@ -261,6 +262,24 @@ func (r *postgresProductRepository) Reject(ctx context.Context, productID string
     }
 
     return nil
+}
+
+// WasPreviouslyRejected возвращает true, если у товара уже есть событие
+// отклонения в истории (т.е. это повторное отклонение).
+func (r *postgresProductRepository) WasPreviouslyRejected(ctx context.Context, productID string) (bool, error) {
+    var exists bool
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT EXISTS(
+            SELECT 1 FROM event
+            WHERE entry_id = $1 AND event = $2
+        )`,
+        productID, string(contract.EventProductRejected)).Scan(&exists)
+    if err != nil {
+        return false, err
+    }
+
+    return exists, nil
 }
 
 // AddEvent записывает событие в историю товара.
