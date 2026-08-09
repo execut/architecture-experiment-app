@@ -351,6 +351,53 @@ func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom string
         return domain.ModerationStats{}, err
     }
 
+    byModerator, err := r.moderationByModerator(ctx, dateFrom, dateTo)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+    stats.ByModerator = byModerator
+
+    return stats, nil
+}
+
+func (r *ProductRepository) moderationByModerator(ctx context.Context, dateFrom string, dateTo string) ([]domain.ModeratorStat, error) {
+    query := `
+        SELECT payload->>'moderator_id' AS moderator_id,
+               COUNT(*) FILTER (WHERE event = 'product_approved') AS approved,
+               COUNT(*) FILTER (WHERE event = 'product_rejected') AS rejected
+        FROM event
+        WHERE event IN ('product_approved', 'product_rejected')
+          AND payload->>'moderator_id' IS NOT NULL`
+    args := make([]any, 0, 2)
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        query += fmt.Sprintf(" AND created_at <= $%d", len(args))
+    }
+    query += " GROUP BY payload->>'moderator_id'"
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    stats := make([]domain.ModeratorStat, 0)
+    for rows.Next() {
+        var stat domain.ModeratorStat
+        if err := rows.Scan(&stat.ModeratorID, &stat.TotalApproved, &stat.TotalRejected); err != nil {
+            return nil, err
+        }
+        stats = append(stats, stat)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
     return stats, nil
 }
 

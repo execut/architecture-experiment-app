@@ -2,11 +2,20 @@ package domain
 
 import "context"
 
+// ModeratorStat — статистика модерации по конкретному модератору.
+type ModeratorStat struct {
+    ModeratorID    string
+    TotalApproved  int
+    TotalRejected  int
+    AvgTimeSeconds float64
+}
+
 // ModerationStats — агрегированная статистика модерации.
 type ModerationStats struct {
-    Created  int
-    Approved int
-    Rejected int
+    Created     int
+    Approved    int
+    Rejected    int
+    ByModerator []ModeratorStat
 }
 
 // ProductListParams — параметры фильтрации и сортировки списка товаров.
