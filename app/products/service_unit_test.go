@@ -1181,6 +1181,32 @@ func TestServiceRejectProduct_WhenSelfModeration_ThenErrSelfModeration(t *testin
     require.ErrorIs(t, err, contract.ErrSelfModeration)
 }
 
+func TestServiceRejectProduct_WhenReasonTooShort_ThenErrRejectReasonTooShort(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Status: contract.ProductStatusPending,
+    }, 1, nil)
+
+    err = service.RejectProduct(context.Background(), contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Short",
+    })
+
+    require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

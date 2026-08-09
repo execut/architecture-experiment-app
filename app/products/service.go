@@ -291,6 +291,10 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
+    if params.Reason != "" && len(params.Reason) < 10 {
+        return contract.ErrRejectReasonTooShort
+    }
+
     rejectionReason := contract.ProductRejectionReasonModerator
     if params.Reason != "" {
         rejectionReason = contract.ProductRejectionReason(params.Reason)
