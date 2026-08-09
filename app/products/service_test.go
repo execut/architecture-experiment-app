@@ -918,6 +918,32 @@ func TestServiceListProducts(t *testing.T) {
     })
 }
 
+func TestServiceCreateProductCategory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    t.Run("when_create_product_with_category_then_category_saved", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Categorized",
+            Category:  "Drinks",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Drinks", product.Category)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 

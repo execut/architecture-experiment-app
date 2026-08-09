@@ -61,8 +61,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason) VALUES ($1, $2, $3, $4, $5)`,
-        params.ProductID, name, params.UserID, status, approveReason,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category) VALUES ($1, $2, $3, $4, $5, $6)`,
+        params.ProductID, name, params.UserID, status, approveReason, params.Category,
     )
     if err != nil {
         if isUniqueViolation(err) {
@@ -107,7 +107,7 @@ func scanProducts(rows pgx.Rows) ([]contract.Product, error) {
     products := make([]contract.Product, 0)
     for rows.Next() {
         var product contract.Product
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category); err != nil {
             return nil, err
         }
 
@@ -397,9 +397,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var product contract.Product
 
     err := s.pool.QueryRow(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, '') FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Category)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
@@ -412,7 +412,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
     rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, '')
          FROM product WHERE status = 'pending' ORDER BY created_at`,
     )
     if err != nil {
@@ -430,7 +430,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
     rows, err := s.pool.Query(ctx,
-        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, '')
          FROM product WHERE status = 'rejected' ORDER BY created_at`,
     )
     if err != nil {
@@ -447,7 +447,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '') FROM product`
+    query := `SELECT id, name, user_id, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), COALESCE(category, '') FROM product`
     conditions := make([]string, 0)
     args := make([]any, 0)
 
