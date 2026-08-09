@@ -122,7 +122,6 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         {
             ID:    uuid.NewString(),
             Event: string(contract.EventProductPriceChanged),
-            Name:  product.Name(),
             Price: product.Price(),
         },
     }
