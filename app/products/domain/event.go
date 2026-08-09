@@ -21,6 +21,9 @@ const EventTypeProductDeleted = "product_deleted"
 // EventTypeProductRestored — тип события восстановления товара.
 const EventTypeProductRestored = "product_restored"
 
+// EventTypeProductPriceChanged — тип события изменения цены товара.
+const EventTypeProductPriceChanged = "product_price_changed"
+
 // EventProductCreated — бизнес-событие создания товара.
 type EventProductCreated struct {
 	Name     Name
@@ -64,4 +67,10 @@ type EventProductDeleted struct {
 // EventProductRestored — бизнес-событие восстановления товара.
 type EventProductRestored struct {
 	Name Name
+}
+
+// EventProductPriceChanged — бизнес-событие изменения цены товара.
+type EventProductPriceChanged struct {
+	Name  Name
+	Price Price
 }

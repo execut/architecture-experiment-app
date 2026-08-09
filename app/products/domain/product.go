@@ -130,6 +130,14 @@ func (p *Product) Restore() {
 	}))
 }
 
+// UpdatePrice обновляет цену товара и порождает событие изменения цены.
+func (p *Product) UpdatePrice(price Price) {
+	p.AddAndApplyEvent(businessevents.NewEvent(p.version.Next(), EventProductPriceChanged{
+		Name:  p.name,
+		Price: price,
+	}))
+}
+
 func (p *Product) ID() ProductID {
 	return p.id
 }
@@ -210,6 +218,8 @@ func (p *Product) AddAndApplyEvent(event businessevents.Event) {
 		p.status = StatusDeleted
 	case EventProductRestored:
 		p.status = StatusPending
+	case EventProductPriceChanged:
+		p.price = payload.Price
 	}
 	p.version = event.Version()
 	p.events = append(p.events, event)
