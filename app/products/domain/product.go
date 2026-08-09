@@ -28,6 +28,7 @@ type ProductRejectionReason string
 
 const (
     ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+    ProductRejectionReasonAuto      ProductRejectionReason = "Auto"
 )
 
 type Product struct {
@@ -184,6 +185,10 @@ func (p *Product) Approve(moderatorID string, reason string) error {
         return ErrProductAlreadyApproved
     }
 
+    if p.RejectionReason == ProductRejectionReasonAuto {
+        return ErrProductCannotBeApproved
+    }
+
     if moderatorID == p.UserID {
         return ErrSelfModeration
     }
@@ -223,6 +228,20 @@ func (p *Product) Reject(reason string, isRepeat bool) error {
 
     p.Status = ProductStatusRejected
     p.RejectionReason = ProductRejectionReason(reason)
+    p.Version++
+
+    return nil
+}
+
+func (p *Product) ShouldAutoReject() bool {
+    description := strings.ToLower(p.Description)
+
+    return strings.Contains(description, "бесплатно") || strings.Contains(description, "гарантия 100%")
+}
+
+func (p *Product) AutoReject() error {
+    p.Status = ProductStatusRejected
+    p.RejectionReason = ProductRejectionReasonAuto
     p.Version++
 
     return nil

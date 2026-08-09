@@ -22,4 +22,5 @@ var (
     ErrProductNotDeleted       = errors.New("product not deleted")
     ErrProductBlocked          = errors.New("product blocked")
     ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+    ErrProductCannotBeApproved    = errors.New("product cannot be approved")
 )

@@ -189,6 +189,57 @@ func TestProductMaybeReturnToModeration(t *testing.T) {
     })
 }
 
+func TestProductAutoReject(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_free_keyword_then_should_auto_reject", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+        product.SetDescription("Получите подарок бесплатно при покупке")
+
+        require.True(t, product.ShouldAutoReject())
+    })
+
+    t.Run("when_guarantee_keyword_then_should_auto_reject", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+        product.SetDescription("Гарантия 100% на все товары")
+
+        require.True(t, product.ShouldAutoReject())
+    })
+
+    t.Run("when_auto_reject_then_status_rejected_with_auto_reason", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.AutoReject()
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status)
+        require.Equal(t, domain.ProductRejectionReasonAuto, product.RejectionReason)
+    })
+
+    t.Run("when_approve_auto_rejected_then_cannot_be_approved_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.AutoReject()
+        require.NoError(t, err)
+
+        err = product.Approve(uuid.NewString(), "Moderator")
+
+        require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+    })
+}
+
 func TestProductApproveOwnProduct(t *testing.T) {
     t.Parallel()
 

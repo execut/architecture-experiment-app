@@ -44,7 +44,11 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return mapError(err)
     }
 
-    if product.ShouldAutoApprove() {
+    if product.ShouldAutoReject() {
+        if err := product.AutoReject(); err != nil {
+            return mapError(err)
+        }
+    } else if product.ShouldAutoApprove() {
         if err := product.AutoApprove(); err != nil {
             return mapError(err)
         }
@@ -97,6 +101,8 @@ func mapError(err error) error {
         return contract.ErrProductNotDeleted
     case errors.Is(err, domain.ErrProductBlocked):
         return contract.ErrProductBlocked
+    case errors.Is(err, domain.ErrProductCannotBeApproved):
+        return contract.ErrProductCannotBeApproved
     default:
         return err
     }
@@ -133,8 +139,15 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     expectedVersion := product.Version
-    if err := product.UpdateName(params.Name); err != nil {
-        return mapError(err)
+
+    hasOtherChanges := params.NewCategory != nil || params.NewPrice != nil || params.NewDescription != nil
+
+    if params.Name != product.Name {
+        if err := product.UpdateName(params.Name); err != nil {
+            return mapError(err)
+        }
+    } else if !hasOtherChanges {
+        return mapError(domain.ErrProductNameNotChanged)
     }
 
     if params.NewCategory != nil {
@@ -142,6 +155,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
     if params.NewPrice != nil {
         product.SetPrice(*params.NewPrice)
+    }
+    if params.NewDescription != nil {
+        product.SetDescription(*params.NewDescription)
+        if product.ShouldAutoReject() {
+            if err := product.AutoReject(); err != nil {
+                return mapError(err)
+            }
+        }
     }
 
     if err := s.productRepo.Update(ctx, product, expectedVersion); err != nil {

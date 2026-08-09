@@ -28,7 +28,7 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
     _, err := r.pool.Exec(
         ctx,
-        `INSERT INTO product (id, name, description, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, version, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))`,
+        `INSERT INTO product (id, name, description, user_id, category, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13, ''))`,
         product.ID,
         product.Name,
         product.Description,
@@ -39,6 +39,7 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product)
         product.LowStockThreshold,
         product.Status,
         product.ApproveReason,
+        product.RejectionReason,
         product.Version,
         product.IdempotencyKey,
     )

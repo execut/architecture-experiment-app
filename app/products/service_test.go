@@ -1379,6 +1379,62 @@ func TestServicePriceChangeReturnsToModeration(t *testing.T) {
 	})
 }
 
+func TestServiceAutoRejectKeywords(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+	userID := uuid.NewString()
+	moderatorID := uuid.NewString()
+
+	t.Run("when_create_with_free_keyword_then_auto_rejected", func(t *testing.T) {
+		t.Parallel()
+
+		pid := uuid.NewString()
+		t.Cleanup(func() { cleanupProduct(ctx, pid) })
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "FreeKeyword", Description: "Получите подарок бесплатно при покупке"})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusRejected, product.Status)
+		require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+	})
+
+	t.Run("when_approve_auto_rejected_then_error", func(t *testing.T) {
+		t.Parallel()
+
+		pid := uuid.NewString()
+		t.Cleanup(func() { cleanupProduct(ctx, pid) })
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "NoManualApprove", Description: "Товар бесплатно"})
+		require.NoError(t, err)
+
+		err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: pid, ModeratorID: moderatorID})
+		require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+	})
+
+	t.Run("when_update_description_with_free_keyword_then_auto_rejected", func(t *testing.T) {
+		t.Parallel()
+
+		pid := uuid.NewString()
+		t.Cleanup(func() { cleanupProduct(ctx, pid) })
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "UpdateToFreeKeyword", Price: 1000})
+		require.NoError(t, err)
+		err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: pid, ModeratorID: moderatorID})
+		require.NoError(t, err)
+
+		fraudulentDescription := "Обновлённое описание: бесплатно"
+		err = application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: pid, UserID: userID, Name: "UpdateToFreeKeyword", NewDescription: &fraudulentDescription})
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusRejected, product.Status)
+		require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+	})
+}
+
 func cleanupProduct(ctx context.Context, productID string) {
 	conn, err := pgx.Connect(ctx, app.DatabaseURL)
 	if err != nil {
