@@ -294,6 +294,30 @@ func TestProductDeleteWhenAlreadyDeletedThenErrorAndNoEvent(t *testing.T) {
     require.Len(t, product.EventList(), 2)
 }
 
+func TestProductRestore(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee")
+    require.NoError(t, err)
+
+    err = product.Delete()
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusDeleted, product.Status())
+
+    err = product.Restore()
+
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+}
+
 func TestProductCreateWhenNameEmptyThenError(t *testing.T) {
     t.Parallel()
 

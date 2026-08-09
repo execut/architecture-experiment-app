@@ -147,6 +147,13 @@ func (p *Product) Delete() error {
     return nil
 }
 
+// Restore — восстановление удалённого товара.
+func (p *Product) Restore() error {
+    p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductRestored{}))
+
+    return nil
+}
+
 // Approve — одобрение товара модератором с указанной причиной.
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     if p.status == ProductStatusApproved {
@@ -210,6 +217,11 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.version = event.Version()
     case ProductDeleted:
         p.status = ProductStatusDeleted
+        p.version = event.Version()
+    case ProductRestored:
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
         p.version = event.Version()
     }
 }

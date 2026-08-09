@@ -33,3 +33,6 @@ type ProductAutoApproved struct {
 
 // ProductDeleted — бизнес-событие об удалении товара.
 type ProductDeleted struct{}
+
+// ProductRestored — бизнес-событие о восстановлении товара.
+type ProductRestored struct{}
