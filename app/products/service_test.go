@@ -1185,6 +1185,40 @@ func TestServiceQuantityChangeHistory(t *testing.T) {
     })
 }
 
+func TestServiceFullProductHistory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "FullHistory",
+    })
+    require.NoError(t, err)
+
+    err = service.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "FullHistoryUpdated",
+    })
+    require.NoError(t, err)
+
+    t.Run("when_get_full_product_history_then_all_actions_returned", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.GreaterOrEqual(t, len(history), 2)
+        require.Equal(t, contract.EventProductCreated, history[0].Event)
+        require.Equal(t, contract.EventProductUpdated, history[1].Event)
+    })
+}
+
 func TestServiceStubMethods(t *testing.T) {
     t.Parallel()
 
