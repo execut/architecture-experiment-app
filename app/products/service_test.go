@@ -706,6 +706,26 @@ func TestListProductsByPriceRange(t *testing.T) {
     require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
 }
 
+func TestListProductsSortByPrice(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+
+    lowPriceID := uuid.NewString()
+    highPriceID := uuid.NewString()
+    cleanupProduct(t, ctx, lowPriceID)
+    cleanupProduct(t, ctx, highPriceID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: lowPriceID, UserID: userID, Name: "LowPrice", Price: 100}))
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: highPriceID, UserID: userID, Name: "HighPrice", Price: 9999}))
+
+    products, err := service.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: lowPriceID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
+    require.Contains(t, products, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)

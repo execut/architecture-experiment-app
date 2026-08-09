@@ -2,6 +2,16 @@ package domain
 
 import "context"
 
+// ProductListParams — параметры фильтрации и сортировки списка товаров.
+type ProductListParams struct {
+    Status    ProductStatus
+    Category  string
+    PriceFrom uint64
+    PriceTo   uint64
+    SortBy    string
+    SortOrder string
+}
+
 // ProductHistoryRow — строка истории товара.
 type ProductHistoryRow struct {
     ID              string
@@ -22,6 +32,6 @@ type ProductRepository interface {
     GetHistory(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
     ListPending(ctx context.Context) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)
-    List(ctx context.Context, status ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]*Product, error)
+    List(ctx context.Context, params ProductListParams) ([]*Product, error)
     SearchByName(ctx context.Context, query string) ([]*Product, error)
 }

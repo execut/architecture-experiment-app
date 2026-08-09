@@ -122,29 +122,38 @@ func (r *ProductRepository) ListRejected(ctx context.Context) ([]*domain.Product
     return r.listByStatus(ctx, string(domain.ProductStatusRejected))
 }
 
-func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, params domain.ProductListParams) ([]*domain.Product, error) {
     query := `
         SELECT id::text, user_id::text, name, category, price, quantity, status, approve_reason, rejection_reason, version
         FROM product
         WHERE 1=1`
     args := make([]any, 0, 4)
-    if status != "" {
-        args = append(args, string(status))
+    if params.Status != "" {
+        args = append(args, string(params.Status))
         query += fmt.Sprintf(" AND status = $%d", len(args))
     }
-    if category != "" {
-        args = append(args, category)
+    if params.Category != "" {
+        args = append(args, params.Category)
         query += fmt.Sprintf(" AND category = $%d", len(args))
     }
-    if priceFrom > 0 {
-        args = append(args, priceFrom)
+    if params.PriceFrom > 0 {
+        args = append(args, params.PriceFrom)
         query += fmt.Sprintf(" AND price >= $%d", len(args))
     }
-    if priceTo > 0 {
-        args = append(args, priceTo)
+    if params.PriceTo > 0 {
+        args = append(args, params.PriceTo)
         query += fmt.Sprintf(" AND price <= $%d", len(args))
     }
-    query += " ORDER BY created_at"
+    switch params.SortBy {
+    case "price":
+        order := "ASC"
+        if params.SortOrder == "desc" {
+            order = "DESC"
+        }
+        query += " ORDER BY price " + order
+    default:
+        query += " ORDER BY created_at"
+    }
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
