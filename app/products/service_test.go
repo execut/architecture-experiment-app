@@ -569,6 +569,25 @@ func TestPriceChangeHistory(t *testing.T) {
     })
 }
 
+func TestQuantityChangeHistory(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "QuantityHistory"}))
+    require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID, Quantity: 75}))
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{
+        Event:    contract.EventProductQuantityChanged,
+        Quantity: 75,
+    })
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
