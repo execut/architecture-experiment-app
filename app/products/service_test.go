@@ -572,7 +572,7 @@ func TestService_RejectProduct(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
-        repo.EXPECT().Reject(gomock.Any(), productID, 1).Return(contract.ErrProductAlreadyChanged)
+        repo.EXPECT().Reject(gomock.Any(), productID, 1, contract.ProductRejectionReasonModerator).Return(contract.ErrProductAlreadyChanged)
 
         err := s.RejectProduct(context.Background(), contract.RejectProduct{
             ProductID:   productID,
@@ -592,12 +592,34 @@ func TestService_RejectProduct(t *testing.T) {
 
         repo.EXPECT().GetWithVersion(gomock.Any(), productID).
             Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
-        repo.EXPECT().Reject(gomock.Any(), productID, 1).Return(nil)
+        repo.EXPECT().Reject(gomock.Any(), productID, 1, contract.ProductRejectionReasonModerator).Return(nil)
         repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
 
         err := s.RejectProduct(context.Background(), contract.RejectProduct{
             ProductID:   productID,
             ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_reject_with_custom_reason_then_custom_reason_used", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().GetWithVersion(gomock.Any(), productID).
+            Return(contract.Product{ID: productID, Status: contract.ProductStatusPending}, 1, nil)
+        repo.EXPECT().Reject(gomock.Any(), productID, 1, contract.ProductRejectionReason("Wrong category")).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+            Reason:      "Wrong category",
         })
 
         require.NoError(t, err)

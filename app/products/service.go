@@ -186,7 +186,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
-    err = s.productRepository.Reject(ctx, params.ProductID, version)
+    reason := contract.ProductRejectionReason(params.Reason)
+    if reason == "" {
+        reason = contract.ProductRejectionReasonModerator
+    }
+
+    err = s.productRepository.Reject(ctx, params.ProductID, version, reason)
     if err != nil {
         return err
     }
@@ -196,7 +201,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         Payload: contract.ProductEventPayload{
             Name:            product.Name,
             ModeratorID:     params.ModeratorID,
-            RejectionReason: contract.ProductRejectionReasonModerator,
+            RejectionReason: reason,
         },
     })
 }

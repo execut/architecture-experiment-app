@@ -22,7 +22,7 @@ type ProductRepository interface {
     GetWithVersion(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(ctx context.Context, productID string, version int, name string, newStatus contract.ProductStatus) error
     Approve(ctx context.Context, productID string, version int, reason contract.ProductApproveReason) error
-    Reject(ctx context.Context, productID string, version int) error
+    Reject(ctx context.Context, productID string, version int, reason contract.ProductRejectionReason) error
     AddEvent(ctx context.Context, productID string, event contract.ProductEventRecord) error
     History(ctx context.Context, productID string) ([]contract.ProductHistoryRow, error)
     Pending(ctx context.Context) ([]contract.Product, error)
@@ -135,14 +135,14 @@ func (r *postgresProductRepository) UpdateName(ctx context.Context, productID st
     return nil
 }
 
-// Reject переводит товар в статус rejected с причиной отклонения Moderator.
+// Reject переводит товар в статус rejected с указанной причиной отклонения.
 // Обновление выполняется с проверкой версии (оптимистичная блокировка).
-func (r *postgresProductRepository) Reject(ctx context.Context, productID string, version int) error {
+func (r *postgresProductRepository) Reject(ctx context.Context, productID string, version int, reason contract.ProductRejectionReason) error {
     tag, err := r.pool.Exec(ctx, `
         UPDATE product
         SET status = $1, rejection_reason = $2, version = version + 1, updated_at = NOW()
         WHERE id = $3 AND version = $4`,
-        contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, productID, version)
+        contract.ProductStatusRejected, reason, productID, version)
 
     if err != nil {
         return err
