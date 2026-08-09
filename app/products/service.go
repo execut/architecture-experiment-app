@@ -215,7 +215,34 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
-    return nil
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    _, err = domain.NewUserID(params.UserID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product, err := s.productRepository.Get(ctx, productID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.Restore()
+
+    events := []domain.ProductHistoryRow{
+        {
+            ID:    uuid.NewString(),
+            Event: string(contract.EventProductRestored),
+            Name:  product.Name(),
+        },
+    }
+
+    err = s.productRepository.Update(ctx, product, events...)
+
+    return s.mapper.Map(err)
 }
 
 func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct) error {

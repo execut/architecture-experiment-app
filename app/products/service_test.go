@@ -123,6 +123,19 @@ func TestServiceLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, contract.ProductStatusDeleted, product.Status)
     })
+
+    t.Run("restore", func(t *testing.T) {
+        err := service.RestoreProduct(ctx, contract.RestoreProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
+    })
 }
 
 func TestCreateProductAutoApprove(t *testing.T) {
@@ -395,11 +408,6 @@ func TestServiceSmokeStubMethods(t *testing.T) {
 
     t.Run("update_product_quantity", func(t *testing.T) {
         err := service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID})
-        require.NoError(t, err)
-    })
-
-    t.Run("restore_product", func(t *testing.T) {
-        err := service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: productID})
         require.NoError(t, err)
     })
 

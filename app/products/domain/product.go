@@ -145,6 +145,12 @@ func (p *Product) Delete(userID string) error {
     return nil
 }
 
+func (p *Product) Restore() {
+    p.status = ProductStatusPending
+    p.approveReason = ""
+    p.rejectionReason = ""
+}
+
 func (p *Product) AutoApprove() {
     p.status = ProductStatusApproved
     p.approveReason = ProductApproveReasonAuto

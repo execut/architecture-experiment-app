@@ -107,6 +107,12 @@ func TestProductLifecycle(t *testing.T) {
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
     })
+
+    t.Run("restore", func(t *testing.T) {
+        product.Restore()
+
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+    })
 }
 
 func TestProductRenameResetsModeration(t *testing.T) {
