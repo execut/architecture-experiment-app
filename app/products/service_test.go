@@ -1549,3 +1549,43 @@ func TestService_CreateProduct_RequirePriceQuantity(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_CreateProduct_NameTooLong(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_product_with_too_long_name_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Name:      "A" + string(make([]byte, 200)),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+    })
+
+    t.Run("when_create_product_with_max_length_name_then_created", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).Return(nil)
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      string(make([]byte, 200)),
+        })
+
+        require.NoError(t, err)
+    })
+}
