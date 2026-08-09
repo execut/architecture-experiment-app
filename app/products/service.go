@@ -338,7 +338,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.productRepo.ListByStatus(ctx, domain.ProductStatusPending)
+    products, err := s.productRepo.ListByStatusWithPagination(ctx, domain.ProductStatusPending, params.Page, params.Limit)
     if err != nil {
         return nil, err
     }

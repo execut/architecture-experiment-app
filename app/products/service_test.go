@@ -400,6 +400,10 @@ func TestServicePendingProducts(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: pendingID, Name: "Pending", UserID: userID, Status: contract.ProductStatusPending})
     require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Approved list", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
     require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+
+    paginated, err := application.PendingProducts(ctx, contract.PendingProducts{Page: 1, Limit: 1})
+    require.NoError(t, err)
+    require.Len(t, paginated, 1)
 }
 
 func TestServiceProductNameNormalization(t *testing.T) {

@@ -203,6 +203,42 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status domain.Prod
     return products, nil
 }
 
+func (r *ProductRepository) ListByStatusWithPagination(ctx context.Context, status domain.ProductStatus, page uint64, limit uint64) ([]domain.Product, error) {
+    query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product WHERE status = $1 ORDER BY created_at`
+    args := []any{string(status)}
+
+    if limit > 0 {
+        offset := uint64(0)
+        if page > 1 {
+            offset = (page - 1) * limit
+        }
+        args = append(args, limit, offset)
+        query += ` LIMIT $2 OFFSET $3`
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var products []domain.Product
+    for rows.Next() {
+        var product domain.Product
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Category, &product.Price, &product.Quantity, &product.LowStockThreshold, &product.Description, &product.Status, &product.ApproveReason, &product.RejectionReason, &product.Version); err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
 func (r *ProductRepository) List(ctx context.Context, status domain.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]domain.Product, error) {
     query := `SELECT id, name, user_id, category, price, quantity, low_stock_threshold, description, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version FROM product`
     var conditions []string
