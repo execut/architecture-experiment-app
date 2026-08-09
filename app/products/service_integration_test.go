@@ -515,7 +515,7 @@ func TestProductDeleteLifecycle(t *testing.T) {
 
         product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
         require.NoError(t, err)
-        require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
     })
 
     t.Run("restore_not_found", func(t *testing.T) {
