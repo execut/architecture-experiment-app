@@ -442,6 +442,30 @@ func mustProductID(t *testing.T) domain.ProductID {
     return id
 }
 
+func TestProductRejectReasonTooShort(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_reject_reason_short_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "ShortReject", "", "", 100, 0, false)
+        require.NoError(t, err)
+
+        err = product.Reject("moderator-1", "Short")
+
+        require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+    })
+}
+
+func mustUserID(t *testing.T) domain.UserID {
+    t.Helper()
+
+    id, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    return id
+}
+
 func TestProductAutoApproveIfEligible(t *testing.T) {
     t.Parallel()
 

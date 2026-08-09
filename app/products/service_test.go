@@ -896,6 +896,25 @@ func TestApproveOwnProduct(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrSelfModeration)
 }
 
+func TestRejectProductShortReason(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "ShortReject"}))
+
+    err := service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      "Short",
+    })
+
+    require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
