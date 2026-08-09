@@ -76,7 +76,7 @@ func TestProductLifecycle(t *testing.T) {
 	t.Run("when_reject_then_product_rejected", func(t *testing.T) {
 		moderatorID := uuid.NewString()
 
-		err := product.Reject(moderatorID, "Moderator")
+		err := product.Reject(moderatorID, "")
 
 		require.NoError(t, err)
 		require.Equal(t, "rejected", product.Status())
@@ -145,7 +145,7 @@ func TestProductReject(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
 
-		err = product.Reject("not-a-uuid", "Moderator")
+		err = product.Reject("not-a-uuid", "")
 
 		require.ErrorIs(t, err, domain.ErrInvalidUserID)
 		require.Empty(t, product.EventList())
@@ -154,13 +154,24 @@ func TestProductReject(t *testing.T) {
 	t.Run("when_reject_already_rejected_then_error", func(t *testing.T) {
 		product, err := domain.NewProduct(uuid.NewString())
 		require.NoError(t, err)
-		require.NoError(t, product.Reject(uuid.NewString(), "Moderator"))
+		require.NoError(t, product.Reject(uuid.NewString(), ""))
 		require.Len(t, product.EventList(), 1)
 
 		err = product.Reject(uuid.NewString(), "Moderator")
 
 		require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
 		require.Len(t, product.EventList(), 1, "повторное отклонение не должно добавлять событие")
+	})
+
+	t.Run("when_reject_short_reason_then_error", func(t *testing.T) {
+		product, err := domain.NewProduct(uuid.NewString())
+		require.NoError(t, err)
+		require.NoError(t, product.Create(uuid.NewString(), testProductName, "", "", 0, 0, false))
+
+		err = product.Reject(uuid.NewString(), "Short")
+
+		require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+		require.Len(t, product.EventList(), 1, "короткая причина не должна добавлять событие")
 	})
 }
 

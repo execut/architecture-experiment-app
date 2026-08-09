@@ -32,7 +32,11 @@ var (
 	ErrProductNameTooLong      = errors.New("product name too long")
 	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 	ErrSelfModeration          = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
 )
+
+// minRejectReasonLength — минимальная длина причины отклонения.
+const minRejectReasonLength = 10
 
 // Product — агрегат товара. Создание и изменение состояния производится
 // только через события (бизнес-события).
@@ -276,6 +280,11 @@ func (p *Product) RestoreDeleted() error {
 func (p *Product) Reject(moderatorID, reason string) error {
 	if p.status == "rejected" {
 		return ErrProductAlreadyRejected
+	}
+	if reason == "" {
+		reason = "Moderator"
+	} else if len(reason) < minRejectReasonLength {
+		return ErrRejectReasonTooShort
 	}
 	if _, err := uuid.Parse(moderatorID); err != nil {
 		return ErrInvalidUserID
