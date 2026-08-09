@@ -64,7 +64,6 @@ func TestServiceStubMethods(t *testing.T) {
     userID := uuid.NewString()
     moderatorID := uuid.NewString()
 
-    require.NoError(t, svc.UpdateProduct(ctx, contract.UpdateProduct{ProductID: id, UserID: userID, Name: "Tea"}))
     require.NoError(t, svc.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, UserID: userID, Price: 10}))
     require.NoError(t, svc.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID, Quantity: 5}))
     require.NoError(t, svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: id, ModeratorID: moderatorID}))

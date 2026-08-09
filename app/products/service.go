@@ -107,6 +107,67 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    parsedProductID, err := parseUUID(params.ProductID, contract.ErrInvalidProductID)
+    if err != nil {
+        return err
+    }
+
+    _, err = parseUUID(params.UserID, contract.ErrInvalidUserID)
+    if err != nil {
+        return err
+    }
+
+    var existingName string
+    var existingVersion int
+    err = s.pool.QueryRow(ctx, `
+        SELECT name, version
+        FROM product
+        WHERE id = $1
+    `, parsedProductID).Scan(&existingName, &existingVersion)
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.ErrProductNotFound
+        }
+
+        return err
+    }
+
+    newName := strings.TrimSpace(params.Name)
+
+    if existingName == newName {
+        return contract.ErrProductNameNotChanged
+    }
+
+    tx, err := s.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+
+    committed := false
+    defer func() {
+        if !committed {
+            _ = tx.Rollback(ctx)
+        }
+    }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET name = $1, version = version + 1
+        WHERE id = $2 AND version = $3
+    `, newName, parsedProductID, existingVersion)
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    committed = true
+
     return nil
 }
 

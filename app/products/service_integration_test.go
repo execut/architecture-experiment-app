@@ -2,6 +2,9 @@ package products_test
 
 import (
     "context"
+    "errors"
+    "fmt"
+    "sync"
     "testing"
 
     "architecture-bricks/app"
@@ -78,4 +81,100 @@ func TestProductLifecycle(t *testing.T) {
         _, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
+
+    t.Run("update", func(t *testing.T) {
+        updatedName := "Tea"
+
+        err := svc.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      updatedName,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, updatedName, product.Name)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+    })
+
+    t.Run("update_not_found", func(t *testing.T) {
+        err := svc.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    userID,
+            Name:      "NewName",
+        })
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}
+
+func TestProductConcurrentUpdate(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    productName := "Coffee"
+
+    t.Cleanup(func() {
+        _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, productID)
+    })
+
+    err = svc.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      productName,
+    })
+    require.NoError(t, err)
+
+    const goroutines = 10
+    var wg sync.WaitGroup
+    var mu sync.Mutex
+    successCount := 0
+    conflictCount := 0
+    failed := false
+
+    for i := range goroutines {
+        wg.Add(1)
+        go func(idx int) {
+            defer wg.Done()
+
+            err := svc.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      fmt.Sprintf("Name-%d", idx),
+            })
+
+            mu.Lock()
+            switch {
+            case err == nil:
+                successCount++
+            case errors.Is(err, contract.ErrProductAlreadyChanged):
+                conflictCount++
+            default:
+                failed = true
+                t.Error(err)
+            }
+            mu.Unlock()
+        }(i)
+    }
+
+    wg.Wait()
+
+    if failed {
+        t.FailNow()
+    }
+    require.GreaterOrEqual(t, successCount, 1)
+    require.GreaterOrEqual(t, conflictCount, 1)
+    require.Equal(t, goroutines, successCount+conflictCount)
 }
