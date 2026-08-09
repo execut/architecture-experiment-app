@@ -372,8 +372,24 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         rejectionReason = contract.ProductRejectionReasonModerator
     }
 
-    if params.Reason != "" && len([]rune(params.Reason)) < 10 {
-        return contract.ErrRejectReasonTooShort
+    var priorRejections int
+    err = tx.QueryRow(ctx,
+        `SELECT COUNT(*) FROM event WHERE entry_id = $1 AND event = 'product_rejected'`,
+        params.ProductID,
+    ).Scan(&priorRejections)
+    if err != nil {
+        return err
+    }
+
+    minReasonLen := 10
+    tooShortErr := contract.ErrRejectReasonTooShort
+    if priorRejections > 0 {
+        minReasonLen = 50
+        tooShortErr = contract.ErrSecondRejectReasonTooShort
+    }
+
+    if params.Reason != "" && len([]rune(params.Reason)) < minReasonLen {
+        return tooShortErr
     }
 
     if status == contract.ProductStatusRejected {

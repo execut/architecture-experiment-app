@@ -601,12 +601,69 @@ func TestServiceRejectProduct(t *testing.T) {
     })
 
     t.Run("when_reject_product_with_short_reason_then_error", func(t *testing.T) {
-        err := service.RejectProduct(ctx, contract.RejectProduct{
-            ProductID:   productID,
+        freshID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, freshID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: freshID, UserID: userID, Name: "FreshReject"})
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   freshID,
             ModeratorID: moderatorID,
             Reason:      "Short",
         })
         require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+    })
+}
+
+func TestServiceRejectAgainReasonLength(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Run("when_reject_again_with_short_reason_then_error", func(t *testing.T) {
+        productID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, productID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShort"})
+        require.NoError(t, err)
+        err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Первое отклонение с причиной"})
+        require.NoError(t, err)
+        err = service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShortFixed"})
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Второе отклонение коротко"})
+        require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+    })
+
+    t.Run("when_reject_again_with_long_reason_then_rejected", func(t *testing.T) {
+        productID := uuid.NewString()
+        t.Cleanup(func() {
+            cleanupProduct(t, ctx, productID)
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainLong"})
+        require.NoError(t, err)
+        err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Первое отклонение с причиной"})
+        require.NoError(t, err)
+        err = service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainLongFixed"})
+        require.NoError(t, err)
+
+        longReason := "Причина отклонения должна содержать не менее пятидесяти символов."
+        err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: longReason})
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReason(longReason), product.RejectionReason)
     })
 }
 
