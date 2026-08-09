@@ -54,9 +54,9 @@ func NewPostgresProductRepository(pool *pgxpool.Pool) *postgresProductRepository
 // в бизнес-ошибку ErrProductAlreadyExists.
 func (r *postgresProductRepository) Create(ctx context.Context, product contract.Product) error {
     _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, category, price, quantity)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        product.ID, product.Name, product.UserID, product.Status, product.Category, product.Price, product.Quantity)
+        INSERT INTO product (id, name, user_id, status, category, price, quantity, description)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        product.ID, product.Name, product.UserID, product.Status, product.Category, product.Price, product.Quantity, product.Description)
 
     if err != nil {
         var pgErr *pgconn.PgError
@@ -76,11 +76,11 @@ func (r *postgresProductRepository) Get(ctx context.Context, productID string) (
     var product contract.Product
 
     err := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, category, price, quantity,
+        SELECT id, name, user_id, status, category, price, quantity, description,
                COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
         WHERE id = $1`, productID).Scan(
-        &product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity,
+        &product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity, &product.Description,
         &product.ApproveReason, &product.RejectionReason)
 
     if err != nil {
@@ -102,11 +102,11 @@ func (r *postgresProductRepository) GetWithVersion(ctx context.Context, productI
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT id, name, user_id, status, category, price, quantity,
+        SELECT id, name, user_id, status, category, price, quantity, description,
                COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
         FROM product
         WHERE id = $1`, productID).Scan(
-        &product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity,
+        &product.ID, &product.Name, &product.UserID, &product.Status, &product.Category, &product.Price, &product.Quantity, &product.Description,
         &product.ApproveReason, &product.RejectionReason, &version)
 
     if err != nil {

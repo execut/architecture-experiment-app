@@ -1589,3 +1589,34 @@ func TestService_CreateProduct_NameTooLong(t *testing.T) {
         require.NoError(t, err)
     })
 }
+
+func TestService_CreateProduct_Description(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_description_then_description_saved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repo := mocks.NewMockProductRepository(ctrl)
+        s := &Service{productRepository: repo}
+        productID := uuid.NewString()
+
+        var created contract.Product
+        repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p contract.Product) error {
+            created = p
+            return nil
+        })
+        repo.EXPECT().AddEvent(gomock.Any(), productID, gomock.Any()).Return(nil)
+
+        desc := "Freshly brewed coffee beans"
+        err := s.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:   productID,
+            UserID:      uuid.NewString(),
+            Name:        "Described",
+            Description: desc,
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, desc, created.Description)
+    })
+}
