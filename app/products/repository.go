@@ -711,13 +711,25 @@ func (r *Repository) ListRejected(ctx context.Context) ([]domain.Product, error)
 	return products, nil
 }
 
-func (r *Repository) ListPending(ctx context.Context) ([]domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *Repository) ListPending(ctx context.Context, page, limit uint64) ([]domain.Product, error) {
+	query := `
 		SELECT id::text, name, user_id::text, category, price, quantity, description
 		FROM product
 		WHERE status = $1
-		ORDER BY created_at
-	`, string(domain.ProductStatusPending))
+		ORDER BY created_at`
+	args := []any{string(domain.ProductStatusPending)}
+
+	if limit > 0 {
+		if page == 0 {
+			page = 1
+		}
+		args = append(args, limit)
+		query += fmt.Sprintf(" LIMIT $%d", len(args))
+		args = append(args, (page-1)*limit)
+		query += fmt.Sprintf(" OFFSET $%d", len(args))
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
