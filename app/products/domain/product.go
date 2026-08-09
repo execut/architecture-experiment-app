@@ -45,13 +45,14 @@ type Product struct {
     name            string
     category        string
     price           uint64
+    quantity        uint64
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
     version         int
 }
 
-func NewProduct(id ProductID, userID UserID, name string, category string, price uint64) (*Product, error) {
+func NewProduct(id ProductID, userID UserID, name string, category string, price uint64, quantity uint64) (*Product, error) {
     name = normalizeName(name)
     if name == "" {
         return nil, ErrProductNameRequired
@@ -63,6 +64,7 @@ func NewProduct(id ProductID, userID UserID, name string, category string, price
         name:     name,
         category: category,
         price:    price,
+        quantity: quantity,
         status:   ProductStatusPending,
         version:  0,
     }, nil
@@ -75,13 +77,14 @@ func normalizeName(name string) string {
 
 // LoadProduct восстанавливает Product из сохранённых данных без валидации.
 // Используется репозиторием для реконструкции доменного объекта из строки БД.
-func LoadProduct(id ProductID, userID UserID, name string, category string, price uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int) *Product {
+func LoadProduct(id ProductID, userID UserID, name string, category string, price uint64, quantity uint64, status ProductStatus, approveReason ProductApproveReason, rejectionReason ProductRejectionReason, version int) *Product {
     return &Product{
         id:              id,
         userID:          userID,
         name:            name,
         category:        category,
         price:           price,
+        quantity:        quantity,
         status:          status,
         approveReason:   approveReason,
         rejectionReason: rejectionReason,
@@ -107,6 +110,10 @@ func (p *Product) Category() string {
 
 func (p *Product) Price() uint64 {
     return p.price
+}
+
+func (p *Product) Quantity() uint64 {
+    return p.quantity
 }
 
 func (p *Product) Status() ProductStatus {
