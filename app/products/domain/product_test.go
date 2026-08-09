@@ -115,6 +115,13 @@ func TestProductLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, uint64(2500), product.Price())
 	})
+
+	t.Run("when_update_quantity_then_quantity_updated", func(t *testing.T) {
+		err := product.UpdateQuantity(50)
+
+		require.NoError(t, err)
+		require.Equal(t, uint64(50), product.Quantity())
+	})
 }
 
 func TestProductReject(t *testing.T) {

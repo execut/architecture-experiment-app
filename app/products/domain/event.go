@@ -42,3 +42,9 @@ type ProductRestored struct{}
 type ProductPriceChanged struct {
 	Price uint64
 }
+
+// ProductQuantityChanged — бизнес-событие, возникающее при изменении
+// количества на складе.
+type ProductQuantityChanged struct {
+	Quantity uint64
+}

@@ -117,6 +117,15 @@ func (p *Product) UpdatePrice(price uint64) error {
 	return nil
 }
 
+// UpdateQuantity изменяет количество товара на складе.
+func (p *Product) UpdateQuantity(quantity uint64) error {
+	p.AddAndApplyEvent(pkgdomain.NewEvent(p.version+1, ProductQuantityChanged{
+		Quantity: quantity,
+	}))
+
+	return nil
+}
+
 func (p *Product) Status() string {
 	return p.status
 }
@@ -255,6 +264,8 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
 		p.rejectionReason = ""
 	case ProductPriceChanged:
 		p.price = payload.Price
+	case ProductQuantityChanged:
+		p.quantity = payload.Quantity
 	}
 }
 

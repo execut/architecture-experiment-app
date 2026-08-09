@@ -255,7 +255,6 @@ func TestServiceStubMethods(t *testing.T) {
 	productID := uuid.NewString()
 
 	t.Run("when_call_stub_mutating_methods_then_no_error", func(t *testing.T) {
-		require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: productID, UserID: userID}))
 		require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: productID, ModeratorID: userID}))
 		require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: productID}))
 	})
@@ -780,6 +779,40 @@ func TestUpdateProductPrice(t *testing.T) {
 	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
 	require.NoError(t, err)
 	require.Equal(t, newPrice, product.Price)
+}
+
+func TestUpdateProductQuantity(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	service, err := products.NewService(ctx, testDatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+	t.Cleanup(func() {
+		cleanupProduct(ctx, productID)
+	})
+
+	err = service.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "QuantityUpdate",
+		Quantity:  5,
+	})
+	require.NoError(t, err)
+
+	newQuantity := uint64(50)
+	err = service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+		ProductID: productID,
+		UserID:    userID,
+		Quantity:  newQuantity,
+	})
+	require.NoError(t, err)
+
+	product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, newQuantity, product.Quantity)
 }
 
 func cleanupProduct(ctx context.Context, productID string) {
