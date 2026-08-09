@@ -30,7 +30,7 @@ type ProductRepository interface {
     Pending(ctx context.Context, page uint64, limit uint64) ([]contract.Product, error)
     Rejected(ctx context.Context) ([]contract.Product, error)
     List(ctx context.Context, params contract.ListProducts) ([]contract.Product, error)
-    Search(ctx context.Context, query string) ([]contract.Product, error)
+    Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error)
     Stats(ctx context.Context, dateFrom string, dateTo string) (contract.ModerationStats, error)
     Delete(ctx context.Context, productID string, version int) error
     Restore(ctx context.Context, productID string, version int) error
@@ -405,13 +405,22 @@ func (r *postgresProductRepository) List(ctx context.Context, params contract.Li
     return result, rows.Err()
 }
 
-// Search возвращает товары, название которых содержит искомую подстроку.
-func (r *postgresProductRepository) Search(ctx context.Context, query string) ([]contract.Product, error) {
+// Search возвращает товары, у которых название или описание содержит искомую
+// подстроку в зависимости от searchIn ("name", "description", "all").
+func (r *postgresProductRepository) Search(ctx context.Context, query string, searchIn string) ([]contract.Product, error) {
+    where := `name ILIKE '%' || $1 || '%'`
+    switch searchIn {
+    case "description":
+        where = `description ILIKE '%' || $1 || '%'`
+    case "all":
+        where = `(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')`
+    }
+
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, status, category, price, quantity,
                COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
-        WHERE name ILIKE '%' || $1 || '%'
+        WHERE `+where+`
         ORDER BY created_at`, query)
     if err != nil {
         return nil, err

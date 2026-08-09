@@ -1447,7 +1447,7 @@ func TestService_SearchProducts(t *testing.T) {
         expected := []contract.Product{
             {ID: uuid.NewString(), Name: "UniqueSearchName", UserID: uuid.NewString(), Status: contract.ProductStatusPending},
         }
-        repo.EXPECT().Search(gomock.Any(), "UniqueSearch").Return(expected, nil)
+        repo.EXPECT().Search(gomock.Any(), "UniqueSearch", "").Return(expected, nil)
 
         products, err := s.SearchProducts(context.Background(), contract.SearchProducts{Query: "UniqueSearch"})
 

@@ -1503,3 +1503,67 @@ func TestService_ListProducts_FilterByCreatedDate(t *testing.T) {
     require.NoError(t, err)
     require.Empty(t, products)
 }
+
+func TestService_SearchProducts_ByDescription(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        ids := []string{pid, otherPid}
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = ANY($1)`, ids)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = ANY($1)`, ids)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description"})
+    require.NoError(t, err)
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description"})
+    require.NoError(t, err)
+
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "unique", SearchIn: "description"})
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid, products[0].ID)
+}
+
+func TestService_SearchProducts_All(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    service, err := NewService(ctx, testDatabaseURL)
+    require.NoError(t, err)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        conn, err := pgx.Connect(ctx, testDatabaseURL)
+        require.NoError(t, err)
+        defer conn.Close(ctx)
+
+        _, err = conn.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, pid)
+        require.NoError(t, err)
+        _, err = conn.Exec(ctx, `DELETE FROM product WHERE id = $1`, pid)
+        require.NoError(t, err)
+    })
+
+    err = service.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "MatchName", Description: "unrelated"})
+    require.NoError(t, err)
+
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "MatchName", SearchIn: "all"})
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid, products[0].ID)
+}
