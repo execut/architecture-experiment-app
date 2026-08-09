@@ -154,7 +154,6 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         {
             ID:       uuid.NewString(),
             Event:    string(contract.EventProductQuantityChanged),
-            Name:     product.Name(),
             Quantity: product.Quantity(),
         },
     }
@@ -409,6 +408,10 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
             Price:           row.Price,
             Quantity:        row.Quantity,
+        }
+        if row.Event == string(contract.EventProductPriceChanged) ||
+            row.Event == string(contract.EventProductQuantityChanged) {
+            result[i].ID = ""
         }
     }
 

@@ -518,6 +518,38 @@ func TestUpdateProductQuantity(t *testing.T) {
     require.Equal(t, uint64(50), product.Quantity)
 }
 
+func TestQuantityBelowThresholdRecordsEvent(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:         productID,
+        UserID:            userID,
+        Name:              "LowStock",
+        Quantity:          100,
+        LowStockThreshold: 10,
+    })
+    require.NoError(t, err)
+
+    err = service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+        ProductID: productID,
+        UserID:    userID,
+        Quantity:  5,
+    })
+    require.NoError(t, err)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{
+        Event:    contract.EventProductQuantityChanged,
+        Quantity: 5,
+    })
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
