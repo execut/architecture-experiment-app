@@ -496,19 +496,24 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     }
 
     var currentName string
+    var currentUserID string
     var currentStatus string
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT name, status, version
+        SELECT name, user_id::text, status, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentName, &currentStatus, &currentVersion)
+    `, parsedProductID).Scan(&currentName, &currentUserID, &currentStatus, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
         }
 
         return err
+    }
+
+    if currentUserID == params.ModeratorID {
+        return contract.ErrSelfModeration
     }
 
     if currentStatus == string(contract.ProductStatusApproved) {
