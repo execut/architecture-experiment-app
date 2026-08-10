@@ -555,12 +555,23 @@ func (r *productRepository) UpdateName(
     return nil
 }
 
-func (r *productRepository) UpdatePrice(ctx context.Context, productID string, price uint64, version int) error {
-    result, err := r.pool.Exec(ctx,
-        `UPDATE product SET price = $1, version = version + 1, updated_at = NOW()
-         WHERE id = $2 AND version = $3`,
-        price, productID, version,
-    )
+func (r *productRepository) UpdatePrice(
+    ctx context.Context,
+    productID string,
+    price uint64,
+    version int,
+    resetModeration bool,
+) error {
+    query := `UPDATE product SET price = $1, version = version + 1, updated_at = NOW()
+              WHERE id = $2 AND version = $3`
+    if resetModeration {
+        query = `UPDATE product SET price = $1, status = 'pending',
+            approve_reason = NULL, rejection_reason = NULL,
+            version = version + 1, updated_at = NOW()
+            WHERE id = $2 AND version = $3`
+    }
+
+    result, err := r.pool.Exec(ctx, query, price, productID, version)
     if err != nil {
         return err
     }

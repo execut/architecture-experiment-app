@@ -30,7 +30,7 @@ type ProductRepository interface {
         newPrice *uint64,
         newDescription *string,
     ) error
-    UpdatePrice(ctx context.Context, productID string, price uint64, version int) error
+    UpdatePrice(ctx context.Context, productID string, price uint64, version int, resetModeration bool) error
     UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error
     Approve(ctx context.Context, productID string, version int, approveReason contract.ProductApproveReason) error
     Reject(ctx context.Context, productID string, version int, rejectionReason contract.ProductRejectionReason) error
@@ -212,12 +212,24 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
-    _, version, err := s.productRepository.Get(ctx, params.ProductID)
+    product, version, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err
     }
 
-    if err := s.productRepository.UpdatePrice(ctx, params.ProductID, params.Price, version); err != nil {
+    resetModeration := false
+    if product.Price > 0 {
+        diff := float64(params.Price) - float64(product.Price)
+        if diff < 0 {
+            diff = -diff
+        }
+
+        if diff/float64(product.Price) > 0.3 {
+            resetModeration = true
+        }
+    }
+
+    if err := s.productRepository.UpdatePrice(ctx, params.ProductID, params.Price, version, resetModeration); err != nil {
         return err
     }
 

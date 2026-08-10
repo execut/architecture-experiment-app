@@ -1689,6 +1689,61 @@ func TestServiceAutoApprovePriceThreshold_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServicePriceChange30Percent_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    jumpPid := uuid.NewString()
+    boundaryPid := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{jumpPid, boundaryPid} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    t.Run("over_30_percent_resets_to_moderation", func(t *testing.T) {
+        require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: jumpPid, UserID: userID, Name: "PriceJumpUp", Price: 1000,
+        }))
+        require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID: jumpPid, ModeratorID: moderatorID,
+        }))
+
+        require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: jumpPid, UserID: userID, Price: 1310,
+        }))
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: jumpPid})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
+    t.Run("exactly_30_percent_stays_approved", func(t *testing.T) {
+        require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: boundaryPid, UserID: userID, Name: "PriceBoundary", Price: 1000,
+        }))
+        require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID: boundaryPid, ModeratorID: moderatorID,
+        }))
+
+        require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: boundaryPid, UserID: userID, Price: 1300,
+        }))
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: boundaryPid})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 

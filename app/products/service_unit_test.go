@@ -599,7 +599,7 @@ func TestServiceUpdateProductPrice_WhenValidParams_ThenRepositoryUpdatePriceCall
         Name:   testhelper.TestProductName,
         Status: contract.ProductStatusPending,
     }, 1, nil)
-    repository.EXPECT().UpdatePrice(gomock.Any(), productID, uint64(2500), 1).Return(nil)
+    repository.EXPECT().UpdatePrice(gomock.Any(), productID, uint64(2500), 1, false).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductPriceChanged, gomock.Any()).Return(nil)
 
     err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
@@ -1509,6 +1509,64 @@ func TestServiceRejectProduct_WhenRepeatedRejectionLongReason_ThenRepositoryReje
         ProductID:   productID,
         ModeratorID: uuid.NewString(),
         Reason:      longReason,
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceUpdateProductPrice_WhenChangeOver30Percent_ThenResetModeration(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Price:  1000,
+        Status: contract.ProductStatusApproved,
+    }, 1, nil)
+    repository.EXPECT().UpdatePrice(gomock.Any(), productID, uint64(1310), 1, true).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductPriceChanged, gomock.Any()).Return(nil)
+
+    err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Price:     1310,
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceUpdateProductPrice_WhenChangeExactly30Percent_ThenNoReset(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   testhelper.TestProductName,
+        Price:  1000,
+        Status: contract.ProductStatusApproved,
+    }, 1, nil)
+    repository.EXPECT().UpdatePrice(gomock.Any(), productID, uint64(1300), 1, false).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductPriceChanged, gomock.Any()).Return(nil)
+
+    err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Price:     1300,
     })
 
     require.NoError(t, err)
