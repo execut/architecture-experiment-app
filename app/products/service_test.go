@@ -794,6 +794,34 @@ func TestServiceCreateProductIdempotent(t *testing.T) {
 	require.Equal(t, "Idempotent", product.Name)
 }
 
+func TestServiceRepeatedRejectShortReasonThenError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShort"})
+	require.NoError(t, err)
+
+	err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: uuid.NewString(), Reason: "Первое отклонение с причиной"})
+	require.NoError(t, err)
+
+	err = application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShortFixed"})
+	require.NoError(t, err)
+
+	err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: uuid.NewString(), Reason: "Второе отклонение коротко"})
+	require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+}
+
 func TestServiceBlockProductWithReason(t *testing.T) {
 	t.Parallel()
 

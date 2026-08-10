@@ -3,10 +3,13 @@ package products
 import (
 	"context"
 	"errors"
+	"unicode/utf8"
 
 	"architecture-bricks/app/products/domain"
 	"architecture-bricks/contract"
 )
+
+const secondRejectReasonMinLength = 50
 
 var _ contract.Application = (*Service)(nil)
 
@@ -295,6 +298,17 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		}
 
 		return err
+	}
+
+	if params.Reason != "" {
+		history, err := s.repo.GetHistory(ctx, productID.Value(), string(contract.EventProductRejected), "", "")
+		if err != nil {
+			return err
+		}
+
+		if len(history) > 0 && utf8.RuneCountInString(params.Reason) < secondRejectReasonMinLength {
+			return contract.ErrSecondRejectReasonTooShort
+		}
 	}
 
 	if err = product.Reject(moderator, params.Reason); err != nil {
