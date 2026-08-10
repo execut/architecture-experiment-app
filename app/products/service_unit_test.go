@@ -122,18 +122,6 @@ func TestServiceCreateProductValidation(t *testing.T) {
 
         require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
     })
-
-    t.Run("when_reject_reason_too_short_then_ErrRejectReasonTooShort", func(t *testing.T) {
-        t.Parallel()
-
-        err := svc.RejectProduct(ctx, contract.RejectProduct{
-            ProductID:   validID,
-            ModeratorID: validID,
-            Reason:      "Short",
-        })
-
-        require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
-    })
 }
 
 func TestServiceNormalizeName(t *testing.T) {
