@@ -1916,6 +1916,7 @@ func TestProductCreateIdempotency(t *testing.T) {
 
     productID := uuid.NewString()
     userID := uuid.NewString()
+    idempotencyKey := "itest-" + uuid.NewString()
 
     t.Cleanup(func() {
         _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, productID)
@@ -1927,7 +1928,7 @@ func TestProductCreateIdempotency(t *testing.T) {
             ProductID:      productID,
             UserID:         userID,
             Name:           "Idempotent",
-            IdempotencyKey: "key-42",
+            IdempotencyKey: idempotencyKey,
         })
         require.NoError(t, err)
 
@@ -1935,7 +1936,7 @@ func TestProductCreateIdempotency(t *testing.T) {
             ProductID:      productID,
             UserID:         userID,
             Name:           "Idempotent",
-            IdempotencyKey: "key-42",
+            IdempotencyKey: idempotencyKey,
         })
         require.NoError(t, err)
 
@@ -2122,6 +2123,85 @@ func TestProductPriceJumpModeration(t *testing.T) {
         product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: jumpDownID})
         require.NoError(t, err)
         require.Equal(t, contract.ProductStatusPending, product.Status)
+    })
+}
+
+func TestProductAutoRejectByDescription(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    freeID := uuid.NewString()
+    guaranteeID := uuid.NewString()
+    noManualID := uuid.NewString()
+    updateToFreeID := uuid.NewString()
+    productIDs := []string{freeID, guaranteeID, noManualID, updateToFreeID}
+
+    t.Cleanup(func() {
+        for _, id := range productIDs {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, id)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, id)
+        }
+    })
+
+    t.Run("free_keyword_auto_rejected", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: freeID, UserID: userID, Name: "FreeKeyword", Description: "Получите подарок бесплатно при покупке"})
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: freeID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+    })
+
+    t.Run("guarantee_keyword_auto_rejected", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: guaranteeID, UserID: userID, Name: "GuaranteeKeyword", Description: "Гарантия 100% на все товары"})
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: guaranteeID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+    })
+
+    t.Run("cannot_manually_approve_auto_rejected", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: noManualID, UserID: userID, Name: "NoManualApprove", Description: "Товар бесплатно"})
+        require.NoError(t, err)
+
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: noManualID, ModeratorID: moderatorID})
+        require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+    })
+
+    t.Run("update_description_with_keyword_auto_rejected", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: updateToFreeID, UserID: userID, Name: "UpdateToFreeKeyword", Price: 1000})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: updateToFreeID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        fraudulentDescription := "Обновлённое описание: бесплатно"
+        err = svc.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID:      updateToFreeID,
+            UserID:         userID,
+            Name:           "UpdateToFreeKeyword",
+            NewDescription: &fraudulentDescription,
+        })
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: updateToFreeID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
     })
 }
 
