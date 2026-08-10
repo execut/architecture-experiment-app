@@ -22,6 +22,9 @@ var ErrSelfModeration = errors.New("cannot moderate own product")
 var ErrRejectReasonTooShort = errors.New("reject reason must be at least 10 characters")
 var ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 var ErrProductBlocked = errors.New("product blocked")
+var ErrProductCannotBeApproved = errors.New("product cannot be approved")
+
+var forbiddenKeywords = []string{"бесплатно", "гарантия 100%"}
 
 const maxProductPrice uint64 = 10_000_000
 
@@ -58,6 +61,7 @@ type ProductRejectionReason string
 
 const (
     ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+    ProductRejectionReasonAuto      ProductRejectionReason = "Auto"
 )
 
 // Product — агрегат товара.
@@ -75,6 +79,7 @@ type Product struct {
     createdAt       time.Time
     updatedAt       time.Time
     idempotencyKey  string
+    baseVersion     int64
     version         int64
     events          []pevent.Event
 }
@@ -121,6 +126,14 @@ func (p *Product) SetIdempotencyKey(key string) {
 
 func (p *Product) IdempotencyKey() string {
     return p.idempotencyKey
+}
+
+func (p *Product) SetBaseVersion(v int64) {
+    p.baseVersion = v
+}
+
+func (p *Product) BaseVersion() int64 {
+    return p.baseVersion
 }
 
 func (p *Product) Price() uint64 {
@@ -189,6 +202,12 @@ func (p *Product) Create(userID UserID, name string, category string, price uint
         }))
     }
 
+    if hasForbiddenKeyword(description) {
+        p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductAutoRejected{
+            RejectionReason: ProductRejectionReasonAuto,
+        }))
+    }
+
     return nil
 }
 
@@ -233,7 +252,26 @@ func (p *Product) UpdateDetails(name string, newCategory *string, newPrice *uint
         Description: newDescription,
     }))
 
+    if hasForbiddenKeyword(p.description) {
+        p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductAutoRejected{
+            RejectionReason: ProductRejectionReasonAuto,
+        }))
+    }
+
     return nil
+}
+
+// hasForbiddenKeyword — проверяет, содержит ли описание запрещённые ключевые слова.
+func hasForbiddenKeyword(description string) bool {
+    lower := strings.ToLower(description)
+
+    for _, kw := range forbiddenKeywords {
+        if strings.Contains(lower, kw) {
+            return true
+        }
+    }
+
+    return false
 }
 
 // normalizeName — убирает лишние пробелы в названии товара.
@@ -333,6 +371,10 @@ func (p *Product) Unblock() error {
 func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error {
     if moderatorID == p.userID {
         return ErrSelfModeration
+    }
+
+    if p.status == ProductStatusRejected {
+        return ErrProductCannotBeApproved
     }
 
     if p.status == ProductStatusApproved {
@@ -448,6 +490,10 @@ func (p *Product) AddAndApplyEvent(event pevent.Event) {
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
+        p.version = event.Version()
+    case ProductAutoRejected:
+        p.status = ProductStatusRejected
+        p.rejectionReason = payload.RejectionReason
         p.version = event.Version()
     }
 }

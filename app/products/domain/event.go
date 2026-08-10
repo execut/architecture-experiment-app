@@ -68,3 +68,8 @@ type ProductBlocked struct {
 
 // ProductUnblocked — бизнес-событие о разблокировке товара.
 type ProductUnblocked struct{}
+
+// ProductAutoRejected — бизнес-событие об автоматическом отклонении товара.
+type ProductAutoRejected struct {
+    RejectionReason ProductRejectionReason
+}

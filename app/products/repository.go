@@ -46,8 +46,6 @@ func (r *ProductRepository) Save(ctx context.Context, product *domain.Product) e
 }
 
 func (r *ProductRepository) update(ctx context.Context, product *domain.Product) error {
-    newVersion := product.Version()
-
     tag, err := r.pool.Exec(ctx, `
         UPDATE product SET name = $2, category = $3, price = $4, quantity = $5, status = $6,
             approve_reason = $7, rejection_reason = $8, description = $9,
@@ -64,8 +62,8 @@ func (r *ProductRepository) update(ctx context.Context, product *domain.Product)
         string(product.ApproveReason()),
         string(product.RejectionReason()),
         product.Description(),
-        newVersion,
-        newVersion-1,
+        product.Version(),
+        product.BaseVersion(),
     )
     if err != nil {
         return err
@@ -148,6 +146,8 @@ func (r *ProductRepository) writeEvents(ctx context.Context, product *domain.Pro
             eventName = "product_blocked"
         case domain.ProductUnblocked:
             eventName = "product_unblocked"
+        case domain.ProductAutoRejected:
+            eventName = "product_auto_rejected"
         }
 
         if _, err := r.pool.Exec(ctx, `
@@ -353,6 +353,7 @@ func (r *ProductRepository) Load(ctx context.Context, product *domain.Product) e
         product.AddAndApplyEvent(pevent.NewEvent(version, domain.ProductBlocked{}))
     }
 
+    product.SetBaseVersion(version)
     product.CleanEventList()
 
     return nil
