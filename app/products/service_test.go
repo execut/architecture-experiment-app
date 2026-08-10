@@ -780,7 +780,7 @@ func TestServiceCreateProductIdempotent(t *testing.T) {
 		ProductID:      productID,
 		UserID:         userID,
 		Name:           "Idempotent",
-		IdempotencyKey: "key-42",
+		IdempotencyKey: uuid.NewString(),
 	}
 
 	err = application.CreateProduct(ctx, req)
@@ -848,6 +848,38 @@ func TestServiceUpdatePriceLargeChangeReturnsToModeration(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, contract.ProductStatusPending, product.Status)
 	require.Empty(t, product.ApproveReason)
+}
+
+func TestServiceAutoRejectFraudulentDescription(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID:   productID,
+		UserID:      userID,
+		Name:        "FreeKeyword",
+		Description: "Получите подарок бесплатно при покупке",
+	})
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusRejected, product.Status)
+	require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+
+	err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+	require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
 }
 
 func TestServiceBlockProductWithReason(t *testing.T) {

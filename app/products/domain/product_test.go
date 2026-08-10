@@ -474,3 +474,40 @@ func TestProductUpdatePriceExact30PercentStaysApproved(t *testing.T) {
 
 	require.Equal(t, domain.ProductStatusApproved, product.Status())
 }
+
+func TestProductAutoRejectFraudulentKeyword(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("FreeKeyword", user, domain.NewProductCategory(""), testPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription("Получите подарок бесплатно")))
+
+	require.Equal(t, domain.ProductStatusRejected, product.Status())
+	require.Equal(t, domain.ProductRejectionReasonAuto, product.RejectionReason())
+}
+
+func TestProductApproveAutoRejectedThenError(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("NoManualApprove", user, domain.NewProductCategory(""), testPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription("Товар бесплатно")))
+	product.CleanEventList()
+
+	err = product.Approve(moderator, "")
+	require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+	require.Empty(t, product.EventList())
+}

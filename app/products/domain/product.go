@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	biz "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
@@ -47,6 +48,7 @@ func (p *Product) Create(name string, user User, category ProductCategory, price
 	}))
 
 	p.AutoApproveIfEligible()
+	p.AutoRejectIfFraudulent()
 
 	return nil
 }
@@ -153,6 +155,22 @@ func (p *Product) UpdateDescription(description ProductDescription) {
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductDescriptionChangedPayload{
 		Description: description.Value(),
 	}))
+
+	p.AutoRejectIfFraudulent()
+}
+
+func (p *Product) AutoRejectIfFraudulent() {
+	description := strings.ToLower(p.description.Value())
+	for _, keyword := range fraudulentKeywords {
+		if strings.Contains(description, strings.ToLower(keyword)) {
+			p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductRejectedPayload{
+				ModeratorID:     "",
+				RejectionReason: string(ProductRejectionReasonAuto),
+			}))
+
+			return
+		}
+	}
 }
 
 func (p *Product) Block(moderator Moderator, reason string) error {
@@ -175,6 +193,10 @@ func (p *Product) Unblock(moderator Moderator) {
 }
 
 func (p *Product) Approve(moderator Moderator, reason string) error {
+	if p.rejectionReason == ProductRejectionReasonAuto {
+		return ErrProductCannotBeApproved
+	}
+
 	if p.user.Value() == moderator.Value() {
 		return ErrSelfModeration
 	}

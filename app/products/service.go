@@ -121,22 +121,24 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
 	if err = product.Rename(params.Name, user); err != nil {
 		if errors.Is(err, domain.ErrProductNameNotChanged) {
-			return contract.ErrProductNameNotChanged
-		}
+			if params.NewCategory == nil && params.NewPrice == nil && params.NewQuantity == nil && params.NewDescription == nil {
+				return contract.ErrProductNameNotChanged
+			}
+		} else {
+			if errors.Is(err, domain.ErrProductNameRequired) {
+				return contract.ErrProductNameRequired
+			}
 
-		if errors.Is(err, domain.ErrProductNameRequired) {
-			return contract.ErrProductNameRequired
-		}
+			if errors.Is(err, domain.ErrProductNameTooLong) {
+				return contract.ErrProductNameTooLong
+			}
 
-		if errors.Is(err, domain.ErrProductNameTooLong) {
-			return contract.ErrProductNameTooLong
-		}
+			if errors.Is(err, domain.ErrProductNameInvalidChars) {
+				return contract.ErrProductNameInvalidChars
+			}
 
-		if errors.Is(err, domain.ErrProductNameInvalidChars) {
-			return contract.ErrProductNameInvalidChars
+			return err
 		}
-
-		return err
 	}
 
 	if params.NewCategory != nil {
@@ -266,6 +268,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
 		if errors.Is(err, domain.ErrSelfModeration) {
 			return contract.ErrSelfModeration
+		}
+
+		if errors.Is(err, domain.ErrProductCannotBeApproved) {
+			return contract.ErrProductCannotBeApproved
 		}
 
 		return err
