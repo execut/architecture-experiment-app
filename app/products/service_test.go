@@ -1167,11 +1167,13 @@ func TestCreateProductIdempotency(t *testing.T) {
     userID := uuid.NewString()
     cleanupProduct(t, ctx, productID)
 
+    key := "my-test-key-" + uuid.NewString()
+
     err := service.CreateProduct(ctx, contract.CreateProduct{
         ProductID:      productID,
         UserID:         userID,
         Name:           "Idempotent",
-        IdempotencyKey: "key-42",
+        IdempotencyKey: key,
     })
     require.NoError(t, err)
 
@@ -1179,7 +1181,7 @@ func TestCreateProductIdempotency(t *testing.T) {
         ProductID:      productID,
         UserID:         userID,
         Name:           "Idempotent",
-        IdempotencyKey: "key-42",
+        IdempotencyKey: key,
     })
     require.NoError(t, err)
 
@@ -1256,6 +1258,27 @@ func TestPriceIncreaseOver30PercentReturnsToModeration(t *testing.T) {
     require.NoError(t, err)
     require.Equal(t, contract.ProductStatusPending, product.Status)
     require.Empty(t, product.ApproveReason)
+}
+
+func TestAutoRejectFraudulentDescription(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "FreeKeyword", Description: "Получите подарок бесплатно"}))
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusRejected, product.Status)
+    require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+
+    err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID})
+
+    require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
 }
 
 func TestUpdateProductAlreadyChanged(t *testing.T) {
@@ -1346,6 +1369,10 @@ func newTestService(t *testing.T, ctx context.Context) contract.Application {
 
     service, err := products.NewService(ctx, app.DatabaseURL)
     require.NoError(t, err)
+
+    t.Cleanup(func() {
+        service.Close()
+    })
 
     return service
 }

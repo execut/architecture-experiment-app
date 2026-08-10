@@ -27,6 +27,10 @@ func NewProductRepository(ctx context.Context, databaseURL string) (*ProductRepo
     return &ProductRepository{pool: pool}, nil
 }
 
+func (r *ProductRepository) Close() {
+    r.pool.Close()
+}
+
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product, events ...domain.ProductHistoryRow) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
@@ -52,10 +56,16 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product,
         idempotencyKey = &key
     }
 
+    var rejectionReason *string
+    if product.RejectionReason() != "" {
+        reason := string(product.RejectionReason())
+        rejectionReason = &reason
+    }
+
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, user_id, name, category, description, price, quantity, status, approve_reason, idempotency_key, version, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
-    `, product.ID().String(), product.UserID().String(), product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), string(product.Status()), approveReason, idempotencyKey, product.Version())
+        INSERT INTO product (id, user_id, name, category, description, price, quantity, status, approve_reason, rejection_reason, idempotency_key, version, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
+    `, product.ID().String(), product.UserID().String(), product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), string(product.Status()), approveReason, rejectionReason, idempotencyKey, product.Version())
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {

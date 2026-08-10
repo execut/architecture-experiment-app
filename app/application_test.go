@@ -16,4 +16,8 @@ func TestNewApplication(t *testing.T) {
 
     require.NoError(t, err)
     require.NotNil(t, application)
+
+    if closer, ok := application.(interface{ Close() }); ok {
+        t.Cleanup(closer.Close)
+    }
 }

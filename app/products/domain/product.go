@@ -23,6 +23,7 @@ var (
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
     ErrProductBlocked         = errors.New("product blocked")
     ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+    ErrProductCannotBeApproved    = errors.New("product cannot be approved")
 )
 
 const maxProductPrice = 10_000_000
@@ -48,6 +49,7 @@ type ProductRejectionReason string
 
 const (
     ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+    ProductRejectionReasonAuto      ProductRejectionReason = "Auto"
 )
 
 // Product — агрегат товара. Корень агрегата для всех операций с товаром.
@@ -191,6 +193,10 @@ func (p *Product) Approve(moderatorID string, reason string) error {
         return ErrSelfModeration
     }
 
+    if p.status == ProductStatusRejected && p.rejectionReason == ProductRejectionReasonAuto {
+        return ErrProductCannotBeApproved
+    }
+
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
     }
@@ -305,6 +311,20 @@ func (p *Product) AutoApprove() {
     p.status = ProductStatusApproved
     p.approveReason = ProductApproveReasonAuto
     p.rejectionReason = ""
+}
+
+// AutoRejectIfFraudulent автоматически отклоняет товар, если в описании есть мошеннические ключевые слова.
+func (p *Product) AutoRejectIfFraudulent() bool {
+    lower := strings.ToLower(p.description)
+    if strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%") {
+        p.status = ProductStatusRejected
+        p.rejectionReason = ProductRejectionReasonAuto
+        p.approveReason = ""
+
+        return true
+    }
+
+    return false
 }
 
 // AutoApproveIfEligible автоматически одобряет товар, если его название Кот или Собака

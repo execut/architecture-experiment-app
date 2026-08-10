@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "errors"
 
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
@@ -28,6 +29,10 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
     }, nil
 }
 
+func (s *Service) Close() {
+    s.productRepository.Close()
+}
+
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
     productID, err := domain.NewProductID(params.ProductID)
     if err != nil {
@@ -52,7 +57,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         Name:  product.Name(),
     })
 
-    if product.AutoApproveIfEligible() {
+    if !product.AutoRejectIfFraudulent() && product.AutoApproveIfEligible() {
         events = append(events, domain.ProductHistoryRow{
             ID:            uuid.NewString(),
             Event:         string(contract.EventProductAutoApproved),
@@ -82,10 +87,17 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return s.mapper.Map(err)
     }
 
+    hasOtherChanges := params.NewCategory != nil || params.NewPrice != nil ||
+        params.NewQuantity != nil || params.NewDescription != nil
+
     if params.Name != "" {
         err = product.Rename(params.Name)
         if err != nil {
-            return s.mapper.Map(err)
+            if errors.Is(err, domain.ErrProductNameNotChanged) && hasOtherChanges {
+                // имя не изменилось, но обновляются другие поля — продолжаем
+            } else {
+                return s.mapper.Map(err)
+            }
         }
     }
     if params.NewCategory != nil {
@@ -103,6 +115,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     if params.NewDescription != nil {
         product.ChangeDescription(*params.NewDescription)
     }
+
+    product.AutoRejectIfFraudulent()
 
     events := []domain.ProductHistoryRow{
         {

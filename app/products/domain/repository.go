@@ -54,4 +54,5 @@ type ProductRepository interface {
     List(ctx context.Context, params ProductListParams) ([]*Product, error)
     SearchByName(ctx context.Context, query string, searchIn string) ([]*Product, error)
     ModerationStats(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
+    Close()
 }

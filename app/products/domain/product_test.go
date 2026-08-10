@@ -566,6 +566,36 @@ func TestProductPriceChangeOver30Percent(t *testing.T) {
     })
 }
 
+func TestProductAutoRejectFraudulent(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_description_has_free_keyword_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "FreeKeyword", "", "Получите подарок бесплатно", 0, 0, false, "")
+        require.NoError(t, err)
+
+        rejected := product.AutoRejectIfFraudulent()
+
+        require.True(t, rejected)
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReasonAuto, product.RejectionReason())
+    })
+
+    t.Run("when_approve_auto_rejected_product_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "NoManualApprove", "", "Товар бесплатно", 0, 0, false, "")
+        require.NoError(t, err)
+
+        product.AutoRejectIfFraudulent()
+
+        err = product.Approve("moderator-1", "")
+
+        require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+    })
+}
+
 func TestProductAutoApproveIfEligible(t *testing.T) {
     t.Parallel()
 
