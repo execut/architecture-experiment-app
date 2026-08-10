@@ -81,7 +81,7 @@ func TestServiceCreateProduct_WhenValidParams_ThenRepositoryCreateCalled(t *test
     userID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, userID, testhelper.TestProductName, "", "", "", uint64(0), uint64(0), 1,
-        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -233,7 +233,7 @@ func TestServiceUpdateProduct_WhenValidParams_ThenRepositoryUpdateNameCalled(t *
         Name:   testhelper.TestProductName,
         Status: contract.ProductStatusPending,
     }, 1, nil)
-    repository.EXPECT().UpdateName(gomock.Any(), productID, "Tea", 1, contract.ProductStatusPending, nil, nil, nil).Return(nil)
+    repository.EXPECT().UpdateName(gomock.Any(), productID, "Tea", 1, contract.ProductStatusPending, nil, nil, nil, nil).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
 
     err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -380,7 +380,7 @@ func TestServiceUpdateProduct_WhenApprovedProductEdited_ThenResetToPending(t *te
         ApproveReason: contract.ProductApproveReasonModerator,
     }, 1, nil)
     repository.EXPECT().UpdateName(gomock.Any(), productID, "New approved", 1,
-        contract.ProductStatusPending, nil, nil, nil).Return(nil)
+        contract.ProductStatusPending, nil, nil, nil, nil).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
 
     err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -410,7 +410,7 @@ func TestServiceUpdateProduct_WhenRejectedProductEdited_ThenResetToPending(t *te
         RejectionReason: contract.ProductRejectionReasonModerator,
     }, 1, nil)
     repository.EXPECT().UpdateName(gomock.Any(), productID, "New rejected", 1,
-        contract.ProductStatusPending, nil, nil, nil).Return(nil)
+        contract.ProductStatusPending, nil, nil, nil, nil).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
 
     err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -480,7 +480,7 @@ func TestServiceCreateProduct_WhenCategoryProvided_ThenRepositoryCreateWithCateg
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Categorized", "Drinks", "", "", uint64(0), uint64(0), 1,
-        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -505,7 +505,7 @@ func TestServiceCreateProduct_WhenPriceProvided_ThenRepositoryCreateWithPrice(t 
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Priced", "", "", "", uint64(1500), uint64(0), 1,
-        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -530,7 +530,7 @@ func TestServiceCreateProduct_WhenQuantityProvided_ThenRepositoryCreateWithQuant
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Stocked", "", "", "", uint64(0), uint64(10), 1,
-        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -1045,7 +1045,7 @@ func TestServiceCreateProduct_WhenDescriptionProvided_ThenRepositoryCreateWithDe
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Described", "", "Fresh coffee", "", uint64(0), uint64(0), 1,
-        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -1077,7 +1077,7 @@ func TestServiceUpdateProduct_WhenExtendedFields_ThenRepositoryUpdateNameWithFie
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().UpdateName(gomock.Any(), productID, "Updated", 1,
-        contract.ProductStatusPending, &newCategory, &newPrice, nil).Return(nil)
+        contract.ProductStatusPending, &newCategory, &newPrice, nil, nil).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
 
     err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -1392,7 +1392,7 @@ func TestServiceCreateProduct_WhenIdempotencyKey_ThenRepositoryCreateWithKey(t *
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Idempotent", "", "", "key-42",
-        uint64(0), uint64(0), 1, contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        uint64(0), uint64(0), 1, contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -1417,7 +1417,7 @@ func TestServiceCreateProduct_WhenCatHighPrice_ThenNotAutoApproved(t *testing.T)
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Кот", "", "", "",
-        uint64(6000), uint64(0), 1, contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        uint64(6000), uint64(0), 1, contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -1442,7 +1442,7 @@ func TestServiceCreateProduct_WhenCatPrice5000_ThenAutoApproved(t *testing.T) {
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Кот", "", "", "",
-        uint64(5000), uint64(0), 1, contract.ProductStatusApproved, contract.ProductApproveReasonAuto).Return(nil)
+        uint64(5000), uint64(0), 1, contract.ProductStatusApproved, contract.ProductApproveReasonAuto, contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductAutoApproved, gomock.Any()).Return(nil)
 
@@ -1567,6 +1567,90 @@ func TestServiceUpdateProductPrice_WhenChangeExactly30Percent_ThenNoReset(t *tes
         ProductID: productID,
         UserID:    uuid.NewString(),
         Price:     1300,
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceCreateProduct_WhenFraudKeywordInDescription_ThenAutoRejected(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "FreeKeyword", "", "Получите подарок бесплатно", "",
+        uint64(0), uint64(0), 1, contract.ProductStatusRejected, contract.ProductApproveReason(""),
+        contract.ProductRejectionReasonAuto).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID:   productID,
+        UserID:      uuid.NewString(),
+        Name:        "FreeKeyword",
+        Description: "Получите подарок бесплатно",
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceApproveProduct_WhenAutoRejected_ThenErrProductCannotBeApproved(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:              productID,
+        Name:            testhelper.TestProductName,
+        Status:          contract.ProductStatusRejected,
+        RejectionReason: contract.ProductRejectionReasonAuto,
+    }, 1, nil)
+
+    err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+}
+
+func TestServiceUpdateProduct_WhenNewDescriptionHasFraudKeyword_ThenAutoRejected(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+    fraudulentDescription := "Обновлённое описание: бесплатно"
+    auto := contract.ProductRejectionReasonAuto
+
+    repository.EXPECT().Get(gomock.Any(), productID).Return(contract.Product{
+        ID:     productID,
+        Name:   "UpdateToFreeKeyword",
+        Status: contract.ProductStatusApproved,
+    }, 1, nil)
+    repository.EXPECT().UpdateName(gomock.Any(), productID, "UpdateToFreeKeyword", 1,
+        contract.ProductStatusRejected, nil, nil, &fraudulentDescription, &auto).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
+
+    err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+        ProductID:      productID,
+        UserID:         uuid.NewString(),
+        Name:           "UpdateToFreeKeyword",
+        NewDescription: &fraudulentDescription,
     })
 
     require.NoError(t, err)
@@ -1797,7 +1881,7 @@ func TestServiceCreateProduct_WhenNameHasExtraSpaces_ThenRepositoryCreateWithNor
     productID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Coffee", "", "", "", uint64(0), uint64(0), 1,
-        contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+        contract.ProductStatusPending, contract.ProductApproveReason(""), contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{
@@ -1826,7 +1910,7 @@ func TestServiceUpdateProduct_WhenNameHasExtraSpaces_ThenRepositoryUpdateNameWit
         Status: contract.ProductStatusPending,
     }, 1, nil)
     repository.EXPECT().UpdateName(gomock.Any(), productID, "Green Tea", 1,
-        contract.ProductStatusPending, nil, nil, nil).Return(nil)
+        contract.ProductStatusPending, nil, nil, nil, nil).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductUpdated, gomock.Any()).Return(nil)
 
     err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
@@ -1874,7 +1958,7 @@ func TestServiceCreateProduct_WhenAutoApproveName_ThenRepositoryCreateApprovedAn
     userID := uuid.NewString()
 
     repository.EXPECT().Create(gomock.Any(), productID, userID, "Кот", "", "", "", uint64(0), uint64(0), 1,
-        contract.ProductStatusApproved, contract.ProductApproveReasonAuto).Return(nil)
+        contract.ProductStatusApproved, contract.ProductApproveReasonAuto, contract.ProductRejectionReason("")).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
     repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductAutoApproved, gomock.Any()).Return(nil)
 
@@ -2000,7 +2084,7 @@ func TestServiceCreateProduct_WhenRepositoryError_ThenPropagated(t *testing.T) {
     service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
     require.NoError(t, err)
 
-    repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+    repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
         Return(contract.ErrProductAlreadyExists)
 
     err = service.CreateProduct(context.Background(), contract.CreateProduct{

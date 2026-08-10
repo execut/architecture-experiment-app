@@ -70,17 +70,17 @@ func (mr *MockProductRepositoryMockRecorder) Block(ctx, productID, version any) 
 }
 
 // Create mocks base method.
-func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name, category, description, idempotencyKey string, price, quantity uint64, version int, status contract.ProductStatus, approveReason contract.ProductApproveReason) error {
+func (m *MockProductRepository) Create(ctx context.Context, productID, userID, name, category, description, idempotencyKey string, price, quantity uint64, version int, status contract.ProductStatus, approveReason contract.ProductApproveReason, rejectionReason contract.ProductRejectionReason) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", ctx, productID, userID, name, category, description, idempotencyKey, price, quantity, version, status, approveReason)
+	ret := m.ctrl.Call(m, "Create", ctx, productID, userID, name, category, description, idempotencyKey, price, quantity, version, status, approveReason, rejectionReason)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name, category, description, idempotencyKey, price, quantity, version, status, approveReason any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) Create(ctx, productID, userID, name, category, description, idempotencyKey, price, quantity, version, status, approveReason, rejectionReason any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, productID, userID, name, category, description, idempotencyKey, price, quantity, version, status, approveReason)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, productID, userID, name, category, description, idempotencyKey, price, quantity, version, status, approveReason, rejectionReason)
 }
 
 // Delete mocks base method.
@@ -350,17 +350,17 @@ func (mr *MockProductRepositoryMockRecorder) Unblock(ctx, productID, version any
 }
 
 // UpdateName mocks base method.
-func (m *MockProductRepository) UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus, newCategory *string, newPrice *uint64, newDescription *string) error {
+func (m *MockProductRepository) UpdateName(ctx context.Context, productID, newName string, version int, newStatus contract.ProductStatus, newCategory *string, newPrice *uint64, newDescription *string, rejectionReason *contract.ProductRejectionReason) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription)
+	ret := m.ctrl.Call(m, "UpdateName", ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription, rejectionReason)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // UpdateName indicates an expected call of UpdateName.
-func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) UpdateName(ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription, rejectionReason any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateName", reflect.TypeOf((*MockProductRepository)(nil).UpdateName), ctx, productID, newName, version, newStatus, newCategory, newPrice, newDescription, rejectionReason)
 }
 
 // UpdatePrice mocks base method.

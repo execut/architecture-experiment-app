@@ -34,14 +34,15 @@ func (r *productRepository) Create(
     version int,
     status contract.ProductStatus,
     approveReason contract.ProductApproveReason,
+    rejectionReason contract.ProductRejectionReason,
 ) error {
     _, err := r.pool.Exec(ctx,
         `INSERT INTO product (id, user_id, name, category, description, idempotency_key,
-            price, quantity, status, approve_reason, version, updated_at)
+            price, quantity, status, approve_reason, rejection_reason, version, updated_at)
          VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''),
-            $7, $8, $9, NULLIF($10, ''), $11, NOW())`,
+            $7, $8, $9, NULLIF($10, ''), NULLIF($11, ''), $12, NOW())`,
         productID, userID, name, category, description, idempotencyKey,
-        price, quantity, status, approveReason, version,
+        price, quantity, status, approveReason, rejectionReason, version,
     )
     if err != nil {
         var pgErr *pgconn.PgError
@@ -532,17 +533,22 @@ func (r *productRepository) UpdateName(
     newCategory *string,
     newPrice *uint64,
     newDescription *string,
+    rejectionReason *contract.ProductRejectionReason,
 ) error {
     result, err := r.pool.Exec(ctx,
         `UPDATE product SET name = $1, status = $2,
             approve_reason = CASE WHEN $2 = $3 THEN NULL ELSE approve_reason END,
-            rejection_reason = CASE WHEN $2 = $3 THEN NULL ELSE rejection_reason END,
-            category = COALESCE($4, category),
-            price = COALESCE($5, price),
-            description = COALESCE($6, description),
+            rejection_reason = CASE
+                WHEN $4::text IS NOT NULL THEN $4::text
+                WHEN $2 = $3 THEN NULL
+                ELSE rejection_reason END,
+            category = COALESCE($5, category),
+            price = COALESCE($6, price),
+            description = COALESCE($7, description),
             version = version + 1, updated_at = NOW()
-         WHERE id = $7 AND version = $8`,
-        newName, newStatus, contract.ProductStatusPending, newCategory, newPrice, newDescription, productID, version,
+         WHERE id = $8 AND version = $9`,
+        newName, newStatus, contract.ProductStatusPending, rejectionReason,
+        newCategory, newPrice, newDescription, productID, version,
     )
     if err != nil {
         return err

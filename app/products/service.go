@@ -19,6 +19,7 @@ type ProductRepository interface {
         version int,
         status contract.ProductStatus,
         approveReason contract.ProductApproveReason,
+        rejectionReason contract.ProductRejectionReason,
     ) error
     Get(ctx context.Context, productID string) (contract.Product, int, error)
     UpdateName(
@@ -29,6 +30,7 @@ type ProductRepository interface {
         newCategory *string,
         newPrice *uint64,
         newDescription *string,
+        rejectionReason *contract.ProductRejectionReason,
     ) error
     UpdatePrice(ctx context.Context, productID string, price uint64, version int, resetModeration bool) error
     UpdateQuantity(ctx context.Context, productID string, quantity uint64, version int) error
@@ -123,9 +125,19 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductPriceExceeded
     }
 
-    status, approveReason := s.autoApproveStatus(name, params.Price)
+    status := contract.ProductStatusPending
+    approveReason := contract.ProductApproveReason("")
+    rejectionReason := contract.ProductRejectionReason("")
 
-    if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, name, params.Category, params.Description, params.IdempotencyKey, params.Price, params.Quantity, 1, status, approveReason); err != nil {
+    if hasFraudKeyword(params.Description) {
+        status = contract.ProductStatusRejected
+        rejectionReason = contract.ProductRejectionReasonAuto
+    } else if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
+        status = contract.ProductStatusApproved
+        approveReason = contract.ProductApproveReasonAuto
+    }
+
+    if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, name, params.Category, params.Description, params.IdempotencyKey, params.Price, params.Quantity, 1, status, approveReason, rejectionReason); err != nil {
         return err
     }
 
@@ -142,12 +154,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     return nil
 }
 
-func (s *Service) autoApproveStatus(name string, price uint64) (contract.ProductStatus, contract.ProductApproveReason) {
-    if (name == "Кот" || name == "Собака") && price <= 5000 {
-        return contract.ProductStatusApproved, contract.ProductApproveReasonAuto
-    }
-
-    return contract.ProductStatusPending, ""
+func hasFraudKeyword(description string) bool {
+    lower := strings.ToLower(description)
+    return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func normalizeName(name string) string {
@@ -181,7 +190,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if product.Name == name {
+    if product.Name == name && params.NewCategory == nil && params.NewPrice == nil && params.NewDescription == nil {
         return contract.ErrProductNameNotChanged
     }
 
@@ -190,8 +199,20 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         newStatus = contract.ProductStatusPending
     }
 
+    effectiveDescription := product.Description
+    if params.NewDescription != nil {
+        effectiveDescription = *params.NewDescription
+    }
+
+    var rejectionReason *contract.ProductRejectionReason
+    if hasFraudKeyword(effectiveDescription) {
+        newStatus = contract.ProductStatusRejected
+        auto := contract.ProductRejectionReasonAuto
+        rejectionReason = &auto
+    }
+
     if err := s.productRepository.UpdateName(ctx, params.ProductID, name, version, newStatus,
-        params.NewCategory, params.NewPrice, params.NewDescription); err != nil {
+        params.NewCategory, params.NewPrice, params.NewDescription, rejectionReason); err != nil {
         return err
     }
 
@@ -271,6 +292,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if product.UserID == params.ModeratorID {
         return contract.ErrSelfModeration
+    }
+
+    if product.RejectionReason == contract.ProductRejectionReasonAuto {
+        return contract.ErrProductCannotBeApproved
     }
 
     if product.Status == contract.ProductStatusApproved {
