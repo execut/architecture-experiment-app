@@ -235,6 +235,21 @@ func (p *Product) ChangePrice(price uint64) error {
         return ErrProductPriceExceeded
     }
 
+    if p.price > 0 {
+        oldPrice := p.price
+        var diff uint64
+        if price > oldPrice {
+            diff = price - oldPrice
+        } else {
+            diff = oldPrice - price
+        }
+        if diff > oldPrice*30/100 {
+            p.status = ProductStatusPending
+            p.approveReason = ""
+            p.rejectionReason = ""
+        }
+    }
+
     p.price = price
 
     return nil

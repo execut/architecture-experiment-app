@@ -531,6 +531,41 @@ func TestProductSecondRejectReason(t *testing.T) {
     })
 }
 
+func TestProductPriceChangeOver30Percent(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_price_increase_over_30_percent_then_returns_to_pending", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "PriceJump", "", "", 1000, 0, false, "")
+        require.NoError(t, err)
+
+        err = product.Approve("moderator-1", "")
+        require.NoError(t, err)
+
+        err = product.ChangePrice(1310)
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+        require.Empty(t, product.ApproveReason())
+    })
+
+    t.Run("when_price_change_exactly_30_percent_then_stays_approved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "PriceBoundary", "", "", 1000, 0, false, "")
+        require.NoError(t, err)
+
+        err = product.Approve("moderator-1", "")
+        require.NoError(t, err)
+
+        err = product.ChangePrice(1300)
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+    })
+}
+
 func TestProductAutoApproveIfEligible(t *testing.T) {
     t.Parallel()
 

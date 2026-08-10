@@ -1233,6 +1233,31 @@ func TestSecondRejectShortReason(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
 }
 
+func TestPriceIncreaseOver30PercentReturnsToModeration(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "PriceJumpUp", Price: 1000}))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: moderatorID}))
+
+    err := service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     1310,
+    })
+    require.NoError(t, err)
+
+    product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusPending, product.Status)
+    require.Empty(t, product.ApproveReason)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
