@@ -110,9 +110,31 @@ func (p *Product) Restore() {
 }
 
 func (p *Product) UpdatePrice(price ProductPrice) {
+	oldPrice := p.price.Value()
+	newPrice := price.Value()
+
 	p.AddAndApplyEvent(biz.NewEvent(p.version.Next(), ProductPriceChangedPayload{
-		Price: price.Value(),
+		Price: newPrice,
 	}))
+
+	if isLargePriceChange(oldPrice, newPrice) {
+		p.status = ProductStatusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
+	}
+}
+
+func isLargePriceChange(oldPrice, newPrice uint64) bool {
+	if oldPrice == 0 {
+		return false
+	}
+
+	threshold := oldPrice * 30 / 100
+	if newPrice > oldPrice {
+		return newPrice > oldPrice+threshold
+	}
+
+	return newPrice < oldPrice-threshold
 }
 
 func (p *Product) UpdateQuantity(quantity ProductQuantity) {

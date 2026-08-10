@@ -426,3 +426,51 @@ func TestProductAutoApproveHighPriceNotApplied(t *testing.T) {
 	require.Equal(t, domain.ProductApproveReason(""), product.ApproveReason())
 	require.Len(t, product.EventList(), 1)
 }
+
+func TestProductUpdatePriceLargeChangeResetsToPending(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(1000), domain.NewProductQuantity(1), domain.NewProductDescription("")))
+	product.CleanEventList()
+	require.NoError(t, product.Approve(moderator, ""))
+	product.CleanEventList()
+
+	product.UpdatePrice(testPrice(1310))
+
+	require.Equal(t, uint64(1310), product.Price())
+	require.Equal(t, domain.ProductStatusPending, product.Status())
+	require.Equal(t, domain.ProductApproveReason(""), product.ApproveReason())
+}
+
+func TestProductUpdatePriceExact30PercentStaysApproved(t *testing.T) {
+	t.Parallel()
+
+	productID, err := domain.NewProductID(uuid.NewString())
+	require.NoError(t, err)
+
+	user, err := domain.NewUser(uuid.NewString())
+	require.NoError(t, err)
+
+	moderator, err := domain.NewModerator(uuid.NewString())
+	require.NoError(t, err)
+
+	product := domain.NewProduct(productID)
+	require.NoError(t, product.Create("Coffee", user, domain.NewProductCategory(""), testPrice(1000), domain.NewProductQuantity(1), domain.NewProductDescription("")))
+	product.CleanEventList()
+	require.NoError(t, product.Approve(moderator, ""))
+	product.CleanEventList()
+
+	product.UpdatePrice(testPrice(1300))
+
+	require.Equal(t, domain.ProductStatusApproved, product.Status())
+}

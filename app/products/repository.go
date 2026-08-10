@@ -326,11 +326,19 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 			}
 
 		case domain.ProductPriceChangedPayload:
+			var approveReason, rejectionReason any
+			if product.ApproveReason() != "" {
+				approveReason = string(product.ApproveReason())
+			}
+			if product.RejectionReason() != "" {
+				rejectionReason = string(product.RejectionReason())
+			}
+
 			tag, err := tx.Exec(ctx, `
 				UPDATE product
-				SET price = $1, version = version + 1
-				WHERE id = $2 AND version = $3
-			`, product.Price(), productID, event.Version().Value()-1)
+				SET price = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
+				WHERE id = $5 AND version = $6
+			`, product.Price(), string(product.Status()), approveReason, rejectionReason, productID, event.Version().Value()-1)
 			if err != nil {
 				return err
 			}

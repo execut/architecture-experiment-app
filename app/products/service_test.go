@@ -822,6 +822,34 @@ func TestServiceRepeatedRejectShortReasonThenError(t *testing.T) {
 	require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
 }
 
+func TestServiceUpdatePriceLargeChangeReturnsToModeration(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	application, err := products.NewService(ctx, app.DatabaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		cleanupProduct(ctx, t, productID)
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "PriceJumpUp", Price: 1000})
+	require.NoError(t, err)
+	require.NoError(t, application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: uuid.NewString()}))
+
+	err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: productID, UserID: userID, Price: 1310})
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusPending, product.Status)
+	require.Empty(t, product.ApproveReason)
+}
+
 func TestServiceBlockProductWithReason(t *testing.T) {
 	t.Parallel()
 
