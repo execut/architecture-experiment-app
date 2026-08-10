@@ -2053,6 +2053,78 @@ func TestProductRejectAgainLifecycle(t *testing.T) {
     })
 }
 
+func TestProductPriceJumpModeration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+
+    svc, err := app.NewApplication(ctx)
+    require.NoError(t, err)
+
+    verifyPool, err := pgxpool.New(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+    t.Cleanup(func() {
+        verifyPool.Close()
+    })
+
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    jumpUpID := uuid.NewString()
+    boundaryID := uuid.NewString()
+    jumpDownID := uuid.NewString()
+    productIDs := []string{jumpUpID, boundaryID, jumpDownID}
+
+    t.Cleanup(func() {
+        for _, id := range productIDs {
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM event WHERE entry_id = $1`, id)
+            _, _ = verifyPool.Exec(ctx, `DELETE FROM product WHERE id = $1`, id)
+        }
+    })
+
+    t.Run("increase_over_30_percent_returns_to_moderation", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: jumpUpID, UserID: userID, Name: "PriceJumpUp", Price: 1000})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: jumpUpID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        err = svc.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: jumpUpID, UserID: userID, Price: 1310})
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: jumpUpID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
+    t.Run("exactly_30_percent_stays_approved", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: boundaryID, UserID: userID, Name: "PriceBoundary", Price: 1000})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: boundaryID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        err = svc.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: boundaryID, UserID: userID, Price: 1300})
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: boundaryID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+    })
+
+    t.Run("decrease_over_30_percent_returns_to_moderation", func(t *testing.T) {
+        err := svc.CreateProduct(ctx, contract.CreateProduct{ProductID: jumpDownID, UserID: userID, Name: "PriceJumpDown", Price: 1000})
+        require.NoError(t, err)
+        err = svc.ApproveProduct(ctx, contract.ApproveProduct{ProductID: jumpDownID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        err = svc.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: jumpDownID, UserID: userID, Price: 690})
+        require.NoError(t, err)
+
+        product, err := svc.GetProduct(ctx, contract.GetProduct{ProductID: jumpDownID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+    })
+}
+
 func TestProductConcurrentUpdate(t *testing.T) {
     t.Parallel()
 

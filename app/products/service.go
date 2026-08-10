@@ -370,12 +370,13 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductPriceExceeded
     }
 
+    var currentPrice uint64
     var currentVersion int
     err = s.pool.QueryRow(ctx, `
-        SELECT version
+        SELECT price, version
         FROM product
         WHERE id = $1
-    `, parsedProductID).Scan(&currentVersion)
+    `, parsedProductID).Scan(&currentPrice, &currentVersion)
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
             return contract.ErrProductNotFound
@@ -396,11 +397,35 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         }
     }()
 
-    tag, err := tx.Exec(ctx, `
+    resetToPending := false
+    if currentPrice > 0 {
+        var changeRatio float64
+        if params.Price > currentPrice {
+            changeRatio = float64(params.Price-currentPrice) / float64(currentPrice)
+        } else if params.Price < currentPrice {
+            changeRatio = float64(currentPrice-params.Price) / float64(currentPrice)
+        }
+        if changeRatio > 0.30 {
+            resetToPending = true
+        }
+    }
+
+    updateStmt := `
         UPDATE product
         SET price = $1, version = version + 1
         WHERE id = $2 AND version = $3
-    `, params.Price, parsedProductID, currentVersion)
+    `
+    updateArgs := []any{params.Price, parsedProductID, currentVersion}
+    if resetToPending {
+        updateStmt = `
+            UPDATE product
+            SET price = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1
+            WHERE id = $3 AND version = $4
+        `
+        updateArgs = []any{params.Price, string(contract.ProductStatusPending), parsedProductID, currentVersion}
+    }
+
+    tag, err := tx.Exec(ctx, updateStmt, updateArgs...)
     if err != nil {
         return err
     }
