@@ -52,7 +52,7 @@ func TestProductLifecycle(t *testing.T) {
         moderatorID, err := domain.NewUserID(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"))
+        err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"), false)
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status())
         require.Equal(t, domain.ProductRejectionReason("Product rejected"), product.RejectionReason())
@@ -201,9 +201,37 @@ func TestProductRejectWhenShortReasonThenError(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Reject(moderatorID, domain.ProductRejectionReason("Short"))
+    err = product.Reject(moderatorID, domain.ProductRejectionReason("Short"), false)
 
     require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+}
+
+func TestProductRejectWhenRepeatedAndShortReasonThenError(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    moderatorID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee", "", 0, 0, false, "")
+    require.NoError(t, err)
+
+    err = product.Reject(moderatorID, domain.ProductRejectionReason("Первое отклонение с причиной"), false)
+    require.NoError(t, err)
+
+    err = product.UpdateName("Fixed")
+    require.NoError(t, err)
+
+    err = product.Reject(moderatorID, domain.ProductRejectionReason("Второе отклонение коротко"), true)
+
+    require.ErrorIs(t, err, domain.ErrSecondRejectReasonTooShort)
 }
 
 func TestProductRejectWhenAlreadyRejectedThenErrorAndNoEvent(t *testing.T) {
@@ -223,11 +251,11 @@ func TestProductRejectWhenAlreadyRejectedThenErrorAndNoEvent(t *testing.T) {
     err = product.Create(userID, "Coffee", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"))
+    err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"), false)
     require.NoError(t, err)
     require.Len(t, product.EventList(), 2)
 
-    err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"))
+    err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"), false)
 
     require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
     require.Len(t, product.EventList(), 2)
@@ -279,7 +307,7 @@ func TestProductUpdateNameWhenRejectedThenReturnsToPending(t *testing.T) {
     err = product.Create(userID, "Old", "", 0, 0, false, "")
     require.NoError(t, err)
 
-    err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"))
+    err = product.Reject(moderatorID, domain.ProductRejectionReason("Product rejected"), false)
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusRejected, product.Status())
 

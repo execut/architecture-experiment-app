@@ -20,6 +20,7 @@ var ErrProductNameTooLong = errors.New("product name too long")
 var ErrProductPriceExceeded = errors.New("product price exceeds maximum")
 var ErrSelfModeration = errors.New("cannot moderate own product")
 var ErrRejectReasonTooShort = errors.New("reject reason must be at least 10 characters")
+var ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 var ErrProductBlocked = errors.New("product blocked")
 
 const maxProductPrice uint64 = 10_000_000
@@ -335,7 +336,7 @@ func (p *Product) Approve(moderatorID UserID, reason ProductApproveReason) error
 }
 
 // Reject — отклонение товара модератором с указанной причиной.
-func (p *Product) Reject(moderatorID UserID, reason ProductRejectionReason) error {
+func (p *Product) Reject(moderatorID UserID, reason ProductRejectionReason, isRepeated bool) error {
     if moderatorID == p.userID {
         return ErrSelfModeration
     }
@@ -343,6 +344,10 @@ func (p *Product) Reject(moderatorID UserID, reason ProductRejectionReason) erro
     reasonStr := string(reason)
     if reasonStr == "" {
         reason = ProductRejectionReasonModerator
+    } else if isRepeated {
+        if utf8.RuneCountInString(reasonStr) < 50 {
+            return ErrSecondRejectReasonTooShort
+        }
     } else if utf8.RuneCountInString(reasonStr) < 10 {
         return ErrRejectReasonTooShort
     }

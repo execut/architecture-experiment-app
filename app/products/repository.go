@@ -652,3 +652,12 @@ func (r *ProductRepository) ExistsByIdempotencyKey(ctx context.Context, key stri
 
     return exists, err
 }
+
+func (r *ProductRepository) CountRejections(ctx context.Context, id domain.ProductID) (int, error) {
+    var count int
+    err := r.pool.QueryRow(ctx, `
+        SELECT COUNT(*) FROM event
+        WHERE entry_id = $1 AND event = 'product_rejected'`, id.String()).Scan(&count)
+
+    return count, err
+}

@@ -165,7 +165,14 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return err
     }
 
-    if err := product.Reject(moderatorID, domain.ProductRejectionReason(params.Reason)); err != nil {
+    rejectionCount, err := s.repo.CountRejections(ctx, id)
+    if err != nil {
+        return err
+    }
+
+    isRepeated := rejectionCount > 0
+
+    if err := product.Reject(moderatorID, domain.ProductRejectionReason(params.Reason), isRepeated); err != nil {
         return s.mapper.Map(err)
     }
 

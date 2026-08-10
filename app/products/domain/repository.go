@@ -44,4 +44,5 @@ type ProductRepository interface {
     SearchProducts(ctx context.Context, query string, searchIn string) ([]*Product, error)
     ModerationStatistics(ctx context.Context, dateFrom string, dateTo string) (ModerationStats, error)
     ExistsByIdempotencyKey(ctx context.Context, key string) (bool, error)
+    CountRejections(ctx context.Context, id ProductID) (int, error)
 }
