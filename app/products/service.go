@@ -122,7 +122,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductPriceExceeded
     }
 
-    status, approveReason := s.autoApproveStatus(name)
+    status, approveReason := s.autoApproveStatus(name, params.Price)
 
     if err := s.productRepository.Create(ctx, params.ProductID, params.UserID, name, params.Category, params.Description, params.IdempotencyKey, params.Price, params.Quantity, 1, status, approveReason); err != nil {
         return err
@@ -141,8 +141,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     return nil
 }
 
-func (s *Service) autoApproveStatus(name string) (contract.ProductStatus, contract.ProductApproveReason) {
-    if name == "Кот" || name == "Собака" {
+func (s *Service) autoApproveStatus(name string, price uint64) (contract.ProductStatus, contract.ProductApproveReason) {
+    if (name == "Кот" || name == "Собака") && price <= 5000 {
         return contract.ProductStatusApproved, contract.ProductApproveReasonAuto
     }
 

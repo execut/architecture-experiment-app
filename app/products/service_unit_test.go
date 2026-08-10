@@ -1404,6 +1404,57 @@ func TestServiceCreateProduct_WhenIdempotencyKey_ThenRepositoryCreateWithKey(t *
     require.NoError(t, err)
 }
 
+func TestServiceCreateProduct_WhenCatHighPrice_ThenNotAutoApproved(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Кот", "", "", "",
+        uint64(6000), uint64(0), 1, contract.ProductStatusPending, contract.ProductApproveReason("")).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "Кот",
+        Price:     6000,
+    })
+
+    require.NoError(t, err)
+}
+
+func TestServiceCreateProduct_WhenCatPrice5000_ThenAutoApproved(t *testing.T) {
+    t.Parallel()
+
+    ctrl := gomock.NewController(t)
+    repository := mocks.NewMockProductRepository(ctrl)
+
+    service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+    require.NoError(t, err)
+
+    productID := uuid.NewString()
+
+    repository.EXPECT().Create(gomock.Any(), productID, gomock.Any(), "Кот", "", "", "",
+        uint64(5000), uint64(0), 1, contract.ProductStatusApproved, contract.ProductApproveReasonAuto).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductCreated, gomock.Any()).Return(nil)
+    repository.EXPECT().SaveEvent(gomock.Any(), productID, contract.EventProductAutoApproved, gomock.Any()).Return(nil)
+
+    err = service.CreateProduct(context.Background(), contract.CreateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "Кот",
+        Price:     5000,
+    })
+
+    require.NoError(t, err)
+}
+
 func TestServiceRestoreProduct_WhenInvalidProductID_ThenErrInvalidProductID(t *testing.T) {
     t.Parallel()
 

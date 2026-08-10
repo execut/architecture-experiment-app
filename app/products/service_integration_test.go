@@ -1644,6 +1644,51 @@ func TestServiceCreateProductIdempotency_Lifecycle(t *testing.T) {
     })
 }
 
+func TestServiceAutoApprovePriceThreshold_Lifecycle(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    service, err := products.NewService(ctx, app.DatabaseURL)
+    require.NoError(t, err)
+
+    highPid := uuid.NewString()
+    boundaryPid := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        for _, id := range []string{highPid, boundaryPid} {
+            cleanupProduct(t, ctx, app.DatabaseURL, id)
+        }
+    })
+
+    t.Run("cat_with_high_price_not_auto_approved", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: highPid, UserID: userID, Name: "Кот", Price: 6000,
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: highPid})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
+    t.Run("cat_with_price_5000_auto_approved", func(t *testing.T) {
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: boundaryPid, UserID: userID, Name: "Кот", Price: 5000,
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: boundaryPid})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+    })
+}
+
 func TestServiceCreateProduct_WhenProductAlreadyExists_ThenErrProductAlreadyExists(t *testing.T) {
     t.Parallel()
 
