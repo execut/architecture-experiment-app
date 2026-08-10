@@ -518,6 +518,60 @@ func TestProductUpdatePriceWhenExceedsMaxThenError(t *testing.T) {
     require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
 }
 
+func TestProductUpdatePriceOver30PercentThenBackToPending(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    moderatorID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee", "", 1000, 0, false, "")
+    require.NoError(t, err)
+
+    err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusApproved, product.Status())
+
+    err = product.UpdatePrice(1310)
+
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+    require.Empty(t, product.ApproveReason())
+}
+
+func TestProductUpdatePriceExactly30PercentStaysApproved(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    moderatorID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+
+    err = product.Create(userID, "Coffee", "", 1000, 0, false, "")
+    require.NoError(t, err)
+
+    err = product.Approve(moderatorID, domain.ProductApproveReasonModerator)
+    require.NoError(t, err)
+
+    err = product.UpdatePrice(1300)
+
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusApproved, product.Status())
+}
+
 func TestProductUpdateQuantity(t *testing.T) {
     t.Parallel()
 

@@ -280,9 +280,22 @@ func (p *Product) UpdatePrice(price uint64) error {
         return ErrProductPriceExceeded
     }
 
+    oldPrice := p.price
     p.AddAndApplyEvent(pevent.NewEvent(p.version+1, ProductPriceChanged{
         Price: price,
     }))
+
+    if oldPrice > 0 {
+        diff := int64(price) - int64(oldPrice)
+        if diff < 0 {
+            diff = -diff
+        }
+        if diff*100 > int64(oldPrice)*30 {
+            p.status = ProductStatusPending
+            p.approveReason = ""
+            p.rejectionReason = ""
+        }
+    }
 
     return nil
 }
