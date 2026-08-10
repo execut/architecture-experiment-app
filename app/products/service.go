@@ -234,7 +234,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return s.mapper.Map(err)
     }
 
-    err = product.Reject(params.ModeratorID, params.Reason)
+    history, err := s.productRepository.GetHistory(ctx, productID, string(contract.EventProductRejected), "", "")
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    err = product.Reject(params.ModeratorID, params.Reason, len(history) > 0)
     if err != nil {
         return s.mapper.Map(err)
     }

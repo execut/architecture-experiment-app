@@ -80,7 +80,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("reject", func(t *testing.T) {
-        err := product.Reject("moderator-2", "")
+        err := product.Reject("moderator-2", "", false)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status())
@@ -88,7 +88,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("reject_again", func(t *testing.T) {
-        err := product.Reject("moderator-2", "")
+        err := product.Reject("moderator-2", "", false)
 
         require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
     })
@@ -196,7 +196,7 @@ func TestProductRenameResetsModeration(t *testing.T) {
         product, err := domain.NewProduct(productID, userID, "Old", "", "", 0, 0, false, "")
         require.NoError(t, err)
 
-        err = product.Reject("moderator-1", "")
+        err = product.Reject("moderator-1", "", false)
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status())
 
@@ -301,7 +301,7 @@ func TestProductRejectCustomReason(t *testing.T) {
         product, err := domain.NewProduct(productID, userID, "Coffee", "", "", 0, 0, false, "")
         require.NoError(t, err)
 
-        err = product.Reject("moderator-1", "Wrong category")
+        err = product.Reject("moderator-1", "Wrong category", false)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusRejected, product.Status())
@@ -320,7 +320,7 @@ func TestProductRejectCustomReason(t *testing.T) {
         product, err := domain.NewProduct(productID, userID, "Coffee", "", "", 0, 0, false, "")
         require.NoError(t, err)
 
-        err = product.Reject("moderator-1", "")
+        err = product.Reject("moderator-1", "", false)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
@@ -452,7 +452,7 @@ func TestProductRejectReasonTooShort(t *testing.T) {
         product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "ShortReject", "", "", 100, 0, false, "")
         require.NoError(t, err)
 
-        err = product.Reject("moderator-1", "Short")
+        err = product.Reject("moderator-1", "Short", false)
 
         require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
     })
@@ -500,6 +500,34 @@ func TestProductDeleteBlocked(t *testing.T) {
         err = product.Delete("user-1")
 
         require.ErrorIs(t, err, domain.ErrProductBlocked)
+    })
+}
+
+func TestProductSecondRejectReason(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_repeat_reject_with_short_reason_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "RejectAgain", "", "", 100, 0, false, "")
+        require.NoError(t, err)
+
+        err = product.Reject("moderator-1", "Второе отклонение коротко", true)
+
+        require.ErrorIs(t, err, domain.ErrSecondRejectReasonTooShort)
+    })
+
+    t.Run("when_repeat_reject_with_long_reason_then_success", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(mustProductID(t), mustUserID(t), "RejectAgain", "", "", 100, 0, false, "")
+        require.NoError(t, err)
+
+        longReason := "Это очень длинная причина повторного отклонения для детальной обратной связи"
+        err = product.Reject("moderator-1", longReason, true)
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
     })
 }
 

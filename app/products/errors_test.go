@@ -152,6 +152,14 @@ func TestMapper(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductBlocked)
     })
 
+    t.Run("when_second_reject_reason_too_short_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := m.Map(domain.ErrSecondRejectReasonTooShort)
+
+        require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+    })
+
     t.Run("when_unknown_error_then_passthrough", func(t *testing.T) {
         t.Parallel()
 

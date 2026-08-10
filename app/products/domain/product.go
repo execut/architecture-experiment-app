@@ -22,6 +22,7 @@ var (
     ErrSelfModeration         = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
     ErrProductBlocked         = errors.New("product blocked")
+    ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 )
 
 const maxProductPrice = 10_000_000
@@ -206,7 +207,7 @@ func (p *Product) Approve(moderatorID string, reason string) error {
     return nil
 }
 
-func (p *Product) Reject(moderatorID string, reason string) error {
+func (p *Product) Reject(moderatorID string, reason string, repeat bool) error {
     if p.status == ProductStatusRejected {
         return ErrProductAlreadyRejected
     }
@@ -214,6 +215,10 @@ func (p *Product) Reject(moderatorID string, reason string) error {
     rejectionReason := reason
     if rejectionReason == "" {
         rejectionReason = string(ProductRejectionReasonModerator)
+    } else if repeat {
+        if utf8.RuneCountInString(rejectionReason) < 50 {
+            return ErrSecondRejectReasonTooShort
+        }
     } else if utf8.RuneCountInString(rejectionReason) < 10 {
         return ErrRejectReasonTooShort
     }

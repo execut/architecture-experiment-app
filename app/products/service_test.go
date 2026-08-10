@@ -1212,6 +1212,27 @@ func TestCreateCatHighPriceNotAutoApproved(t *testing.T) {
     require.Empty(t, product.ApproveReason)
 }
 
+func TestSecondRejectShortReason(t *testing.T) {
+    ctx := context.Background()
+    service := newTestService(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    cleanupProduct(t, ctx, productID)
+
+    require.NoError(t, service.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShort"}))
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: productID, ModeratorID: moderatorID, Reason: "Первое отклонение с причиной"}))
+    require.NoError(t, service.UpdateProduct(ctx, contract.UpdateProduct{ProductID: productID, UserID: userID, Name: "RejectAgainShortFixed"}))
+
+    err := service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      "Второе отклонение коротко",
+    })
+
+    require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+}
+
 func TestUpdateProductAlreadyChanged(t *testing.T) {
     ctx := context.Background()
     service := newTestService(t, ctx)
