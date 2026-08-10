@@ -262,6 +262,21 @@ func (mr *MockProductRepositoryMockRecorder) Reject(ctx, productID, version, rej
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reject", reflect.TypeOf((*MockProductRepository)(nil).Reject), ctx, productID, version, rejectionReason)
 }
 
+// RejectionCount mocks base method.
+func (m *MockProductRepository) RejectionCount(ctx context.Context, productID string) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RejectionCount", ctx, productID)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RejectionCount indicates an expected call of RejectionCount.
+func (mr *MockProductRepositoryMockRecorder) RejectionCount(ctx, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectionCount", reflect.TypeOf((*MockProductRepository)(nil).RejectionCount), ctx, productID)
+}
+
 // Restore mocks base method.
 func (m *MockProductRepository) Restore(ctx context.Context, productID string, version int) error {
 	m.ctrl.T.Helper()

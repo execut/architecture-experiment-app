@@ -45,6 +45,7 @@ type ProductRepository interface {
         eventType contract.ProductEvent,
         dateFrom, dateTo string,
     ) ([]contract.ProductHistoryRow, error)
+    RejectionCount(ctx context.Context, productID string) (int, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]contract.Product, error)
     ListByStatusPaginated(ctx context.Context, status contract.ProductStatus, page, limit uint64) ([]contract.Product, error)
     ListByCategory(ctx context.Context, category string) ([]contract.Product, error)
@@ -299,8 +300,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
-    if params.Reason != "" && len(params.Reason) < 10 {
-        return contract.ErrRejectReasonTooShort
+    if params.Reason != "" {
+        rejectionCount, err := s.productRepository.RejectionCount(ctx, params.ProductID)
+        if err != nil {
+            return err
+        }
+
+        if rejectionCount > 0 && len(params.Reason) < 50 {
+            return contract.ErrSecondRejectReasonTooShort
+        }
+
+        if rejectionCount == 0 && len(params.Reason) < 10 {
+            return contract.ErrRejectReasonTooShort
+        }
     }
 
     rejectionReason := contract.ProductRejectionReasonModerator

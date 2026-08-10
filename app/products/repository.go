@@ -162,6 +162,17 @@ func (r *productRepository) ModerationStatistics(
     return stats, nil
 }
 
+func (r *productRepository) RejectionCount(ctx context.Context, productID string) (int, error) {
+    var count int
+
+    err := r.pool.QueryRow(ctx,
+        `SELECT count(*) FROM event WHERE entry_id = $1 AND event = $2`,
+        productID, contract.EventProductRejected,
+    ).Scan(&count)
+
+    return count, err
+}
+
 func (r *productRepository) ListEvents(
     ctx context.Context,
     entryID string,
