@@ -68,14 +68,14 @@ func newUpdatedEvent(entryID string, name string) Event {
     }
 }
 
-func newApprovedEvent(entryID string, moderatorID string, name string) Event {
+func newApprovedEvent(entryID string, moderatorID string, name string, reason contract.ProductApproveReason) Event {
     return Event{
         ID:            uuid.NewString(),
         EntryID:       entryID,
         Event:         contract.EventProductApproved,
         ModeratorID:   moderatorID,
         Name:          name,
-        ApproveReason: contract.ProductApproveReasonModerator,
+        ApproveReason: reason,
     }
 }
 
@@ -256,10 +256,15 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
-    product.Status = contract.ProductStatusApproved
-    product.ApproveReason = contract.ProductApproveReasonModerator
+    approveReason := contract.ProductApproveReason(params.Reason)
+    if approveReason == "" {
+        approveReason = contract.ProductApproveReasonModerator
+    }
 
-    err = s.productRepository.Update(ctx, product, []Event{newApprovedEvent(product.ID, params.ModeratorID, product.Name)})
+    product.Status = contract.ProductStatusApproved
+    product.ApproveReason = approveReason
+
+    err = s.productRepository.Update(ctx, product, []Event{newApprovedEvent(product.ID, params.ModeratorID, product.Name, approveReason)})
     if err != nil {
         return err
     }
