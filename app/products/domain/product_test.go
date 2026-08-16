@@ -213,4 +213,12 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, 7, product.Version().Value())
         require.Len(t, product.EventList(), 6)
     })
+
+    t.Run("update_quantity", func(t *testing.T) {
+        product.UpdateQuantity(domain.NewProductQuantity(50))
+
+        require.Equal(t, uint64(50), product.Quantity().Value())
+        require.Equal(t, 8, product.Version().Value())
+        require.Len(t, product.EventList(), 7)
+    })
 }

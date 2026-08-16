@@ -63,6 +63,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.savePriceChanged(ctx, pl, event.Version().Value()); err != nil {
                 return err
             }
+        case domain.ProductQuantityChanged:
+            if err := r.saveQuantityChanged(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
         }
     }
 
@@ -311,6 +315,41 @@ func (r *Repository) savePriceChanged(ctx context.Context, event domain.ProductP
         map[string]interface{}{
             "id":    event.ID.Value(),
             "price": event.Price.Value(),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
+func (r *Repository) saveQuantityChanged(ctx context.Context, event domain.ProductQuantityChanged, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET version = version + 1, quantity = $1
+        WHERE id = $2 AND version = $3`,
+        event.Quantity.Value(), event.ID.Value(), version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_quantity_changed",
+        map[string]interface{}{
+            "id":       event.ID.Value(),
+            "quantity": event.Quantity.Value(),
         },
     ); err != nil {
         return err

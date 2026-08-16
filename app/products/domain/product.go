@@ -132,6 +132,13 @@ func (p *Product) UpdatePrice(price ProductPrice) {
     }))
 }
 
+func (p *Product) UpdateQuantity(quantity ProductQuantity) {
+    p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductQuantityChanged{
+        ID:       p.id,
+        Quantity: quantity,
+    }))
+}
+
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     p.events = append(p.events, event)
 
@@ -169,6 +176,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.version = event.Version()
     case ProductPriceChanged:
         p.price = pl.Price
+        p.version = event.Version()
+    case ProductQuantityChanged:
+        p.quantity = pl.Quantity
         p.version = event.Version()
     }
 }
