@@ -172,6 +172,45 @@ func TestChangePrice_when_price_exceeds_max_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
 }
 
+func TestApprove_when_auto_rejected_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "Товар бесплатно", false, "")
+	require.NoError(t, err)
+	product.AutoRejectIfSuspicious()
+	require.Equal(t, "rejected", product.Status())
+	require.Equal(t, "Auto", product.RejectionReason())
+
+	err = product.Approve(uuid.NewString(), "")
+
+	require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+}
+
+func TestAutoRejectIfSuspicious_when_free_keyword_then_rejected(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "Получите подарок бесплатно при покупке", false, "")
+	require.NoError(t, err)
+
+	product.AutoRejectIfSuspicious()
+
+	require.Equal(t, "rejected", product.Status())
+	require.Equal(t, "Auto", product.RejectionReason())
+	require.Len(t, product.EventList(), 2)
+	require.Equal(t, "product_rejected", product.EventList()[1].Type)
+}
+
+func TestAutoRejectIfSuspicious_when_clean_description_then_not_rejected(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "Свежие зёрна", false, "")
+	require.NoError(t, err)
+
+	product.AutoRejectIfSuspicious()
+
+	require.Equal(t, "pending", product.Status())
+}
+
 func TestApprove_when_moderator_owns_product_then_error(t *testing.T) {
 	t.Parallel()
 

@@ -28,6 +28,7 @@ var (
 	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
 	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 	ErrProductBlocked          = errors.New("product blocked")
+	ErrProductCannotBeApproved = errors.New("product cannot be approved")
 )
 
 const (
@@ -41,6 +42,7 @@ const (
 	approveReasonAuto      = "Auto"
 
 	rejectionReasonModerator = "Moderator"
+	rejectionReasonAuto      = "Auto"
 
 	autoApproveCat = "Кот"
 	autoApproveDog = "Собака"
@@ -52,6 +54,8 @@ const (
 
 	initialVersion = 1
 )
+
+var forbiddenKeywords = []string{"бесплатно", "гарантия 100%"}
 
 // Product — агрегат товара.
 type Product struct {
@@ -362,13 +366,38 @@ func (p *Product) ApplyUpdate(name string, category *string, price *uint64, quan
 	}
 
 	p.version++
+
+	if containsForbiddenKeyword(p.description) {
+		p.status = statusRejected
+		p.rejectionReason = rejectionReasonAuto
+		p.recordEvent(Event{Type: EventProductRejected, Name: p.name, RejectionReason: p.rejectionReason})
+
+		return nil
+	}
+
 	p.recordEvent(Event{Type: EventProductUpdated, Name: p.name})
 
 	return nil
 }
 
+// AutoRejectIfSuspicious — автоматически отклоняет товар при запрещённых словах в описании.
+func (p *Product) AutoRejectIfSuspicious() {
+	if !containsForbiddenKeyword(p.description) {
+		return
+	}
+
+	p.status = statusRejected
+	p.rejectionReason = rejectionReasonAuto
+	p.version++
+	p.recordEvent(Event{Type: EventProductRejected, Name: p.name, RejectionReason: p.rejectionReason})
+}
+
 // Approve — одобряет товар модератором с указанной причиной (по умолчанию "Moderator").
 func (p *Product) Approve(moderatorID string, reason string) error {
+	if p.status == statusRejected && p.rejectionReason == rejectionReasonAuto {
+		return ErrProductCannotBeApproved
+	}
+
 	if p.status == statusApproved {
 		return ErrProductAlreadyApproved
 	}
@@ -479,6 +508,18 @@ func validateID(id string) error {
 // normalizeName — убирает лишние пробелы в названии: обрезает по краям и схлопывает внутренние.
 func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
+}
+
+// containsForbiddenKeyword — проверяет наличие запрещённых ключевых слов в описании.
+func containsForbiddenKeyword(description string) bool {
+	lower := strings.ToLower(description)
+	for _, keyword := range forbiddenKeywords {
+		if strings.Contains(lower, keyword) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // validateName — проверяет длину и допустимые символы названия.

@@ -38,6 +38,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 	}
 
 	product.AutoApproveIfMatches()
+	product.AutoRejectIfSuspicious()
 
 	if err := s.productRepository.Create(ctx, product, product.EventList()); err != nil {
 		return s.mapper.Map(err)

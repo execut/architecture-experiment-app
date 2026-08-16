@@ -51,9 +51,9 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product,
 	}
 
 	_, err = tx.Exec(ctx, `
-		INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version, updated_at, idempotency_key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12)`,
-		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.Version(), idempotencyKey,
+		INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, rejection_reason, version, updated_at, idempotency_key)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), $13)`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.Version(), idempotencyKey,
 	)
 	if err != nil {
 		return r.mapError(err)

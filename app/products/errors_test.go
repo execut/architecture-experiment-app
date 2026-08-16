@@ -35,6 +35,7 @@ func TestMapper_Map_when_domain_errors_then_contract_errors(t *testing.T) {
 	require.Equal(t, contract.ErrRejectReasonTooShort, mapper.Map(domain.ErrRejectReasonTooShort))
 	require.Equal(t, contract.ErrSecondRejectReasonTooShort, mapper.Map(domain.ErrSecondRejectReasonTooShort))
 	require.Equal(t, contract.ErrProductBlocked, mapper.Map(domain.ErrProductBlocked))
+	require.Equal(t, contract.ErrProductCannotBeApproved, mapper.Map(domain.ErrProductCannotBeApproved))
 }
 
 func TestMapper_Map_when_unknown_error_then_same_error(t *testing.T) {
