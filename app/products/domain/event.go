@@ -5,3 +5,8 @@ type ProductCreated struct {
     UserID UserID
     Name   ProductName
 }
+
+type ProductUpdated struct {
+    ID   ProductID
+    Name ProductName
+}

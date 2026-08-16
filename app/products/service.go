@@ -73,6 +73,29 @@ func (s *Service) toContractProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    name, err := domain.NewProductName(params.Name)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product, err := s.repository.Load(ctx, productID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := product.Rename(name); err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 

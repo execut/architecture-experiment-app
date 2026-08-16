@@ -2,6 +2,9 @@ package products_test
 
 import (
     "context"
+    "errors"
+    "strconv"
+    "sync"
     "testing"
 
     "architecture-bricks/app"
@@ -68,6 +71,19 @@ func TestProductLifecycle(t *testing.T) {
             Status: contract.ProductStatusPending,
         }, product)
     })
+
+    t.Run("update", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name)
+    })
 }
 
 func TestProductCreateAlreadyExists(t *testing.T) {
@@ -106,4 +122,73 @@ func TestProductGetNotFound(t *testing.T) {
     _, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
 
     require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestProductUpdateNotFound(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+
+    err := application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    uuid.NewString(),
+        Name:      "NewName",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestProductUpdateAlreadyChanged(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      testhelper.TestProductName,
+    })
+    require.NoError(t, err)
+
+    const goroutines = 10
+    var wg sync.WaitGroup
+    var mu sync.Mutex
+    successCount := 0
+    conflictCount := 0
+
+    for i := range goroutines {
+        wg.Add(1)
+        go func(idx int) {
+            defer wg.Done()
+
+            err := application.UpdateProduct(ctx, contract.UpdateProduct{
+                ProductID: productID,
+                UserID:    userID,
+                Name:      "Name-" + strconv.Itoa(idx),
+            })
+
+            mu.Lock()
+            switch {
+            case err == nil:
+                successCount++
+            case errors.Is(err, contract.ErrProductAlreadyChanged):
+                conflictCount++
+            default:
+                t.Error(err)
+            }
+            mu.Unlock()
+        }(i)
+    }
+
+    wg.Wait()
+
+    require.GreaterOrEqual(t, successCount, 1)
+    require.GreaterOrEqual(t, conflictCount, 1)
 }

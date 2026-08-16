@@ -33,12 +33,28 @@ func (p *Product) Create(userID UserID, name ProductName) {
     }))
 }
 
+func (p *Product) Rename(name ProductName) error {
+    if p.name == name {
+        return ErrProductNameNotChanged
+    }
+
+    p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductUpdated{
+        ID:   p.id,
+        Name: name,
+    }))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     p.events = append(p.events, event)
 
     switch pl := event.Payload().(type) {
     case ProductCreated:
         p.userID = pl.UserID
+        p.name = pl.Name
+        p.version = event.Version()
+    case ProductUpdated:
         p.name = pl.Name
         p.version = event.Version()
     }

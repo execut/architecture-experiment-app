@@ -34,12 +34,51 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.saveCreated(ctx, pl, event.Version().Value()); err != nil {
                 return err
             }
+        case domain.ProductUpdated:
+            if err := r.saveUpdated(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
         }
     }
 
     product.CleanEventList()
 
     return nil
+}
+
+func (r *Repository) saveUpdated(ctx context.Context, event domain.ProductUpdated, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET version = version + 1, name = $1
+        WHERE id = $2 AND version = $3`,
+        event.Name.Value(), event.ID.Value(), version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_updated",
+        map[string]interface{}{
+            "id":   event.ID.Value(),
+            "name": event.Name.Value(),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
 }
 
 func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreated, version int) error {

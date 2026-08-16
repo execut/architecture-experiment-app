@@ -38,4 +38,26 @@ func TestProductLifecycle(t *testing.T) {
 
         require.Empty(t, product.EventList())
     })
+
+    t.Run("rename", func(t *testing.T) {
+        newName, err := domain.NewProductName("Tea")
+        require.NoError(t, err)
+
+        err = product.Rename(newName)
+
+        require.NoError(t, err)
+        require.Equal(t, newName, product.Name())
+        require.Equal(t, 2, product.Version().Value())
+        require.Len(t, product.EventList(), 1)
+    })
+
+    t.Run("rename_same_name", func(t *testing.T) {
+        sameName := product.Name()
+
+        err := product.Rename(sameName)
+
+        require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+        require.Equal(t, 2, product.Version().Value())
+        require.Len(t, product.EventList(), 1)
+    })
 }
