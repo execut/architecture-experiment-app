@@ -99,6 +99,15 @@ func newDeletedEvent(entryID string, name string) Event {
     }
 }
 
+func newRestoredEvent(entryID string, name string) Event {
+    return Event{
+        ID:      uuid.NewString(),
+        EntryID: entryID,
+        Event:   contract.EventProductRestored,
+        Name:    name,
+    }
+}
+
 // ProductRepository инкапсулирует работу с хранилищем товаров.
 type ProductRepository interface {
     Create(ctx context.Context, product Product, events []Event) error
@@ -299,6 +308,18 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    product.Status = contract.ProductStatusPending
+
+    err = s.productRepository.Update(ctx, product, []Event{newRestoredEvent(product.ID, product.Name)})
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
