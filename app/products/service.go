@@ -157,7 +157,7 @@ type ProductRepository interface {
     Get(ctx context.Context, productID string) (Product, error)
     Update(ctx context.Context, product Product, events []Event) error
     GetHistory(ctx context.Context, productID string) ([]Event, error)
-    ListByStatus(ctx context.Context, status contract.ProductStatus) ([]Product, error)
+    ListByStatus(ctx context.Context, status contract.ProductStatus, page uint64, limit uint64) ([]Product, error)
     List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error)
     SearchByName(ctx context.Context, query string) ([]Product, error)
     CountEventsByType(ctx context.Context, dateFrom string, dateTo string) (map[contract.ProductEvent]uint64, error)
@@ -538,7 +538,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.ListByStatus(ctx, contract.ProductStatusPending)
+    products, err := s.productRepository.ListByStatus(ctx, contract.ProductStatusPending, params.Page, params.Limit)
     if err != nil {
         return nil, err
     }
@@ -552,7 +552,7 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.ListByStatus(ctx, contract.ProductStatusRejected)
+    products, err := s.productRepository.ListByStatus(ctx, contract.ProductStatusRejected, params.Page, params.Limit)
     if err != nil {
         return nil, err
     }

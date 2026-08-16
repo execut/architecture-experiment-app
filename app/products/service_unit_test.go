@@ -365,7 +365,7 @@ func TestPendingProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusPending).Return([]products.Product{
+        repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusPending, uint64(0), uint64(0)).Return([]products.Product{
             {
                 ID:     productID,
                 UserID: userID,
@@ -389,6 +389,31 @@ func TestPendingProducts(t *testing.T) {
             },
         }, result)
     })
+    t.Run("when_pagination_specified_then_limit_applied", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusPending, uint64(1), uint64(1)).Return([]products.Product{
+            {
+                ID:     productID,
+                UserID: userID,
+                Name:   "Pagination1",
+                Status: contract.ProductStatusPending,
+            },
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.PendingProducts(context.Background(), contract.PendingProducts{Page: 1, Limit: 1})
+
+        require.NoError(t, err)
+        require.Len(t, result, 1)
+    })
 }
 
 func TestRejectedProducts(t *testing.T) {
@@ -402,7 +427,7 @@ func TestRejectedProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusRejected).Return([]products.Product{
+        repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusRejected, uint64(0), uint64(0)).Return([]products.Product{
             {
                 ID:              productID,
                 UserID:          userID,

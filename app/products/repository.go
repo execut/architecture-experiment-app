@@ -226,14 +226,27 @@ func (r *productRepository) GetHistory(ctx context.Context, productID string) ([
     return events, nil
 }
 
-func (r *productRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]Product, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *productRepository) ListByStatus(ctx context.Context, status contract.ProductStatus, page uint64, limit uint64) ([]Product, error) {
+    query := `
         SELECT id, name, user_id, status, approve_reason, rejection_reason,
                category, price, quantity, low_stock_threshold, description, version
         FROM product
         WHERE status = $1
-        ORDER BY created_at`,
-        status)
+        ORDER BY created_at`
+    args := []any{status}
+
+    if limit > 0 {
+        offset := uint64(0)
+        if page > 1 {
+            offset = (page - 1) * limit
+        }
+
+        query += `
+        LIMIT $2 OFFSET $3`
+        args = append(args, limit, offset)
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
