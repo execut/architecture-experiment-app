@@ -4,6 +4,7 @@ package products_test
 
 import (
     "context"
+    "strings"
     "testing"
 
     "architecture-bricks/app/products"
@@ -1236,6 +1237,67 @@ func TestCreateProductRequirePriceQuantity(t *testing.T) {
             RequirePriceQuantity: true,
             Price:                100,
             Quantity:             10,
+        })
+
+        require.NoError(t, err)
+    })
+}
+
+func TestCreateProductValidateName(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_name_too_long_then_err_product_name_too_long", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Name:      strings.Repeat("A", 201),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameTooLong)
+    })
+
+    t.Run("when_name_has_special_chars_then_err_product_name_invalid_chars", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Name:      "Invalid@Name",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameInvalidChars)
+    })
+
+    t.Run("when_name_valid_then_product_created", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Name:      "Кот Собака 123",
         })
 
         require.NoError(t, err)

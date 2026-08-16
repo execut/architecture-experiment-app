@@ -3,6 +3,8 @@ package products
 import (
     "context"
     "strings"
+    "unicode"
+    "unicode/utf8"
 
     "architecture-bricks/contract"
 
@@ -162,6 +164,23 @@ func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
 
+func validateProductName(name string) error {
+    if utf8.RuneCountInString(name) > 200 {
+        return contract.ErrProductNameTooLong
+    }
+
+    for _, r := range name {
+        if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsSpace(r) ||
+            r == '-' || r == '_' || r == '.' {
+            continue
+        }
+
+        return contract.ErrProductNameInvalidChars
+    }
+
+    return nil
+}
+
 func toContractProduct(product Product) contract.Product {    return contract.Product{
         ID:                product.ID,
         Name:              product.Name,
@@ -223,6 +242,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    if err := validateProductName(name); err != nil {
+        return err
+    }
+
     if params.RequirePriceQuantity {
         if params.Price == 0 {
             return contract.ErrProductPriceRequired
@@ -269,6 +292,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     name := normalizeName(params.Name)
+    if err := validateProductName(name); err != nil {
+        return err
+    }
+
     if name == product.Name {
         return contract.ErrProductNameNotChanged
     }
