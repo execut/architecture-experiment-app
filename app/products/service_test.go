@@ -522,6 +522,34 @@ func TestProductLifecycle(t *testing.T) {
         require.NotContains(t, approvedProducts, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
     })
 
+    t.Run("approve_with_custom_reason", func(t *testing.T) {
+        customApproveID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: customApproveID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: customApproveID,
+            UserID:    userID,
+            Name:      "CustomApprove",
+        })
+        require.NoError(t, err)
+
+        customReason := "All looks good"
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   customApproveID,
+            ModeratorID: moderatorID,
+            Reason:      customReason,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: customApproveID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReason(customReason), product.ApproveReason)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

@@ -213,6 +213,11 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return contract.ErrProductAlreadyApproved
     }
 
+    approveReason := string(contract.ProductApproveReasonModerator)
+    if params.Reason != "" {
+        approveReason = params.Reason
+    }
+
     tx, err := s.db.Begin(ctx)
     if err != nil {
         return err
@@ -221,7 +226,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     tag, err := tx.Exec(ctx,
         `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
-        contract.ProductStatusApproved, contract.ProductApproveReasonModerator, params.ProductID, version,
+        contract.ProductStatusApproved, approveReason, params.ProductID, version,
     )
     if err != nil {
         return err
@@ -233,7 +238,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     payload := productEventPayload{
         Name:          name,
         ModeratorID:   params.ModeratorID,
-        ApproveReason: string(contract.ProductApproveReasonModerator),
+        ApproveReason: approveReason,
     }
     if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductApproved, payload, time.Now()); err != nil {
         return err
