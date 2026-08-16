@@ -1425,7 +1425,7 @@ func TestCreateProductIdempotencyIntegration(t *testing.T) {
         ProductID:      productID,
         UserID:         userID,
         Name:           "Idempotent",
-        IdempotencyKey: "key-42",
+        IdempotencyKey: "gorilla-key-42",
     })
     require.NoError(t, err)
 
@@ -1433,7 +1433,7 @@ func TestCreateProductIdempotencyIntegration(t *testing.T) {
         ProductID:      productID,
         UserID:         userID,
         Name:           "Idempotent",
-        IdempotencyKey: "key-42",
+        IdempotencyKey: "gorilla-key-42",
     })
     require.NoError(t, err)
 
@@ -1467,6 +1467,96 @@ func TestAutoApprovePriceLimitIntegration(t *testing.T) {
     require.NoError(t, err)
     require.Equal(t, contract.ProductStatusPending, product.Status)
     require.Empty(t, product.ApproveReason)
+}
+
+func TestRejectAgainShortReasonIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "RejectAgainShort",
+    })
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Первое отклонение с причиной",
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "RejectAgainShortFixed",
+    })
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Второе отклонение коротко",
+    })
+
+    require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+}
+
+func TestRejectAgainLongReasonIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "RejectAgainFifty",
+    })
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Первое отклонение с причиной",
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "RejectAgainFiftyFixed",
+    })
+    require.NoError(t, err)
+
+    longReason := "Причина отклонения должна содержать не менее пятидесяти символов."
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      longReason,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusRejected, product.Status)
+    require.Equal(t, contract.ProductRejectionReason(longReason), product.RejectionReason)
 }
 
 func TestRejectProductNotFound(t *testing.T) {

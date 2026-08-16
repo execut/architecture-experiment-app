@@ -448,6 +448,15 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         if utf8.RuneCountInString(params.Reason) < 10 {
             return contract.ErrRejectReasonTooShort
         }
+
+        priorEvents, err := s.productRepository.GetHistory(ctx, params.ProductID, contract.EventProductRejected, "", "")
+        if err != nil {
+            return err
+        }
+
+        if len(priorEvents) > 0 && utf8.RuneCountInString(params.Reason) < 50 {
+            return contract.ErrSecondRejectReasonTooShort
+        }
     } else {
         rejectionReason = contract.ProductRejectionReasonModerator
     }

@@ -2291,6 +2291,7 @@ func TestRejectProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
+        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.EventProductRejected, "", "").Return([]products.Event{}, nil)
         repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
             func(_ context.Context, p products.Product, _ []products.Event) error {
                 require.Equal(t, contract.ProductRejectionReason(customReason), p.RejectionReason)
@@ -2304,6 +2305,72 @@ func TestRejectProduct(t *testing.T) {
         err = service.RejectProduct(context.Background(), contract.RejectProduct{
             ProductID: productID,
             Reason:    customReason,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_re_reject_with_short_reason_then_err_second_reject_reason_too_short", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            UserID:  uuid.NewString(),
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 2,
+        }, nil)
+        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.EventProductRejected, "", "").Return([]products.Event{
+            {ID: uuid.NewString(), Event: contract.EventProductRejected},
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID: productID,
+            Reason:    "Второе отклонение коротко",
+        })
+
+        require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+    })
+
+    t.Run("when_re_reject_with_long_reason_then_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        longReason := "Причина отклонения должна содержать не менее пятидесяти символов."
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            UserID:  uuid.NewString(),
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 2,
+        }, nil)
+        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.EventProductRejected, "", "").Return([]products.Event{
+            {ID: uuid.NewString(), Event: contract.EventProductRejected},
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductRejectionReason(longReason), p.RejectionReason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID: productID,
+            Reason:    longReason,
         })
 
         require.NoError(t, err)
