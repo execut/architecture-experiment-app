@@ -4,18 +4,81 @@ import (
     "context"
 
     "architecture-bricks/contract"
+
+    "github.com/google/uuid"
 )
 
 var _ contract.Application = (*Service)(nil)
 
-type Service struct {
+type Product struct {
+    ID      string
+    UserID  string
+    Name    string
+    Status  contract.ProductStatus
+    Version int
 }
 
-func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+// ProductRepository инкапсулирует работу с хранилищем товаров.
+type ProductRepository interface {
+    Create(ctx context.Context, product Product) error
+}
+
+type Service struct {
+    productRepository ProductRepository
+}
+
+type Option func(*Service)
+
+// WithProductRepository позволяет подменить репозиторий в тестах.
+func WithProductRepository(repository ProductRepository) Option {
+    return func(s *Service) {
+        s.productRepository = repository
+    }
+}
+
+func NewService(ctx context.Context, databaseURL string, opts ...Option) (*Service, error) {
+    s := &Service{}
+
+    for _, opt := range opts {
+        opt(s)
+    }
+
+    if s.productRepository == nil {
+        repository, err := newProductRepository(ctx, databaseURL)
+        if err != nil {
+            return nil, err
+        }
+
+        s.productRepository = repository
+    }
+
+    return s, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    err := s.productRepository.Create(ctx, Product{
+        ID:      params.ProductID,
+        UserID:  params.UserID,
+        Name:    params.Name,
+        Status:  contract.ProductStatusPending,
+        Version: 1,
+    })
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
