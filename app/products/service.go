@@ -65,10 +65,11 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func (s *Service) toContractProduct(product *domain.Product) contract.Product {
     return contract.Product{
-        ID:     product.ID().String(),
-        Name:   product.Name().Value(),
-        UserID: product.UserID().String(),
-        Status: contract.ProductStatus(product.Status()),
+        ID:            product.ID().String(),
+        Name:          product.Name().Value(),
+        UserID:        product.UserID().String(),
+        Status:        contract.ProductStatus(product.Status()),
+        ApproveReason: contract.ProductApproveReason(product.ApproveReason()),
     }
 }
 
@@ -108,6 +109,24 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product, err := s.repository.Load(ctx, productID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := product.Approve(params.ModeratorID, domain.ProductApproveReasonModerator); err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 

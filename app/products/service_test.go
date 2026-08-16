@@ -84,6 +84,19 @@ func TestProductLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, "Tea", product.Name)
     })
+
+    t.Run("approve", func(t *testing.T) {
+        err := application.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+    })
 }
 
 func TestProductCreateAlreadyExists(t *testing.T) {

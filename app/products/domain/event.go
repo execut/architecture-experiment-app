@@ -10,3 +10,9 @@ type ProductUpdated struct {
     ID   ProductID
     Name ProductName
 }
+
+type ProductApproved struct {
+    ID            ProductID
+    ModeratorID   string
+    ApproveReason ProductApproveReason
+}

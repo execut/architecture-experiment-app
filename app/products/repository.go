@@ -38,6 +38,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.saveUpdated(ctx, pl, event.Version().Value()); err != nil {
                 return err
             }
+        case domain.ProductApproved:
+            if err := r.saveApproved(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
         }
     }
 
@@ -73,6 +77,42 @@ func (r *Repository) saveUpdated(ctx context.Context, event domain.ProductUpdate
         map[string]interface{}{
             "id":   event.ID.Value(),
             "name": event.Name.Value(),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
+func (r *Repository) saveApproved(ctx context.Context, event domain.ProductApproved, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET version = version + 1, status = 'approved', approve_reason = $1
+        WHERE id = $2 AND version = $3`,
+        string(event.ApproveReason), event.ID.Value(), version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_approved",
+        map[string]interface{}{
+            "id":             event.ID.Value(),
+            "moderator_id":   event.ModeratorID,
+            "approve_reason": string(event.ApproveReason),
         },
     ); err != nil {
         return err
@@ -117,15 +157,15 @@ func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreate
 }
 
 func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Product, error) {
-    var name, userID string
+    var name, userID, status, approveReason string
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, version
+        SELECT name, user_id, version, status, COALESCE(approve_reason, '')
         FROM product
         WHERE id = $1`,
         id.Value(),
-    ).Scan(&name, &userID, &version)
+    ).Scan(&name, &userID, &version, &status, &approveReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -154,6 +194,12 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
         UserID: userIDVO,
         Name:   nameVO,
     }))
+    if domain.ProductStatus(status) == domain.ProductStatusApproved {
+        product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductApproved{
+            ID:            id,
+            ApproveReason: domain.ProductApproveReason(approveReason),
+        }))
+    }
     product.CleanEventList()
 
     return product, nil

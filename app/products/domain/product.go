@@ -8,12 +8,13 @@ import (
 var _ pkgdomain.Entity = (*Product)(nil)
 
 type Product struct {
-    id      ProductID
-    userID  UserID
-    name    ProductName
-    status  ProductStatus
-    version pkgversion.Version
-    events  []pkgdomain.Event
+    id            ProductID
+    userID        UserID
+    name          ProductName
+    status        ProductStatus
+    approveReason ProductApproveReason
+    version       pkgversion.Version
+    events        []pkgdomain.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -46,6 +47,20 @@ func (p *Product) Rename(name ProductName) error {
     return nil
 }
 
+func (p *Product) Approve(moderatorID string, reason ProductApproveReason) error {
+    if p.status == ProductStatusApproved {
+        return ErrProductAlreadyApproved
+    }
+
+    p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductApproved{
+        ID:            p.id,
+        ModeratorID:   moderatorID,
+        ApproveReason: reason,
+    }))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     p.events = append(p.events, event)
 
@@ -56,6 +71,10 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.version = event.Version()
     case ProductUpdated:
         p.name = pl.Name
+        p.version = event.Version()
+    case ProductApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = pl.ApproveReason
         p.version = event.Version()
     }
 }
@@ -86,4 +105,8 @@ func (p *Product) Version() pkgversion.Version {
 
 func (p *Product) Status() ProductStatus {
     return p.status
+}
+
+func (p *Product) ApproveReason() ProductApproveReason {
+    return p.approveReason
 }
