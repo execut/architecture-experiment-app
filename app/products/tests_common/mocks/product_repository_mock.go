@@ -131,19 +131,19 @@ func (mr *MockProductRepositoryMockRecorder) ListByStatus(ctx, status, page, lim
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByStatus", reflect.TypeOf((*MockProductRepository)(nil).ListByStatus), ctx, status, page, limit)
 }
 
-// SearchByName mocks base method.
-func (m *MockProductRepository) SearchByName(ctx context.Context, query string) ([]products.Product, error) {
+// Search mocks base method.
+func (m *MockProductRepository) Search(ctx context.Context, query, searchIn string) ([]products.Product, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SearchByName", ctx, query)
+	ret := m.ctrl.Call(m, "Search", ctx, query, searchIn)
 	ret0, _ := ret[0].([]products.Product)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// SearchByName indicates an expected call of SearchByName.
-func (mr *MockProductRepositoryMockRecorder) SearchByName(ctx, query any) *gomock.Call {
+// Search indicates an expected call of Search.
+func (mr *MockProductRepositoryMockRecorder) Search(ctx, query, searchIn any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchByName", reflect.TypeOf((*MockProductRepository)(nil).SearchByName), ctx, query)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Search", reflect.TypeOf((*MockProductRepository)(nil).Search), ctx, query, searchIn)
 }
 
 // Update mocks base method.

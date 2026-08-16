@@ -1185,6 +1185,46 @@ func TestListProductsByCreatedDateIntegration(t *testing.T) {
     require.Empty(t, products)
 }
 
+func TestSearchProductsByDescriptionIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    userID := uuid.NewString()
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, pid)
+        cleanupProduct(t, ctx, otherPid)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   pid,
+        UserID:      userID,
+        Name:        "SearchDesc",
+        Description: "This is a unique description",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   otherPid,
+        UserID:      userID,
+        Name:        "OtherProduct",
+        Description: "Some other description",
+    })
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{
+        Query:    "unique",
+        SearchIn: "description",
+    })
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid, products[0].ID)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 

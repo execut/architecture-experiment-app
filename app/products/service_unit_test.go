@@ -1226,7 +1226,7 @@ func TestSearchProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().SearchByName(gomock.Any(), "UniqueSearch").Return([]products.Product{
+        repository.EXPECT().Search(gomock.Any(), "UniqueSearch", "").Return([]products.Product{
             {
                 ID:     productID,
                 UserID: userID,
@@ -1249,6 +1249,34 @@ func TestSearchProducts(t *testing.T) {
                 Status: contract.ProductStatusPending,
             },
         }, result)
+    })
+
+    t.Run("when_search_in_description_then_matching_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().Search(gomock.Any(), "unique", "description").Return([]products.Product{
+            {
+                ID:          productID,
+                UserID:      userID,
+                Name:        "SearchDesc",
+                Description: "This is a unique description",
+                Status:      contract.ProductStatusPending,
+            },
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.SearchProducts(context.Background(), contract.SearchProducts{Query: "unique", SearchIn: "description"})
+
+        require.NoError(t, err)
+        require.Len(t, result, 1)
+        require.Equal(t, productID, result[0].ID)
     })
 }
 
