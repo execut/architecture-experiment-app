@@ -40,7 +40,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     product := domain.NewProduct(productID)
-    product.Create(userID, name)
+    product.Create(userID, name, domain.NewProductCategory(params.Category))
 
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapper.Map(err)
@@ -65,9 +65,10 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func (s *Service) toContractProduct(product *domain.Product) contract.Product {
     return contract.Product{
-        ID:            product.ID().String(),
-        Name:          product.Name().Value(),
-        UserID:        product.UserID().String(),
+        ID:              product.ID().String(),
+        Name:            product.Name().Value(),
+        UserID:          product.UserID().String(),
+        Category:        product.Category().Value(),
         Status:          contract.ProductStatus(product.Status()),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),

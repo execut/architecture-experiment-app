@@ -13,9 +13,10 @@ const (
 )
 
 type ProductCreated struct {
-    ID     ProductID
-    UserID UserID
-    Name   ProductName
+    ID       ProductID
+    UserID   UserID
+    Name     ProductName
+    Category ProductCategory
 }
 
 type ProductUpdated struct {
