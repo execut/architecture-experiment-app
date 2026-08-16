@@ -168,3 +168,41 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 
 	return events, rows.Err()
 }
+
+func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id, user_id, name, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product
+		WHERE status = 'pending'
+		ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []*domain.Product
+	for rows.Next() {
+		var (
+			id              string
+			userID          string
+			name            string
+			status          string
+			approveReason   string
+			rejectionReason string
+			version         int
+		)
+
+		if err := rows.Scan(&id, &userID, &name, &status, &approveReason, &rejectionReason, &version); err != nil {
+			return nil, err
+		}
+
+		product, err := domain.NewExistingProduct(id, userID, name, status, approveReason, rejectionReason, version)
+		if err != nil {
+			return nil, err
+		}
+
+		products = append(products, product)
+	}
+
+	return products, rows.Err()
+}
