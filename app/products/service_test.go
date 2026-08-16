@@ -216,9 +216,7 @@ func TestProductStubMethodsSmoke(t *testing.T) {
 
     application := testhelper.NewTestApplication(t, ctx)
 
-    _, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "x"})
-    require.NoError(t, err)
-    _, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})
+    _, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)
 }
 
@@ -324,4 +322,30 @@ func TestProductListProducts(t *testing.T) {
     require.NoError(t, err)
     require.Contains(t, approved, contract.Product{ID: approvedID, Name: "Tea", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
     require.NotContains(t, approved, contract.Product{ID: pendingID, Name: "Coffee", UserID: userID, Status: contract.ProductStatusPending})
+}
+
+// TestProductSearchProducts — интеграционный тест поиска товаров по названию.
+func TestProductSearchProducts(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    searchID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProduct(t, ctx, databaseURL, searchID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: searchID, UserID: userID, Name: "UniqueSearchName"})
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: searchID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
 }

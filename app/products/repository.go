@@ -10,6 +10,7 @@ import (
     events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
     "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -303,6 +304,72 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
     }
 
     return products, nil
+}
+
+func (r *Repository) SearchByName(ctx context.Context, query string) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, version
+        FROM product
+        WHERE name ILIKE '%' || $1 || '%'
+        ORDER BY created_at ASC`, query)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]*domain.Product, 0)
+    for rows.Next() {
+        product, err := r.scanAndBuildProduct(rows)
+        if err != nil {
+            return nil, err
+        }
+        products = append(products, product)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
+// scanAndBuildProduct строит доменный товар из строки таблицы product.
+func (r *Repository) scanAndBuildProduct(row pgx.Row) (*domain.Product, error) {
+    var id, name, userID, category, status string
+    var price, quantity, lowStockThreshold uint64
+    var version int64
+    if err := row.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &status, &version); err != nil {
+        return nil, err
+    }
+
+    product, err := domain.NewProduct(id)
+    if err != nil {
+        return nil, err
+    }
+
+    product.AddAndApplyEvent(events.NewEvent(version, domain.EventProductCreated{
+        UserID:            userID,
+        Name:              name,
+        Category:          category,
+        Price:             price,
+        Quantity:          quantity,
+        LowStockThreshold: lowStockThreshold,
+    }))
+
+    switch domain.ProductStatus(status) {
+    case domain.ProductStatusApproved:
+        product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductApproved{Name: name}))
+    case domain.ProductStatusRejected:
+        product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductRejected{Name: name}))
+    case domain.ProductStatusDeleted:
+        product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductDeleted{}))
+    case domain.ProductStatusBlocked:
+        product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductBlocked{}))
+    }
+
+    product.CleanEventList()
+    product.MarkExists()
+
+    return product, nil
 }
 
 func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {
