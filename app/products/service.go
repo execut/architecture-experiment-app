@@ -246,16 +246,7 @@ func (s *Service) listByStatus(ctx context.Context, status string) ([]contract.P
 
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-	var (
-		products []*domain.Product
-		err      error
-	)
-
-	if params.Status != "" {
-		products, err = s.productRepository.ListByStatus(ctx, string(params.Status))
-	} else {
-		products, err = s.productRepository.ListAll(ctx)
-	}
+	products, err := s.productRepository.List(ctx, string(params.Status), params.Category)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

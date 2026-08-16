@@ -559,6 +559,38 @@ func TestSearchProducts_when_search_by_name_then_matching_returned(t *testing.T)
 	require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
 }
 
+func TestListProducts_when_filter_by_category_then_filtered(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	catID := uuid.NewString()
+	otherID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = ANY($1::uuid[])`,
+			[]string{catID, otherID})
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: catID, UserID: userID, Name: "CategoryFilter", Category: "Drinks"})
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: otherID, UserID: userID, Name: "OtherCategory", Category: "Snacks"})
+	require.NoError(t, err)
+
+	products, err := application.ListProducts(ctx, contract.ListProducts{Category: "Drinks"})
+	require.NoError(t, err)
+
+	require.Contains(t, products, contract.Product{ID: catID, Name: "CategoryFilter", UserID: userID, Status: contract.ProductStatusPending, Category: "Drinks"})
+	require.NotContains(t, products, contract.Product{ID: otherID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "Snacks"})
+}
+
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
 func TestStubMethods(t *testing.T) {
 	ctx := context.Background()

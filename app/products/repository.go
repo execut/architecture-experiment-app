@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"architecture-bricks/app/products/domain"
@@ -194,6 +196,35 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 		SELECT id, user_id, name, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product
 		ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+
+	return scanProducts(rows)
+}
+
+func (r *ProductRepository) List(ctx context.Context, status string, category string) ([]*domain.Product, error) {
+	query := `
+		SELECT id, user_id, name, category, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product`
+
+	conditions := make([]string, 0, 2)
+	args := make([]interface{}, 0, 2)
+	if status != "" {
+		args = append(args, status)
+		conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
+	}
+	if category != "" {
+		args = append(args, category)
+		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
+	}
+
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	query += " ORDER BY created_at"
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

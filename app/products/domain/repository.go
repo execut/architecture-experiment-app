@@ -10,5 +10,6 @@ type ProductRepository interface {
 	ListEvents(ctx context.Context, productID string) ([]Event, error)
 	ListByStatus(ctx context.Context, status string) ([]*Product, error)
 	ListAll(ctx context.Context) ([]*Product, error)
+	List(ctx context.Context, status string, category string) ([]*Product, error)
 	Search(ctx context.Context, query string) ([]*Product, error)
 }
