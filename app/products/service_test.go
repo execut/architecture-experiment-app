@@ -1,0 +1,193 @@
+package products_test
+
+import (
+    "context"
+    "os"
+    "testing"
+
+    "architecture-bricks/app"
+    "architecture-bricks/app/products"
+    "architecture-bricks/contract"
+
+    "github.com/google/uuid"
+    "github.com/stretchr/testify/require"
+)
+
+func testDatabaseURL(t *testing.T) string {
+    t.Helper()
+
+    if value := os.Getenv("TEST_DATABASE_URL"); value != "" {
+        return value
+    }
+
+    return "postgres://postgres@localhost:15433/products?sslmode=disable"
+}
+
+func newTestService(t *testing.T, ctx context.Context) *products.Service {
+    t.Helper()
+
+    service, err := products.NewService(ctx, testDatabaseURL(t))
+    require.NoError(t, err)
+
+    return service
+}
+
+func TestProductLifecycle(t *testing.T) {
+    ctx := context.Background()
+
+    service := newTestService(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Coffee",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("create_duplicate", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Coffee",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+    })
+}
+
+func TestCreateProduct_InvalidProductID(t *testing.T) {
+    ctx := context.Background()
+
+    service := newTestService(t, ctx)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: "not-a-uuid",
+        UserID:    uuid.NewString(),
+        Name:      "Coffee",
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestCreateProduct_InvalidUserID(t *testing.T) {
+    ctx := context.Background()
+
+    service := newTestService(t, ctx)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    "not-a-uuid",
+        Name:      "Coffee",
+    })
+
+    require.ErrorIs(t, err, contract.ErrInvalidUserID)
+}
+
+func TestCreateProduct_NameRequired(t *testing.T) {
+    ctx := context.Background()
+
+    service := newTestService(t, ctx)
+
+    err := service.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: uuid.NewString(),
+        UserID:    uuid.NewString(),
+        Name:      "",
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNameRequired)
+}
+
+func TestNewApplication(t *testing.T) {
+    ctx := context.Background()
+
+    application, err := app.NewApplication(ctx)
+
+    require.NoError(t, err)
+    require.NotNil(t, application)
+}
+
+func TestStubMethods(t *testing.T) {
+    ctx := context.Background()
+
+    service := newTestService(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    require.NoError(t, service.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Tea",
+    }))
+    require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     100,
+    }))
+    require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+        ProductID: productID,
+        UserID:    userID,
+        Quantity:  5,
+    }))
+    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      string(contract.ProductApproveReasonModerator),
+    }))
+    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      "rejection reason text",
+    }))
+    require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{
+        ProductID: productID,
+        UserID:    userID,
+    }))
+    require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+        Reason:      "block reason",
+    }))
+    require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    }))
+
+    _, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+
+    products, err := service.PendingProducts(ctx, contract.PendingProducts{})
+    require.NoError(t, err)
+    require.Nil(t, products)
+
+    products, err = service.RejectedProducts(ctx, contract.RejectedProducts{})
+    require.NoError(t, err)
+    require.Nil(t, products)
+
+    products, err = service.ListProducts(ctx, contract.ListProducts{})
+    require.NoError(t, err)
+    require.Nil(t, products)
+
+    products, err = service.SearchProducts(ctx, contract.SearchProducts{})
+    require.NoError(t, err)
+    require.Nil(t, products)
+
+    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Nil(t, history)
+
+    stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
+    require.NoError(t, err)
+    require.Zero(t, stats)
+}
