@@ -1684,6 +1684,7 @@ func TestApproveProduct(t *testing.T) {
 
         repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
             ID:      productID,
+            UserID:  uuid.NewString(),
             Name:    testProductName,
             Status:  contract.ProductStatusPending,
             Version: 1,
@@ -1698,7 +1699,8 @@ func TestApproveProduct(t *testing.T) {
         require.NoError(t, err)
 
         err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
-            ProductID: productID,
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
         })
 
         require.NoError(t, err)
@@ -1724,6 +1726,34 @@ func TestApproveProduct(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 
+    t.Run("when_approve_own_product_then_err_self_moderation", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        ownUserID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            UserID:  ownUserID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: ownUserID,
+        })
+
+        require.ErrorIs(t, err, contract.ErrSelfModeration)
+    })
+
     t.Run("when_custom_reason_then_reason_saved", func(t *testing.T) {
         t.Parallel()
 
@@ -1734,6 +1764,7 @@ func TestApproveProduct(t *testing.T) {
 
         repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
             ID:      productID,
+            UserID:  uuid.NewString(),
             Name:    testProductName,
             Status:  contract.ProductStatusPending,
             Version: 1,
@@ -1749,8 +1780,9 @@ func TestApproveProduct(t *testing.T) {
         require.NoError(t, err)
 
         err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
-            ProductID: productID,
-            Reason:    customReason,
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+            Reason:      customReason,
         })
 
         require.NoError(t, err)
@@ -1765,6 +1797,7 @@ func TestApproveProduct(t *testing.T) {
 
         repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
             ID:            productID,
+            UserID:        uuid.NewString(),
             Name:          testProductName,
             Status:        contract.ProductStatusApproved,
             ApproveReason: contract.ProductApproveReasonModerator,
@@ -1776,7 +1809,8 @@ func TestApproveProduct(t *testing.T) {
         require.NoError(t, err)
 
         err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
-            ProductID: productID,
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
         })
 
         require.ErrorIs(t, err, contract.ErrProductAlreadyApproved)
@@ -1791,6 +1825,7 @@ func TestApproveProduct(t *testing.T) {
 
         repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
             ID:      productID,
+            UserID:  uuid.NewString(),
             Name:    testProductName,
             Status:  contract.ProductStatusPending,
             Version: 1,
@@ -1801,7 +1836,8 @@ func TestApproveProduct(t *testing.T) {
         require.NoError(t, err)
 
         err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
-            ProductID: productID,
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
         })
 
         require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
