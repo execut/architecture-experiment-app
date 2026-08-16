@@ -40,6 +40,9 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
             return ErrProductQuantityRequired
         }
     }
+    if price.Value() > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
 
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductCreated{
         ID:          p.id,
@@ -72,6 +75,9 @@ func isAutoApprovable(name ProductName) bool {
 }
 
 func (p *Product) Update(name ProductName, category ProductCategory, price ProductPrice, quantity ProductQuantity, description ProductDescription) error {
+    if price.Value() > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
     if p.name == name && p.category == category && p.price == price && p.quantity == quantity && p.description == description {
         return ErrProductNameNotChanged
     }
@@ -142,11 +148,17 @@ func (p *Product) Restore() error {
     return nil
 }
 
-func (p *Product) UpdatePrice(price ProductPrice) {
+func (p *Product) UpdatePrice(price ProductPrice) error {
+    if price.Value() > maxProductPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductPriceChanged{
         ID:    p.id,
         Price: price,
     }))
+
+    return nil
 }
 
 func (p *Product) UpdateQuantity(quantity ProductQuantity) {

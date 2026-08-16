@@ -240,8 +240,9 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("update_price", func(t *testing.T) {
-        product.UpdatePrice(domain.NewProductPrice(2500))
+        err := product.UpdatePrice(domain.NewProductPrice(2500))
 
+        require.NoError(t, err)
         require.Equal(t, uint64(2500), product.Price().Value())
         require.Equal(t, 7, product.Version().Value())
         require.Len(t, product.EventList(), 6)
