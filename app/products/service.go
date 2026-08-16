@@ -857,5 +857,45 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    from, to := params.DateFrom, params.DateTo
+
+    rows, err := s.db.Query(ctx,
+        `SELECT event, COUNT(*) FROM event
+         WHERE event IN ($1, $2, $3)
+           AND ($4 = '' OR created_at >= $4::date)
+           AND ($5 = '' OR created_at <= $5::date + INTERVAL '1 day')
+         GROUP BY event`,
+        contract.EventProductCreated, contract.EventProductApproved, contract.EventProductRejected,
+        from, to,
+    )
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+    defer rows.Close()
+
+    stats := contract.ModerationStats{
+        PeriodStart: from,
+        PeriodEnd:   to,
+    }
+    for rows.Next() {
+        var event string
+        var count int64
+        if err := rows.Scan(&event, &count); err != nil {
+            return contract.ModerationStats{}, err
+        }
+
+        switch contract.ProductEvent(event) {
+        case contract.EventProductCreated:
+            stats.TotalCreated = uint64(count)
+        case contract.EventProductApproved:
+            stats.TotalApproved = uint64(count)
+        case contract.EventProductRejected:
+            stats.TotalRejected = uint64(count)
+        }
+    }
+    if err := rows.Err(); err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    return stats, nil
 }

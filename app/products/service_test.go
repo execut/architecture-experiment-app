@@ -992,6 +992,52 @@ func TestProductLifecycle(t *testing.T) {
         require.Contains(t, products, contract.Product{ID: newProductID, Name: "NewProduct", UserID: userID, Status: contract.ProductStatusPending})
     })
 
+    t.Run("moderation_statistics", func(t *testing.T) {
+        statsApprovedID := uuid.NewString()
+        statsRejectedID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: statsApprovedID, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: statsRejectedID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: statsApprovedID,
+            UserID:    userID,
+            Name:      "StatsApproved",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: statsRejectedID,
+            UserID:    userID,
+            Name:      "StatsRejected",
+        })
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   statsApprovedID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   statsRejectedID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, stats.PeriodStart)
+        require.NotEmpty(t, stats.PeriodEnd)
+        require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+        require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+        require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
@@ -1083,14 +1129,4 @@ func TestNewApplication(t *testing.T) {
 
     require.NoError(t, err)
     require.NotNil(t, application)
-}
-
-func TestStubMethods(t *testing.T) {
-    ctx := context.Background()
-
-    service := newTestService(t, ctx)
-
-    stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
-    require.NoError(t, err)
-    require.Zero(t, stats)
 }
