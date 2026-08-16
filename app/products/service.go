@@ -212,7 +212,18 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, s.mapper.Map(err)
     }
 
-    return mapProductToContract(product), nil
+    result := mapProductToContract(product)
+
+    if params.IncludeTimestamps {
+        createdAt, updatedAt, err := s.repository.LoadTimestamps(ctx, params.ProductID)
+        if err != nil {
+            return contract.Product{}, s.mapper.Map(err)
+        }
+        result.CreatedAt = createdAt
+        result.UpdatedAt = updatedAt
+    }
+
+    return result, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

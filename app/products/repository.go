@@ -36,7 +36,7 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 
     if product.Exists() {
         result, err := tx.Exec(ctx, `
-            UPDATE product SET name = $1, category = $2, description = $3, price = $4, quantity = $5, low_stock_threshold = $6, status = $7, approve_reason = $8, rejection_reason = $9, version = $10
+            UPDATE product SET name = $1, category = $2, description = $3, price = $4, quantity = $5, low_stock_threshold = $6, status = $7, approve_reason = $8, rejection_reason = $9, version = $10, updated_at = NOW()
             WHERE id = $11 AND version = $12`,
             product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.Version(), product.ID(), product.LoadedVersion())
         if err != nil {
@@ -48,8 +48,8 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
         }
     } else {
         _, err = tx.Exec(ctx, `
-            INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, version)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, version, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
             product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), product.Version())
         if err != nil {
             var pgErr *pgconn.PgError
@@ -164,6 +164,21 @@ func eventName(event events.Event) string {
     }
 
     return ""
+}
+
+func (r *Repository) LoadTimestamps(ctx context.Context, id string) (createdAt, updatedAt string, err error) {
+    err = r.pool.QueryRow(ctx, `
+        SELECT created_at::text, COALESCE(updated_at::text, '')
+        FROM product
+        WHERE id = $1`, id).Scan(&createdAt, &updatedAt)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return "", "", domain.ErrProductNotFound
+    }
+    if err != nil {
+        return "", "", err
+    }
+
+    return createdAt, updatedAt, nil
 }
 
 func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error) {

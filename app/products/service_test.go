@@ -52,6 +52,17 @@ func TestProductServiceLifecycle(t *testing.T) {
         }, product)
     })
 
+    t.Run("get_timestamps", func(t *testing.T) {
+        product, err := application.GetProduct(ctx, contract.GetProduct{
+            ProductID:         productID,
+            IncludeTimestamps: true,
+        })
+
+        require.NoError(t, err)
+        require.NotEmpty(t, product.CreatedAt)
+        require.NotEmpty(t, product.UpdatedAt)
+    })
+
     t.Run("update_name", func(t *testing.T) {
         err := application.UpdateProduct(ctx, contract.UpdateProduct{
             ProductID: productID,
