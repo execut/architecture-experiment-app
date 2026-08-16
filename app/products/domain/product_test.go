@@ -539,7 +539,8 @@ func TestProductBlock(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
     require.NoError(t, err)
 
-    product.Block(uuid.NewString(), "")
+    err = product.Block(uuid.NewString(), "")
+    require.NoError(t, err)
 
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
     require.Len(t, product.EventList(), 2)
@@ -554,7 +555,8 @@ func TestProductUnblock(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
     require.NoError(t, err)
 
-    product.Block(uuid.NewString(), "")
+    err = product.Block(uuid.NewString(), "")
+    require.NoError(t, err)
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
 
     product.Unblock(uuid.NewString())
@@ -573,9 +575,29 @@ func TestProductBlockWithReason(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
     require.NoError(t, err)
 
-    product.Block(uuid.NewString(), "Violates policy")
+    err = product.Block(uuid.NewString(), "Violates policy")
+    require.NoError(t, err)
 
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
+    require.Len(t, product.EventList(), 2)
+}
+
+func TestProductBlockDeleted(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
+    require.NoError(t, err)
+
+    err = product.Delete(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Block(uuid.NewString(), "")
+
+    require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
+    require.Equal(t, domain.ProductStatusDeleted, product.Status())
     require.Len(t, product.EventList(), 2)
 }
 

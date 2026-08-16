@@ -182,7 +182,9 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return s.mapper.Map(err)
     }
 
-    product.Block(params.ModeratorID, params.Reason)
+    if err := product.Block(params.ModeratorID, params.Reason); err != nil {
+        return s.mapper.Map(err)
+    }
 
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapper.Map(err)

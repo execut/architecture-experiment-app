@@ -245,9 +245,15 @@ func (p *Product) Restore(userID string) {
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRestored{UserID: userID}))
 }
 
-// Block блокирует товар, временно скрывая его из каталога.
-func (p *Product) Block(moderatorID, reason string) {
+// Block блокирует товар, временно скрывая его из каталога. Нельзя блокировать удалённый товар.
+func (p *Product) Block(moderatorID, reason string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductBlocked{ModeratorID: moderatorID, Reason: reason}))
+
+    return nil
 }
 
 // Unblock разблокирует товар, возвращая его в каталог.
