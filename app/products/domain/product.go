@@ -16,6 +16,7 @@ var (
 	ErrProductNameNotChanged = errors.New("product name has not changed")
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
+	ErrProductAlreadyRejected = errors.New("product already rejected")
 )
 
 const (
@@ -164,6 +165,10 @@ func (p *Product) Approve(moderatorID string) error {
 
 // Reject — отклоняет товар модератором с причиной "Moderator".
 func (p *Product) Reject(moderatorID string) error {
+	if p.status == statusRejected {
+		return ErrProductAlreadyRejected
+	}
+
 	if err := validateID(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
