@@ -934,6 +934,36 @@ func TestProductLifecycle(t *testing.T) {
         require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
     })
 
+    t.Run("list_sort_by_price", func(t *testing.T) {
+        lowPriceID := uuid.NewString()
+        highPriceID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: lowPriceID, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: highPriceID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: lowPriceID,
+            UserID:    userID,
+            Name:      "LowPrice",
+            Price:     100,
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: highPriceID,
+            UserID:    userID,
+            Name:      "HighPrice",
+            Price:     9999,
+        })
+        require.NoError(t, err)
+
+        productsAsc, err := service.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+        require.NoError(t, err)
+        require.Contains(t, productsAsc, contract.Product{ID: lowPriceID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
+        require.Contains(t, productsAsc, contract.Product{ID: highPriceID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

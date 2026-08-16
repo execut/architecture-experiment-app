@@ -760,6 +760,14 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         query += ` WHERE ` + strings.Join(conditions, " AND ")
     }
 
+    if params.SortBy == "price" {
+        order := "ASC"
+        if params.SortOrder == "desc" {
+            order = "DESC"
+        }
+        query += ` ORDER BY price ` + order
+    }
+
     rows, err := s.db.Query(ctx, query, args...)
     if err != nil {
         return nil, err
