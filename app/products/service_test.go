@@ -686,6 +686,35 @@ func TestProductUnblock(t *testing.T) {
     require.Equal(t, contract.ProductStatusPending, product.Status)
 }
 
+func TestSearchProductsByName(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "UniqueSearchName",
+    })
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+    require.NoError(t, err)
+
+    require.Contains(t, products, contract.Product{
+        ID:     productID,
+        Name:   "UniqueSearchName",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+    })
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

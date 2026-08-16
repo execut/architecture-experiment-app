@@ -795,6 +795,10 @@ func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStat
             product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductDeleted{
                 ID: product.ID(),
             }))
+        case domain.ProductStatusBlocked:
+            product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductBlocked{
+                ID: product.ID(),
+            }))
         }
         product.CleanEventList()
 
@@ -807,6 +811,70 @@ func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStat
 
     return products, nil
 }
+func (r *Repository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, category, price, quantity, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        FROM product
+        WHERE name ILIKE '%' || $1 || '%'
+        ORDER BY created_at`,
+        query,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := []*domain.Product{}
+    for rows.Next() {
+        var idStr, name, userID, category, dbStatus, approveReason, rejectionReason string
+        var price, quantity uint64
+        var version int
+        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &version, &dbStatus, &approveReason, &rejectionReason); err != nil {
+            return nil, err
+        }
+
+        product, err := buildProduct(idStr, name, userID, category, price, quantity, version)
+        if err != nil {
+            return nil, err
+        }
+
+        versionVO, err := pkgversion.NewVersion(version)
+        if err != nil {
+            return nil, err
+        }
+
+        switch domain.ProductStatus(dbStatus) {
+        case domain.ProductStatusApproved:
+            product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductApproved{
+                ID:            product.ID(),
+                ApproveReason: domain.ProductApproveReason(approveReason),
+            }))
+        case domain.ProductStatusRejected:
+            product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductRejected{
+                ID:              product.ID(),
+                RejectionReason: domain.ProductRejectionReason(rejectionReason),
+            }))
+        case domain.ProductStatusDeleted:
+            product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductDeleted{
+                ID: product.ID(),
+            }))
+        case domain.ProductStatusBlocked:
+            product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductBlocked{
+                ID: product.ID(),
+            }))
+        }
+        product.CleanEventList()
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
 func buildProduct(idStr, name, userID, category string, price, quantity uint64, version int) (*domain.Product, error) {
     id, err := domain.NewProductID(idStr)
     if err != nil {
