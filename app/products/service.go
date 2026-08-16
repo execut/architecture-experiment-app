@@ -182,7 +182,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return s.mapper.Map(err)
     }
 
-    product.Block(params.ModeratorID)
+    product.Block(params.ModeratorID, params.Reason)
 
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapper.Map(err)
@@ -424,6 +424,7 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
         return contract.ProductHistoryRow{
             Event:       contract.EventProductBlocked,
             ModeratorID: payload.ModeratorID,
+            Reason:      payload.Reason,
         }
     case domain.EventProductUnblocked:
         return contract.ProductHistoryRow{

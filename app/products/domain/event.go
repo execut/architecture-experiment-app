@@ -81,6 +81,7 @@ type EventProductQuantityChanged struct {
 // EventProductBlocked — событие блокировки товара.
 type EventProductBlocked struct {
     ModeratorID string
+    Reason      string
 }
 
 // EventProductUnblocked — событие разблокировки товара.

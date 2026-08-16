@@ -539,7 +539,7 @@ func TestProductBlock(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
     require.NoError(t, err)
 
-    product.Block(uuid.NewString())
+    product.Block(uuid.NewString(), "")
 
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
     require.Len(t, product.EventList(), 2)
@@ -554,7 +554,7 @@ func TestProductUnblock(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
     require.NoError(t, err)
 
-    product.Block(uuid.NewString())
+    product.Block(uuid.NewString(), "")
     require.Equal(t, domain.ProductStatusBlocked, product.Status())
 
     product.Unblock(uuid.NewString())
@@ -562,6 +562,21 @@ func TestProductUnblock(t *testing.T) {
     require.NotEqual(t, domain.ProductStatusBlocked, product.Status())
     require.Equal(t, domain.ProductStatusPending, product.Status())
     require.Len(t, product.EventList(), 3)
+}
+
+func TestProductBlockWithReason(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
+    require.NoError(t, err)
+
+    product.Block(uuid.NewString(), "Violates policy")
+
+    require.Equal(t, domain.ProductStatusBlocked, product.Status())
+    require.Len(t, product.EventList(), 2)
 }
 
 func TestProductExists(t *testing.T) {

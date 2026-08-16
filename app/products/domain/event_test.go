@@ -152,7 +152,7 @@ func TestEventFromStored(t *testing.T) {
     t.Run("when_blocked_event_then_reconstructed", func(t *testing.T) {
         t.Parallel()
 
-        payload, err := json.Marshal(domain.EventProductBlocked{ModeratorID: "mod"})
+        payload, err := json.Marshal(domain.EventProductBlocked{ModeratorID: "mod", Reason: "bad"})
         require.NoError(t, err)
 
         event, err := domain.EventFromStored(domain.EventTypeProductBlocked, 10, payload)
@@ -161,6 +161,7 @@ func TestEventFromStored(t *testing.T) {
         blocked, ok := event.Payload().(domain.EventProductBlocked)
         require.True(t, ok)
         require.Equal(t, "mod", blocked.ModeratorID)
+        require.Equal(t, "bad", blocked.Reason)
     })
 
     t.Run("when_unblocked_event_then_reconstructed", func(t *testing.T) {
