@@ -77,7 +77,9 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return s.mapper.Map(err)
     }
 
-    product.Approve(params.ModeratorID)
+    if err := product.Approve(params.ModeratorID); err != nil {
+        return s.mapper.Map(err)
+    }
 
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapper.Map(err)

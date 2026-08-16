@@ -14,13 +14,14 @@ const (
 )
 
 var (
-    ErrInvalidProductID     = errors.New("invalid product id")
-    ErrInvalidUserID        = errors.New("invalid user id")
-    ErrProductNameRequired  = errors.New("product name is required")
-    ErrProductAlreadyExists = errors.New("product already exists")
-    ErrProductNotFound      = errors.New("product not found")
-    ErrProductNameNotChanged = errors.New("product name has not changed")
-    ErrProductAlreadyChanged = errors.New("product already changed by other request")
+    ErrInvalidProductID       = errors.New("invalid product id")
+    ErrInvalidUserID          = errors.New("invalid user id")
+    ErrProductNameRequired    = errors.New("product name is required")
+    ErrProductAlreadyExists   = errors.New("product already exists")
+    ErrProductNotFound        = errors.New("product not found")
+    ErrProductNameNotChanged  = errors.New("product name has not changed")
+    ErrProductAlreadyChanged  = errors.New("product already changed by other request")
+    ErrProductAlreadyApproved = errors.New("product already approved")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -102,9 +103,15 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
-// Approve одобряет товар модератором.
-func (p *Product) Approve(moderatorID string) {
+// Approve одобряет товар модератором. Повторное одобрение уже одобренного товара запрещено.
+func (p *Product) Approve(moderatorID string) error {
+    if p.status == ProductStatusApproved {
+        return ErrProductAlreadyApproved
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{ModeratorID: moderatorID, Name: p.name}))
+
+    return nil
 }
 
 // Reject отклоняет товар модератором.
