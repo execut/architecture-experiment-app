@@ -363,3 +363,62 @@ func TestPendingProducts(t *testing.T) {
         ApproveReason: contract.ProductApproveReasonModerator,
     })
 }
+
+func TestRejectedProducts(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    rejectedProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{rejectedProductID, approvedProductID} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: rejectedProductID,
+        UserID:    userID,
+        Name:      "RejectedList",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: approvedProductID,
+        UserID:    userID,
+        Name:      "ApprovedList",
+    })
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   rejectedProductID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   approvedProductID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.NoError(t, err)
+
+    products, err := application.RejectedProducts(ctx, contract.RejectedProducts{})
+    require.NoError(t, err)
+
+    require.Contains(t, products, contract.Product{
+        ID:              rejectedProductID,
+        Name:            "RejectedList",
+        UserID:          userID,
+        Status:          contract.ProductStatusRejected,
+        RejectionReason: contract.ProductRejectionReasonModerator,
+    })
+    require.NotContains(t, products, contract.Product{
+        ID:            approvedProductID,
+        Name:          "ApprovedList",
+        UserID:        userID,
+        Status:        contract.ProductStatusApproved,
+        ApproveReason: contract.ProductApproveReasonModerator,
+    })
+}
