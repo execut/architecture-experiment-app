@@ -164,8 +164,17 @@ func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
 }
 
-func validateProductName(name string) error {
-    if utf8.RuneCountInString(name) > 200 {
+const maxProductPrice = uint64(10_000_000)
+
+func validateProductPrice(price uint64) error {
+    if price > maxProductPrice {
+        return contract.ErrProductPriceExceeded
+    }
+
+    return nil
+}
+
+func validateProductName(name string) error {    if utf8.RuneCountInString(name) > 200 {
         return contract.ErrProductNameTooLong
     }
 
@@ -256,6 +265,10 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
+    if err := validateProductPrice(params.Price); err != nil {
+        return err
+    }
+
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
     events := []Event{newCreatedEvent(params.ProductID, name)}
@@ -308,6 +321,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
 
     if params.NewPrice != nil {
+        if err := validateProductPrice(*params.NewPrice); err != nil {
+            return err
+        }
+
         product.Price = *params.NewPrice
     }
 
@@ -337,6 +354,10 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    if err := validateProductPrice(params.Price); err != nil {
+        return err
+    }
+
     product, err := s.productRepository.Get(ctx, params.ProductID)
     if err != nil {
         return err

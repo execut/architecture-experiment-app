@@ -182,6 +182,26 @@ func TestCreateProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("when_price_exceeds_max_then_err_product_price_exceeded", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Name:      "TooExpensive",
+            Price:     10_000_001,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
+
     t.Run("when_invalid_product_id_then_err_invalid_product_id", func(t *testing.T) {
         t.Parallel()
 
@@ -806,6 +826,25 @@ func TestListProducts(t *testing.T) {
 
 func TestUpdateProductPrice(t *testing.T) {
     t.Parallel()
+
+    t.Run("when_price_exceeds_max_then_err_product_price_exceeded", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Get(gomock.Any(), gomock.Any()).Times(0)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
+            ProductID: uuid.NewString(),
+            Price:     10_000_001,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
 
     t.Run("when_update_price_then_price_updated", func(t *testing.T) {
         t.Parallel()

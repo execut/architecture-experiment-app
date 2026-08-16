@@ -1063,6 +1063,34 @@ func TestUpdateProductExtendedIntegration(t *testing.T) {
     require.Equal(t, uint64(2500), product.Price)
 }
 
+func TestUpdateProductPriceExceededIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "PriceCap",
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     10_000_001,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 
