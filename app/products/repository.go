@@ -231,15 +231,17 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
+	sortColumn := "created_at"
 	if sortBy == "price" {
-		order := "ASC"
-		if strings.EqualFold(sortOrder, "desc") {
-			order = "DESC"
-		}
-		query += " ORDER BY price " + order
-	} else {
-		query += " ORDER BY created_at"
+		sortColumn = "price"
 	}
+
+	order := "ASC"
+	if strings.EqualFold(sortOrder, "desc") {
+		order = "DESC"
+	}
+
+	query += " ORDER BY " + sortColumn + " " + order
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
