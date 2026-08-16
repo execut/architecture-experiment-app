@@ -286,7 +286,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     approveReason := contract.ProductApproveReason("")
     events := []Event{newCreatedEvent(params.ProductID, name)}
 
-    if name == "Кот" || name == "Собака" {
+    if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
         status = contract.ProductStatusApproved
         approveReason = contract.ProductApproveReasonAuto
         events = append(events, newAutoApprovedEvent(params.ProductID, name))

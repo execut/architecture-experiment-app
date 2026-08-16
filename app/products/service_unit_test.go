@@ -1665,6 +1665,61 @@ func TestCreateProductValidateName(t *testing.T) {
 
         require.NoError(t, err)
     })
+    t.Run("when_cat_with_high_price_then_not_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductStatusPending, p.Status)
+                require.Empty(t, p.ApproveReason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Кот",
+            Price:     6000,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_cat_with_price_5000_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductStatusApproved, p.Status)
+                require.Equal(t, contract.ProductApproveReasonAuto, p.ApproveReason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "Кот",
+            Price:     5000,
+        })
+
+        require.NoError(t, err)
+    })
 }
 
 func TestGetProduct(t *testing.T) {

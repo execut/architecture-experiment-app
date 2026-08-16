@@ -1442,6 +1442,33 @@ func TestCreateProductIdempotencyIntegration(t *testing.T) {
     require.Equal(t, "Idempotent", product.Name)
 }
 
+func TestAutoApprovePriceLimitIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    userID := uuid.NewString()
+    highPriceID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, highPriceID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: highPriceID,
+        UserID:    userID,
+        Name:      "Кот",
+        Price:     6000,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: highPriceID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusPending, product.Status)
+    require.Empty(t, product.ApproveReason)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 
