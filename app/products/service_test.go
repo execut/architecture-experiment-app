@@ -803,3 +803,30 @@ func TestSearchProducts_when_search_in_description_then_matching_returned(t *tes
 	require.Len(t, products, 1)
 	require.Equal(t, pid, products[0].ID)
 }
+
+func TestSearchProducts_when_case_insensitive_then_matching_returned(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, pid)
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "CaseSensitive"})
+	require.NoError(t, err)
+
+	products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "casesensitive"})
+	require.NoError(t, err)
+
+	require.Len(t, products, 1)
+	require.Equal(t, pid, products[0].ID)
+}

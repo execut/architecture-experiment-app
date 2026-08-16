@@ -283,7 +283,7 @@ func (r *ProductRepository) Search(ctx context.Context, query string, searchIn s
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product
-		WHERE `+where+`
+		WHERE `+where+` AND status <> 'deleted'
 		ORDER BY created_at`, query)
 	if err != nil {
 		return nil, err
