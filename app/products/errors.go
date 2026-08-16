@@ -40,6 +40,8 @@ func (m Mapper) Map(err error) error {
         return contract.ErrProductNameTooLong
     case errors.Is(err, domain.ErrProductPriceExceeded):
         return contract.ErrProductPriceExceeded
+    case errors.Is(err, domain.ErrSelfModeration):
+        return contract.ErrSelfModeration
     default:
         return err
     }

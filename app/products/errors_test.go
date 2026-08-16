@@ -128,6 +128,14 @@ func TestMapper(t *testing.T) {
         require.ErrorIs(t, mapped, contract.ErrProductPriceExceeded)
     })
 
+    t.Run("when_self_moderation_then_mapped", func(t *testing.T) {
+        t.Parallel()
+
+        mapped := mapper.Map(domain.ErrSelfModeration)
+
+        require.ErrorIs(t, mapped, contract.ErrSelfModeration)
+    })
+
     t.Run("when_unknown_error_then_returned_as_is", func(t *testing.T) {
         t.Parallel()
 

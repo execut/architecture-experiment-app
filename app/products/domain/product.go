@@ -32,6 +32,7 @@ var (
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
+    ErrSelfModeration         = errors.New("cannot moderate own product")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -190,6 +191,10 @@ func normalizeName(name string) string {
 func (p *Product) Approve(moderatorID, reason string) error {
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
+    }
+
+    if moderatorID == p.userID {
+        return ErrSelfModeration
     }
 
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{

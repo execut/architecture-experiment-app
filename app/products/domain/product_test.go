@@ -325,6 +325,24 @@ func TestProductApproveCustomReason(t *testing.T) {
     require.Equal(t, domain.ProductApproveReason("All looks good"), product.ApproveReason())
 }
 
+func TestProductApproveOwnProduct(t *testing.T) {
+    t.Parallel()
+
+    ownerID := uuid.NewString()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(ownerID, "Coffee", "", "", 0, 0, 0, false)
+    require.NoError(t, err)
+
+    err = product.Approve(ownerID, "")
+
+    require.ErrorIs(t, err, domain.ErrSelfModeration)
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+    require.Len(t, product.EventList(), 1)
+}
+
 func TestProductReject(t *testing.T) {
     t.Parallel()
 
