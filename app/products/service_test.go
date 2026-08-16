@@ -149,9 +149,7 @@ func TestProductStubMethodsSmoke(t *testing.T) {
         ProductID: productID, ModeratorID: userID,
     }))
 
-    _, err := application.PendingProducts(ctx, contract.PendingProducts{})
-    require.NoError(t, err)
-    _, err = application.RejectedProducts(ctx, contract.RejectedProducts{})
+    _, err := application.RejectedProducts(ctx, contract.RejectedProducts{})
     require.NoError(t, err)
     _, err = application.ListProducts(ctx, contract.ListProducts{})
     require.NoError(t, err)
@@ -159,4 +157,36 @@ func TestProductStubMethodsSmoke(t *testing.T) {
     require.NoError(t, err)
     _, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)
+}
+
+// TestProductPendingProducts — интеграционный тест фильтрации товаров, ожидающих модерации.
+func TestProductPendingProducts(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pendingID := uuid.NewString()
+    approvedID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProducts(t, ctx, databaseURL, []string{pendingID, approvedID})
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingID, UserID: userID, Name: "Coffee"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "Tea"})
+    require.NoError(t, err)
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    products, err := application.PendingProducts(ctx, contract.PendingProducts{})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: pendingID, Name: "Coffee", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Tea", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
 }

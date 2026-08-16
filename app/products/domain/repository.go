@@ -17,4 +17,5 @@ type ProductRepository interface {
     Save(ctx context.Context, product *Product) error
     Load(ctx context.Context, id string) (*Product, error)
     LoadHistory(ctx context.Context, id string) ([]HistoryRecord, error)
+    ListPending(ctx context.Context) ([]*Product, error)
 }

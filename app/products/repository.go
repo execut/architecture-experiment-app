@@ -147,6 +147,41 @@ func eventName(event events.Event) string {
     return ""
 }
 
+func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id
+        FROM product
+        WHERE status = 'pending'
+        ORDER BY created_at ASC`)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var ids []string
+    for rows.Next() {
+        var id string
+        if err := rows.Scan(&id); err != nil {
+            return nil, err
+        }
+        ids = append(ids, id)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    products := make([]*domain.Product, 0, len(ids))
+    for _, id := range ids {
+        product, err := r.Load(ctx, id)
+        if err != nil {
+            return nil, err
+        }
+        products = append(products, product)
+    }
+
+    return products, nil
+}
+
 func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, event, payload
