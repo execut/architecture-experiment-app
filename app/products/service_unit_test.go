@@ -405,7 +405,7 @@ func TestRestoreProduct(t *testing.T) {
         }, nil)
         repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
             func(_ context.Context, p products.Product, _ []products.Event) error {
-                require.NotEqual(t, contract.ProductStatusDeleted, p.Status)
+                require.Equal(t, contract.ProductStatusPending, p.Status)
                 return nil
             },
         )
