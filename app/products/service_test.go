@@ -1451,6 +1451,41 @@ func TestProductLifecycle(t *testing.T) {
         require.Error(t, err)
     })
 
+    t.Run("stats_by_moderator", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "StatsByMod",
+        })
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   pid,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, stats.ByModerator)
+        found := false
+        for _, m := range stats.ByModerator {
+            if m.ModeratorID == moderatorID {
+                require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+                found = true
+            }
+        }
+        require.True(t, found)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
