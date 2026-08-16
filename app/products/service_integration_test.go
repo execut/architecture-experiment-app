@@ -618,6 +618,41 @@ func TestPriceChangeHistory(t *testing.T) {
     })
 }
 
+func TestQuantityChangeHistory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "QuantityHistory",
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+        ProductID: productID,
+        UserID:    userID,
+        Quantity:  75,
+    })
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{
+        Event:    contract.EventProductQuantityChanged,
+        Quantity: 75,
+    })
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 
