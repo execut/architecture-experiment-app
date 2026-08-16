@@ -56,6 +56,18 @@ func TestProductLifecycle(t *testing.T) {
 
         require.NoError(t, err)
     })
+
+    t.Run("get", func(t *testing.T) {
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   testhelper.TestProductName,
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
 }
 
 func TestProductCreateAlreadyExists(t *testing.T) {
@@ -83,4 +95,15 @@ func TestProductCreateAlreadyExists(t *testing.T) {
     })
 
     require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
+}
+
+func TestProductGetNotFound(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+
+    _, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
 }

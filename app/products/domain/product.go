@@ -11,6 +11,7 @@ type Product struct {
     id      ProductID
     userID  UserID
     name    ProductName
+    status  ProductStatus
     version pkgversion.Version
     events  []pkgdomain.Event
 }
@@ -18,6 +19,7 @@ type Product struct {
 func NewProduct(id ProductID) *Product {
     return &Product{
         id:      id,
+        status:  ProductStatusPending,
         version: pkgversion.NewInitialVersion(),
         events:  []pkgdomain.Event{},
     }
@@ -64,4 +66,8 @@ func (p *Product) Name() ProductName {
 
 func (p *Product) Version() pkgversion.Version {
     return p.version
+}
+
+func (p *Product) Status() ProductStatus {
+    return p.status
 }

@@ -5,8 +5,11 @@ import (
     "errors"
 
     "architecture-bricks/app/products/domain"
+    pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
+    pkgversion "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 
     "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -72,6 +75,49 @@ func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreate
     }
 
     return tx.Commit(ctx)
+}
+
+func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Product, error) {
+    var name, userID string
+    var version int
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT name, user_id, version
+        FROM product
+        WHERE id = $1`,
+        id.Value(),
+    ).Scan(&name, &userID, &version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return nil, domain.ErrProductNotFound
+    }
+    if err != nil {
+        return nil, err
+    }
+
+    versionVO, err := pkgversion.NewVersion(version)
+    if err != nil {
+        return nil, err
+    }
+
+    userIDVO, err := domain.NewUserID(userID)
+    if err != nil {
+        return nil, err
+    }
+
+    nameVO, err := domain.NewProductName(name)
+    if err != nil {
+        return nil, err
+    }
+
+    product := domain.NewProduct(id)
+    product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductCreated{
+        ID:     id,
+        UserID: userIDVO,
+        Name:   nameVO,
+    }))
+    product.CleanEventList()
+
+    return product, nil
 }
 
 func isAlreadyExists(err error) bool {
