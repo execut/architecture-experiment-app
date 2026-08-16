@@ -48,7 +48,32 @@ func TestCreateProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
-    t.Run("when_category_specified_then_category_saved", func(t *testing.T) {
+    t.Run("when_delete_blocked_product_then_err_product_blocked", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusBlocked,
+            Version: 2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: productID,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductBlocked)
+    })
+
+    t.Run("when_product_not_found_then_err_product_not_found", func(t *testing.T) {
         t.Parallel()
 
         ctrl := gomock.NewController(t)

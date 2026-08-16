@@ -464,6 +464,10 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyDeleted
     }
 
+    if product.Status == contract.ProductStatusBlocked {
+        return contract.ErrProductBlocked
+    }
+
     product.Status = contract.ProductStatusDeleted
 
     err = s.productRepository.Update(ctx, product, []Event{newDeletedEvent(product.ID, product.Name, params.Reason)})
