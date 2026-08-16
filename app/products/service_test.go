@@ -856,6 +856,24 @@ func TestProductLifecycle(t *testing.T) {
         require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
     })
 
+    t.Run("search_by_name", func(t *testing.T) {
+        searchProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: searchProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: searchProductID,
+            UserID:    userID,
+            Name:      "UniqueSearchName",
+        })
+        require.NoError(t, err)
+
+        products, err := service.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: searchProductID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
@@ -953,10 +971,6 @@ func TestStubMethods(t *testing.T) {
     ctx := context.Background()
 
     service := newTestService(t, ctx)
-
-    products, err := service.SearchProducts(ctx, contract.SearchProducts{})
-    require.NoError(t, err)
-    require.Nil(t, products)
 
     stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)

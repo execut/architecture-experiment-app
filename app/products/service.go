@@ -762,7 +762,21 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    rows, err := s.db.Query(ctx,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE name ILIKE $1`,
+        "%"+params.Query+"%",
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products, err := s.scanProducts(rows)
+    if err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
