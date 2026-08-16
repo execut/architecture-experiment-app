@@ -181,12 +181,24 @@ func (r *Repository) LoadTimestamps(ctx context.Context, id string) (createdAt, 
     return createdAt, updatedAt, nil
 }
 
-func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *Repository) ListPending(ctx context.Context, page, limit uint64) ([]*domain.Product, error) {
+    query := `
         SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, version
         FROM product
         WHERE status = 'pending'
-        ORDER BY created_at ASC`)
+        ORDER BY created_at ASC`
+    var args []interface{}
+
+    if limit > 0 {
+        args = append(args, limit)
+        query += fmt.Sprintf(" LIMIT $%d", len(args))
+        if page > 1 {
+            args = append(args, (page-1)*limit)
+            query += fmt.Sprintf(" OFFSET $%d", len(args))
+        }
+    }
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }

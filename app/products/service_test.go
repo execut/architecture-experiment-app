@@ -249,6 +249,35 @@ func TestProductPendingProducts(t *testing.T) {
     require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Tea", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
 }
 
+// TestProductPendingProductsPagination — интеграционный тест пагинации ожидающих товаров.
+func TestProductPendingProductsPagination(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProducts(t, ctx, databaseURL, []string{pid1, pid2})
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid1, UserID: userID, Name: "A"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid2, UserID: userID, Name: "B"})
+    require.NoError(t, err)
+
+    products, err := application.PendingProducts(ctx, contract.PendingProducts{Page: 1, Limit: 1})
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+}
+
 // TestProductRejectedProducts — интеграционный тест фильтрации отклонённых товаров.
 func TestProductRejectedProducts(t *testing.T) {
     t.Parallel()
