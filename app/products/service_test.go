@@ -1282,6 +1282,36 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, pid, products[0].ID)
     })
 
+    t.Run("search_case_insensitive", func(t *testing.T) {
+        pid1 := uuid.NewString()
+        pid2 := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid1, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid2, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid1,
+            UserID:    userID,
+            Name:      "CaseSensitive",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid2,
+            UserID:    userID,
+            Name:      "OtherProduct",
+        })
+        require.NoError(t, err)
+
+        products, err := service.SearchProducts(ctx, contract.SearchProducts{
+            Query: "casesensitive",
+        })
+        require.NoError(t, err)
+        require.Len(t, products, 1)
+        require.Contains(t, products[0].ID, pid1)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
