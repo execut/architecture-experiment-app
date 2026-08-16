@@ -370,6 +370,49 @@ func TestPendingProducts_when_returns_only_pending(t *testing.T) {
 	require.NotContains(t, products, contract.Product{ID: rejectedID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
 }
 
+func TestRejectedProducts_when_returns_only_rejected(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	rejectedID := uuid.NewString()
+	approvedID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = ANY($1::uuid[])`,
+			[]string{rejectedID, approvedID})
+		pool.Close()
+	})
+
+	for _, p := range []struct {
+		id   string
+		name string
+	}{
+		{rejectedID, "RejectedList"},
+		{approvedID, "ApprovedList"},
+	} {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: p.id, UserID: userID, Name: p.name})
+		require.NoError(t, err)
+	}
+
+	err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: uuid.NewString()})
+	require.NoError(t, err)
+
+	err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+	require.NoError(t, err)
+
+	products, err := application.RejectedProducts(ctx, contract.RejectedProducts{})
+	require.NoError(t, err)
+
+	require.Contains(t, products, contract.Product{ID: rejectedID, Name: "RejectedList", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+	require.NotContains(t, products, contract.Product{ID: approvedID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+}
+
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
 func TestStubMethods(t *testing.T) {
 	ctx := context.Background()
@@ -384,9 +427,6 @@ func TestStubMethods(t *testing.T) {
 	require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID}))
 	require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
 	require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
-
-	_, err = application.RejectedProducts(ctx, contract.RejectedProducts{})
-	require.NoError(t, err)
 
 	_, err = application.ListProducts(ctx, contract.ListProducts{})
 	require.NoError(t, err)

@@ -8,5 +8,5 @@ type ProductRepository interface {
 	Get(ctx context.Context, id string) (*Product, error)
 	Update(ctx context.Context, product *Product, events []Event) error
 	ListEvents(ctx context.Context, productID string) ([]Event, error)
-	ListPending(ctx context.Context) ([]*Product, error)
+	ListByStatus(ctx context.Context, status string) ([]*Product, error)
 }

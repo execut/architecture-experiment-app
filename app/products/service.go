@@ -167,7 +167,15 @@ func mapProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	products, err := s.productRepository.ListPending(ctx)
+	return s.listByStatus(ctx, "pending")
+}
+
+func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
+	return s.listByStatus(ctx, "rejected")
+}
+
+func (s *Service) listByStatus(ctx context.Context, status string) ([]contract.Product, error) {
+	products, err := s.productRepository.ListByStatus(ctx, status)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}
@@ -180,9 +188,6 @@ func (s *Service) PendingProducts(ctx context.Context, params contract.PendingPr
 	return rows, nil
 }
 
-func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
-}
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
     return nil, nil

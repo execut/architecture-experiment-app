@@ -169,12 +169,12 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 	return events, rows.Err()
 }
 
-func (r *ProductRepository) ListPending(ctx context.Context) ([]*domain.Product, error) {
+func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, user_id, name, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product
-		WHERE status = 'pending'
-		ORDER BY created_at`)
+		WHERE status = $1
+		ORDER BY created_at`, status)
 	if err != nil {
 		return nil, err
 	}
