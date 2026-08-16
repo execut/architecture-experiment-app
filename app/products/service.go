@@ -77,8 +77,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     createdAt := time.Now()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9)`,
-        params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9, $10)`,
+        params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description,
     )
     if err != nil {
         var pgErr *pgconn.PgError
@@ -667,9 +667,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var approveReason *string
     var rejectionReason *string
     err := s.db.QueryRow(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }

@@ -1061,6 +1061,26 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNameTooLong)
     })
 
+    t.Run("create_with_description", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+        desc := "Freshly brewed coffee beans"
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   pid,
+            UserID:      userID,
+            Name:        "Described",
+            Description: desc,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, desc, product.Description)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
