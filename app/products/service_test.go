@@ -1535,6 +1535,26 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, "Idempotent", product.Name)
     })
 
+    t.Run("auto_approve_price_limit", func(t *testing.T) {
+        highPriceID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: highPriceID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: highPriceID,
+            UserID:    userID,
+            Name:      "Кот",
+            Price:     6000,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: highPriceID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

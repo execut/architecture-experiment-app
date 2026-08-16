@@ -58,7 +58,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         }
     }
 
-    autoApprove := params.Name == "Кот" || params.Name == "Собака"
+    autoApprove := (params.Name == "Кот" || params.Name == "Собака") && params.Price <= 5000
 
     status := contract.ProductStatusPending
     approveReason := ""
