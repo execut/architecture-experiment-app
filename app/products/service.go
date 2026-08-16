@@ -179,6 +179,11 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     product.Name = params.Name
 
+    if product.Status == contract.ProductStatusApproved {
+        product.Status = contract.ProductStatusPending
+        product.ApproveReason = contract.ProductApproveReason("")
+    }
+
     err = s.productRepository.Update(ctx, product, []Event{newUpdatedEvent(product.ID, product.Name)})
     if err != nil {
         return err

@@ -70,7 +70,7 @@ func (r *productRepository) Create(ctx context.Context, product Product, events 
 }
 
 func insertEvents(ctx context.Context, tx pgx.Tx, events []Event) error {
-    for _, event := range events {
+    for i, event := range events {
         payload, err := json.Marshal(eventPayload{
             ModeratorID:     event.ModeratorID,
             Name:            event.Name,
@@ -86,9 +86,9 @@ func insertEvents(ctx context.Context, tx pgx.Tx, events []Event) error {
         }
 
         _, err = tx.Exec(ctx, `
-            INSERT INTO event (id, entry_id, event, payload)
-            VALUES ($1, $2, $3, $4)`,
-            event.ID, event.EntryID, event.Event, payload)
+            INSERT INTO event (id, entry_id, event, payload, created_at)
+            VALUES ($1, $2, $3, $4, NOW() + ($5 * interval '1 microsecond'))`,
+            event.ID, event.EntryID, event.Event, payload, i)
         if err != nil {
             return err
         }
