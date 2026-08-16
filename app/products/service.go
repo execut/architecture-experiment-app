@@ -182,7 +182,20 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
-    return nil
+	product, err := s.productRepository.Get(ctx, params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := product.Unblock(params.ModeratorID); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := s.productRepository.Update(ctx, product, product.EventList()); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	return nil
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {

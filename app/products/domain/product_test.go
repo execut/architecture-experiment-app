@@ -259,6 +259,33 @@ func TestBlock_when_invalid_moderator_id_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
 
+func TestUnblock_then_status_pending(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0)
+	require.NoError(t, err)
+	require.NoError(t, product.Block(uuid.NewString()))
+
+	err = product.Unblock(uuid.NewString())
+
+	require.NoError(t, err)
+	require.Equal(t, "pending", product.Status())
+	require.Equal(t, 3, product.Version())
+	require.Len(t, product.EventList(), 3)
+	require.Equal(t, "product_unblocked", product.EventList()[2].Type)
+}
+
+func TestUnblock_when_invalid_moderator_id_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0)
+	require.NoError(t, err)
+
+	err = product.Unblock("not-a-uuid")
+
+	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}
+
 func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
 	t.Parallel()
 

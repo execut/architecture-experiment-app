@@ -204,6 +204,19 @@ func (p *Product) Block(moderatorID string) error {
 	return nil
 }
 
+// Unblock — разблокирует товар, возвращая его в статус ожидания модерации.
+func (p *Product) Unblock(moderatorID string) error {
+	if err := validateID(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.status = statusPending
+	p.version++
+	p.recordEvent(Event{Type: EventProductUnblocked, Name: p.name})
+
+	return nil
+}
+
 func (p *Product) Version() int {
 	return p.version
 }
