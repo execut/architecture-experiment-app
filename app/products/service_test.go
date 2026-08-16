@@ -715,6 +715,7 @@ func TestModerationStatistics_then_counts_returned(t *testing.T) {
 	require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
 	require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
 	require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+	require.NotEmpty(t, stats.ByModerator)
 }
 
 func TestPendingProducts_when_paginated_then_limit_applied(t *testing.T) {

@@ -315,7 +315,32 @@ func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom time.T
 		return domain.ModerationStats{}, err
 	}
 
-	return stats, nil
+	rows, err := r.pool.Query(ctx, `
+		SELECT payload->>'ModeratorID' AS moderator,
+			COUNT(*) FILTER (WHERE event = 'product_approved'),
+			COUNT(*) FILTER (WHERE event = 'product_rejected')
+		FROM event
+		WHERE created_at >= $1 AND created_at <= $2
+			AND (event = 'product_approved' OR event = 'product_rejected')
+			AND payload->>'ModeratorID' IS NOT NULL
+		GROUP BY moderator`,
+		dateFrom, dateTo,
+	)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var ms domain.ModeratorStat
+		if err := rows.Scan(&ms.ModeratorID, &ms.TotalApproved, &ms.TotalRejected); err != nil {
+			return domain.ModerationStats{}, err
+		}
+
+		stats.ByModerator = append(stats.ByModerator, ms)
+	}
+
+	return stats, rows.Err()
 }
 
 func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
