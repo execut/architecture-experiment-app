@@ -100,6 +100,21 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, testUpdatedPrice, product.Price)
     })
 
+    t.Run("update_quantity", func(t *testing.T) {
+        err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  testUpdatedQuantity,
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, testUpdatedQuantity, product.Quantity)
+    })
+
     t.Run("approve", func(t *testing.T) {
         err := application.ApproveProduct(ctx, contract.ApproveProduct{
             ProductID:   productID,
@@ -134,7 +149,7 @@ func TestProductLifecycle(t *testing.T) {
         rows, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
 
         require.NoError(t, err)
-        require.Len(t, rows, 5)
+        require.Len(t, rows, 6)
         for i := range rows {
             require.NotEmpty(t, rows[i].ID)
             rows[i].ID = ""
@@ -152,6 +167,11 @@ func TestProductLifecycle(t *testing.T) {
                 Event: contract.EventProductPriceChanged,
                 Name:  testUpdatedName,
                 Price: testUpdatedPrice,
+            },
+            {
+                Event:    contract.EventProductQuantityChanged,
+                Name:     testUpdatedName,
+                Quantity: testUpdatedQuantity,
             },
             {
                 Event:         contract.EventProductApproved,
@@ -241,6 +261,25 @@ func TestUpdateProductPriceNotFound(t *testing.T) {
     err := application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
         ProductID: productID,
         Price:     2500,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestUpdateProductQuantityNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+        ProductID: productID,
+        Quantity:  50,
     })
 
     require.ErrorIs(t, err, contract.ErrProductNotFound)

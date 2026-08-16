@@ -711,6 +711,90 @@ func TestUpdateProductPrice(t *testing.T) {
     })
 }
 
+func TestUpdateProductQuantity(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_update_quantity_then_quantity_updated", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        newQuantity := uint64(50)
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:       productID,
+            Name:     testProductName,
+            Status:   contract.ProductStatusPending,
+            Quantity: testQuantity,
+            Version:  1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, newQuantity, p.Quantity)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+            ProductID: productID,
+            Quantity:  newQuantity,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_product_not_found_then_err_product_not_found", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{}, contract.ErrProductNotFound)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+            ProductID: productID,
+            Quantity:  50,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_update_conflict_then_err_product_already_changed", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProductQuantity(context.Background(), contract.UpdateProductQuantity{
+            ProductID: productID,
+            Quantity:  50,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
+    })
+}
+
 func TestGetProduct(t *testing.T) {
     t.Parallel()
 

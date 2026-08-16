@@ -118,6 +118,16 @@ func newPriceChangedEvent(entryID string, name string, price uint64) Event {
     }
 }
 
+func newQuantityChangedEvent(entryID string, name string, quantity uint64) Event {
+    return Event{
+        ID:       uuid.NewString(),
+        EntryID:  entryID,
+        Event:    contract.EventProductQuantityChanged,
+        Name:     name,
+        Quantity: quantity,
+    }
+}
+
 // ProductRepository инкапсулирует работу с хранилищем товаров.
 type ProductRepository interface {
     Create(ctx context.Context, product Product, events []Event) error
@@ -268,6 +278,18 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 }
 
 func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.UpdateProductQuantity) error {
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    product.Quantity = params.Quantity
+
+    err = s.productRepository.Update(ctx, product, []Event{newQuantityChangedEvent(product.ID, product.Name, params.Quantity)})
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
