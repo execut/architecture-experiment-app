@@ -1,6 +1,8 @@
 package domain
 
 import (
+    "math"
+
     pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
     pkgversion "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
 )
@@ -164,11 +166,21 @@ func (p *Product) UpdatePrice(price ProductPrice) error {
     }
 
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductPriceChanged{
-        ID:    p.id,
-        Price: price,
+        ID:              p.id,
+        Price:           price,
+        ResetModeration: p.isPriceJump(price),
     }))
 
     return nil
+}
+
+func (p *Product) isPriceJump(newPrice ProductPrice) bool {
+    if p.price.Value() == 0 {
+        return false
+    }
+
+    change := math.Abs(float64(newPrice.Value()) - float64(p.price.Value()))
+    return change/float64(p.price.Value()) > 0.30
 }
 
 func (p *Product) UpdateQuantity(quantity ProductQuantity) {
@@ -239,6 +251,11 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.version = event.Version()
     case ProductPriceChanged:
         p.price = pl.Price
+        if pl.ResetModeration {
+            p.status = ProductStatusPending
+            p.approveReason = ""
+            p.rejectionReason = ""
+        }
         p.version = event.Version()
     case ProductQuantityChanged:
         p.quantity = pl.Quantity

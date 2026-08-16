@@ -312,12 +312,22 @@ func (r *Repository) savePriceChanged(ctx context.Context, event domain.ProductP
     }
     defer func() { _ = tx.Rollback(ctx) }()
 
-    tag, err := tx.Exec(ctx, `
-        UPDATE product
-        SET version = version + 1, price = $1
-        WHERE id = $2 AND version = $3`,
-        event.Price.Value(), event.ID.Value(), version-1,
-    )
+    var tag pgconn.CommandTag
+    if event.ResetModeration {
+        tag, err = tx.Exec(ctx, `
+            UPDATE product
+            SET version = version + 1, price = $1, status = 'pending', approve_reason = NULL, rejection_reason = NULL
+            WHERE id = $2 AND version = $3`,
+            event.Price.Value(), event.ID.Value(), version-1,
+        )
+    } else {
+        tag, err = tx.Exec(ctx, `
+            UPDATE product
+            SET version = version + 1, price = $1
+            WHERE id = $2 AND version = $3`,
+            event.Price.Value(), event.ID.Value(), version-1,
+        )
+    }
     if err != nil {
         return err
     }

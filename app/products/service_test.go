@@ -1460,6 +1460,44 @@ func TestProductRejectAgainShortReason(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
 }
 
+func TestProductPriceJumpModeration(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "PriceJumpUp",
+        Price:     1000,
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     1310,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusPending, product.Status)
+    require.Empty(t, product.ApproveReason)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

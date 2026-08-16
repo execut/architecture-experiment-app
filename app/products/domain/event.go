@@ -66,8 +66,9 @@ type ProductRestored struct {
 }
 
 type ProductPriceChanged struct {
-    ID    ProductID
-    Price ProductPrice
+    ID              ProductID
+    Price           ProductPrice
+    ResetModeration bool
 }
 
 type ProductQuantityChanged struct {
