@@ -235,6 +235,38 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, historyBefore, historyAfter)
     })
 
+    t.Run("update_approved_returns_to_pending", func(t *testing.T) {
+        approvedProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: approvedProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: approvedProductID,
+            UserID:    userID,
+            Name:      "Old approved",
+        })
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   approvedProductID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: approvedProductID,
+            UserID:    userID,
+            Name:      "New approved",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: approvedProductID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
