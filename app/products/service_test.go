@@ -1038,6 +1038,19 @@ func TestProductLifecycle(t *testing.T) {
         require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
     })
 
+    t.Run("require_price_quantity", func(t *testing.T) {
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               userID,
+            Name:                 "NoPrice",
+            RequirePriceQuantity: true,
+            Price:                0,
+            Quantity:             100,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
