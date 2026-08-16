@@ -18,6 +18,8 @@ const (
 
     minRejectReasonLength = 10
     autoApproveMaxPrice   = 5000
+
+    minSecondRejectReasonLength = 50
 )
 
 var (
@@ -38,6 +40,7 @@ var (
     ErrSelfModeration         = errors.New("cannot moderate own product")
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
     ErrProductBlocked         = errors.New("product blocked")
+    ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -81,6 +84,7 @@ type Product struct {
     rejectionReason ProductRejectionReason
     version         int64
     loadedVersion   int64
+    wasRejected     bool
     events          []events.Event
     exists          bool
 }
@@ -224,6 +228,10 @@ func (p *Product) Reject(moderatorID, reason string) error {
         return ErrRejectReasonTooShort
     }
 
+    if p.wasRejected && reason != "" && len(reason) < minSecondRejectReasonLength {
+        return ErrSecondRejectReasonTooShort
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{
         ModeratorID: moderatorID,
         Name:        p.name,
@@ -307,6 +315,7 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         }
     case EventProductRejected:
         p.status = ProductStatusRejected
+        p.wasRejected = true
         if payload.Reason == "" {
             p.rejectionReason = ProductRejectionReasonModerator
         } else {

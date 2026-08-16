@@ -392,6 +392,47 @@ func TestProductRejectShortReason(t *testing.T) {
     require.Len(t, product.EventList(), 1)
 }
 
+func TestProductSecondRejectShortReason(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false, "")
+    require.NoError(t, err)
+
+    err = product.Reject(uuid.NewString(), "Первое отклонение с причиной")
+    require.NoError(t, err)
+
+    err = product.UpdateName("CoffeeFixed")
+    require.NoError(t, err)
+
+    err = product.Reject(uuid.NewString(), "Второе отклонение коротко")
+
+    require.ErrorIs(t, err, domain.ErrSecondRejectReasonTooShort)
+}
+
+func TestProductSecondRejectLongReason(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false, "")
+    require.NoError(t, err)
+
+    err = product.Reject(uuid.NewString(), "Первое отклонение с причиной")
+    require.NoError(t, err)
+
+    err = product.UpdateName("CoffeeFixed")
+    require.NoError(t, err)
+
+    err = product.Reject(uuid.NewString(), "Причина отклонения должна содержать не менее пятидесяти символов.")
+    require.NoError(t, err)
+
+    require.Equal(t, domain.ProductStatusRejected, product.Status())
+}
+
 func TestProductRejectAgain(t *testing.T) {
     t.Parallel()
 

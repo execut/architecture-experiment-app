@@ -46,6 +46,8 @@ func (m Mapper) Map(err error) error {
         return contract.ErrRejectReasonTooShort
     case errors.Is(err, domain.ErrProductBlocked):
         return contract.ErrProductBlocked
+    case errors.Is(err, domain.ErrSecondRejectReasonTooShort):
+        return contract.ErrSecondRejectReasonTooShort
     default:
         return err
     }
