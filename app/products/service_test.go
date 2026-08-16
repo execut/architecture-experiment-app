@@ -1312,6 +1312,34 @@ func TestProductLifecycle(t *testing.T) {
         require.Contains(t, products[0].ID, pid1)
     })
 
+    t.Run("history_filter_by_event_type", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "EventFilter",
+        })
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: pid,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{
+            ProductID: pid,
+            EventType: contract.EventProductCreated,
+        })
+        require.NoError(t, err)
+        require.Len(t, history, 1)
+        require.Equal(t, contract.EventProductCreated, history[0].Event)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

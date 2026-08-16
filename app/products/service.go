@@ -916,10 +916,15 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         return nil, contract.ErrInvalidProductID
     }
 
-    rows, err := s.db.Query(ctx,
-        `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
-        params.ProductID,
-    )
+    query := `SELECT event, payload FROM event WHERE entry_id = $1`
+    args := []any{params.ProductID}
+    if params.EventType != "" {
+        args = append(args, params.EventType)
+        query += ` AND event = $` + strconv.Itoa(len(args))
+    }
+    query += ` ORDER BY created_at, id`
+
+    rows, err := s.db.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
