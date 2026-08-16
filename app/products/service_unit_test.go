@@ -698,7 +698,7 @@ func TestListProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().List(gomock.Any(), contract.ProductStatusApproved, "", uint64(0), uint64(0), "", "").Return([]products.Product{
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatusApproved, "", uint64(0), uint64(0), "", "", "", "").Return([]products.Product{
             {
                 ID:            productID,
                 UserID:        userID,
@@ -735,7 +735,7 @@ func TestListProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), testCategory, uint64(0), uint64(0), "", "").Return([]products.Product{
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), testCategory, uint64(0), uint64(0), "", "", "", "").Return([]products.Product{
             {
                 ID:       productID,
                 UserID:   userID,
@@ -771,7 +771,7 @@ func TestListProducts(t *testing.T) {
         highID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), "", uint64(0), uint64(0), "price", "asc").Return([]products.Product{
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), "", uint64(0), uint64(0), "price", "asc", "", "").Return([]products.Product{
             {ID: lowID, UserID: userID, Name: "LowPrice", Status: contract.ProductStatusPending, Price: 100},
             {ID: highID, UserID: userID, Name: "HighPrice", Status: contract.ProductStatusPending, Price: 9999},
         }, nil)
@@ -796,7 +796,7 @@ func TestListProducts(t *testing.T) {
         newID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), "", uint64(0), uint64(0), "created_at", "desc").Return([]products.Product{
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), "", uint64(0), uint64(0), "created_at", "desc", "", "").Return([]products.Product{
             {ID: newID, UserID: userID, Name: "NewProduct", Status: contract.ProductStatusPending},
             {ID: oldID, UserID: userID, Name: "OldProduct", Status: contract.ProductStatusPending},
         }, nil)
@@ -811,6 +811,26 @@ func TestListProducts(t *testing.T) {
         require.Equal(t, "NewProduct", result[0].Name)
     })
 
+    t.Run("when_filter_by_created_date_then_filtered_products_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), "", uint64(0), uint64(0), "", "", "2099-01-01", "2099-12-31").Return([]products.Product{}, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.ListProducts(context.Background(), contract.ListProducts{
+            CreatedFrom: "2099-01-01",
+            CreatedTo:   "2099-12-31",
+        })
+
+        require.NoError(t, err)
+        require.Empty(t, result)
+    })
+
     t.Run("when_filter_by_price_range_then_filtered_products_returned", func(t *testing.T) {
         t.Parallel()
 
@@ -819,7 +839,7 @@ func TestListProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), "", uint64(1000), uint64(3000), "", "").Return([]products.Product{
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), "", uint64(1000), uint64(3000), "", "", "", "").Return([]products.Product{
             {
                 ID:     productID,
                 UserID: userID,
