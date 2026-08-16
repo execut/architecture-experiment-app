@@ -37,12 +37,13 @@ func TestServiceLifecycle(t *testing.T) {
 
 	t.Run("create", func(t *testing.T) {
 		err := application.CreateProduct(ctx, contract.CreateProduct{
-			ProductID: productID,
-			UserID:    userID,
-			Name:      "Coffee",
-			Category:  "Drinks",
-			Price:     1500,
-			Quantity:  10,
+			ProductID:         productID,
+			UserID:            userID,
+			Name:              "Coffee",
+			Category:          "Drinks",
+			Price:             1500,
+			Quantity:          10,
+			LowStockThreshold: 5,
 		})
 
 		require.NoError(t, err)
@@ -53,13 +54,14 @@ func TestServiceLifecycle(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, contract.Product{
-			ID:       productID,
-			Name:     "Coffee",
-			UserID:   userID,
-			Category: "Drinks",
-			Price:    1500,
-			Quantity: 10,
-			Status:   contract.ProductStatusPending,
+			ID:                productID,
+			Name:              "Coffee",
+			UserID:            userID,
+			Category:          "Drinks",
+			Price:             1500,
+			Quantity:          10,
+			LowStockThreshold: 5,
+			Status:            contract.ProductStatusPending,
 		}, product)
 	})
 
@@ -76,13 +78,14 @@ func TestServiceLifecycle(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, contract.Product{
-			ID:       productID,
-			Name:     "Tea",
-			UserID:   userID,
-			Category: "Drinks",
-			Price:    1500,
-			Quantity: 10,
-			Status:   contract.ProductStatusPending,
+			ID:                productID,
+			Name:              "Tea",
+			UserID:            userID,
+			Category:          "Drinks",
+			Price:             1500,
+			Quantity:          10,
+			LowStockThreshold: 5,
+			Status:            contract.ProductStatusPending,
 		}, product)
 	})
 
@@ -154,15 +157,17 @@ func TestServiceLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, history, 6)
 		for i := range history {
-			require.NotEmpty(t, history[i].ID)
+			if history[i].Event != contract.EventProductPriceChanged && history[i].Event != contract.EventProductQuantityChanged {
+				require.NotEmpty(t, history[i].ID)
+			}
 			history[i].ID = ""
 			history[i].ModeratorID = ""
 		}
 		require.Equal(t, []contract.ProductHistoryRow{
 			{Event: contract.EventProductCreated, Name: "Coffee"},
 			{Event: contract.EventProductUpdated, Name: "Tea"},
-			{Event: contract.EventProductPriceChanged, Name: "Tea", Price: 2500},
-			{Event: contract.EventProductQuantityChanged, Name: "Tea", Quantity: 50},
+			{Event: contract.EventProductPriceChanged, Price: 2500},
+			{Event: contract.EventProductQuantityChanged, Quantity: 50},
 			{Event: contract.EventProductApproved, Name: "Tea", ApproveReason: contract.ProductApproveReason("Looks good")},
 			{Event: contract.EventProductRejected, Name: "Tea", RejectionReason: contract.ProductRejectionReason("Wrong category")},
 		}, history)

@@ -39,20 +39,21 @@ const (
 
 // Product — агрегат товара.
 type Product struct {
-	id              string
-	userID          string
-	name            string
-	category        string
-	price           uint64
-	quantity        uint64
-	status          string
-	approveReason   string
-	rejectionReason string
-	version         int
-	events          []Event
+	id                string
+	userID            string
+	name              string
+	category          string
+	price             uint64
+	quantity          uint64
+	lowStockThreshold uint64
+	status            string
+	approveReason     string
+	rejectionReason   string
+	version           int
+	events            []Event
 }
 
-func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64) (*Product, error) {
+func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -67,14 +68,15 @@ func NewProduct(id string, userID string, name string, category string, price ui
 	}
 
 	p := &Product{
-		id:       id,
-		userID:   userID,
-		name:     name,
-		category: category,
-		price:    price,
-		quantity: quantity,
-		status:   statusPending,
-		version:  initialVersion,
+		id:                id,
+		userID:            userID,
+		name:              name,
+		category:          category,
+		price:             price,
+		quantity:          quantity,
+		lowStockThreshold: lowStockThreshold,
+		status:            statusPending,
+		version:           initialVersion,
 	}
 
 	p.recordEvent(Event{Type: EventProductCreated, Name: name})
@@ -104,6 +106,10 @@ func (p *Product) Price() uint64 {
 
 func (p *Product) Quantity() uint64 {
 	return p.quantity
+}
+
+func (p *Product) LowStockThreshold() uint64 {
+	return p.lowStockThreshold
 }
 
 func (p *Product) Status() string {
@@ -170,7 +176,7 @@ func (p *Product) Restore() error {
 func (p *Product) ChangePrice(newPrice uint64) error {
 	p.price = newPrice
 	p.version++
-	p.recordEvent(Event{Type: EventProductPriceChanged, Name: p.name, Price: newPrice})
+	p.recordEvent(Event{Type: EventProductPriceChanged, Price: newPrice})
 
 	return nil
 }
@@ -179,7 +185,7 @@ func (p *Product) ChangePrice(newPrice uint64) error {
 func (p *Product) ChangeQuantity(newQuantity uint64) error {
 	p.quantity = newQuantity
 	p.version++
-	p.recordEvent(Event{Type: EventProductQuantityChanged, Name: p.name, Quantity: newQuantity})
+	p.recordEvent(Event{Type: EventProductQuantityChanged, Quantity: newQuantity})
 
 	return nil
 }
@@ -262,7 +268,7 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 }
 
 // NewExistingProduct — восстановление агрегата из данных хранилища.
-func NewExistingProduct(id string, userID string, name string, category string, price uint64, quantity uint64, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
+func NewExistingProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -272,16 +278,17 @@ func NewExistingProduct(id string, userID string, name string, category string, 
 	}
 
 	return &Product{
-		id:              id,
-		userID:          userID,
-		name:            name,
-		category:        category,
-		price:           price,
-		quantity:        quantity,
-		status:          status,
-		approveReason:   approveReason,
-		rejectionReason: rejectionReason,
-		version:         version,
+		id:                id,
+		userID:            userID,
+		name:              name,
+		category:          category,
+		price:             price,
+		quantity:          quantity,
+		lowStockThreshold: lowStockThreshold,
+		status:            status,
+		approveReason:     approveReason,
+		rejectionReason:   rejectionReason,
+		version:           version,
 	}, nil
 }
 
