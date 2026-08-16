@@ -122,3 +122,53 @@ func TestCreateProduct(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
     })
 }
+
+func TestGetProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_product_found_then_parameters_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:     productID,
+            UserID: userID,
+            Name:   testProductName,
+            Status: contract.ProductStatusPending,
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(context.Background(), contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            UserID: userID,
+            Name:   testProductName,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("when_product_not_found_then_err_product_not_found", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{}, contract.ErrProductNotFound)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        _, err = service.GetProduct(context.Background(), contract.GetProduct{ProductID: productID})
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+}

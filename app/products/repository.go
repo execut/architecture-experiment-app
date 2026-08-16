@@ -6,6 +6,7 @@ import (
 
     "architecture-bricks/contract"
 
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -38,4 +39,47 @@ func (r *productRepository) Create(ctx context.Context, product Product) error {
     }
 
     return nil
+}
+
+func (r *productRepository) Get(ctx context.Context, productID string) (Product, error) {
+    var product Product
+    var approveReason *string
+    var rejectionReason *string
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason,
+               category, price, quantity, low_stock_threshold, description, version
+        FROM product
+        WHERE id = $1`,
+        productID,
+    ).Scan(
+        &product.ID,
+        &product.Name,
+        &product.UserID,
+        &product.Status,
+        &approveReason,
+        &rejectionReason,
+        &product.Category,
+        &product.Price,
+        &product.Quantity,
+        &product.LowStockThreshold,
+        &product.Description,
+        &product.Version,
+    )
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return Product{}, contract.ErrProductNotFound
+        }
+
+        return Product{}, err
+    }
+
+    if approveReason != nil {
+        product.ApproveReason = contract.ProductApproveReason(*approveReason)
+    }
+
+    if rejectionReason != nil {
+        product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+    }
+
+    return product, nil
 }

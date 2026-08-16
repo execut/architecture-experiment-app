@@ -11,16 +11,24 @@ import (
 var _ contract.Application = (*Service)(nil)
 
 type Product struct {
-    ID      string
-    UserID  string
-    Name    string
-    Status  contract.ProductStatus
-    Version int
+    ID                string
+    UserID            string
+    Name              string
+    Status            contract.ProductStatus
+    ApproveReason     contract.ProductApproveReason
+    RejectionReason   contract.ProductRejectionReason
+    Category          string
+    Price             uint64
+    Quantity          uint64
+    LowStockThreshold uint64
+    Description       string
+    Version           int
 }
 
 // ProductRepository инкапсулирует работу с хранилищем товаров.
 type ProductRepository interface {
     Create(ctx context.Context, product Product) error
+    Get(ctx context.Context, productID string) (Product, error)
 }
 
 type Service struct {
@@ -119,7 +127,24 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    return contract.Product{}, nil
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return contract.Product{}, err
+    }
+
+    return contract.Product{
+        ID:                product.ID,
+        Name:              product.Name,
+        UserID:            product.UserID,
+        Status:            product.Status,
+        ApproveReason:     product.ApproveReason,
+        RejectionReason:   product.RejectionReason,
+        Category:          product.Category,
+        Price:             product.Price,
+        Quantity:          product.Quantity,
+        LowStockThreshold: product.LowStockThreshold,
+        Description:       product.Description,
+    }, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
