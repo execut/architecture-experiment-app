@@ -343,6 +343,35 @@ func TestProductLifecycle(t *testing.T) {
         require.NotContains(t, products, contract.Product{ID: rejectedProductID, Name: "Rejected list", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
     })
 
+    t.Run("normalize_name", func(t *testing.T) {
+        spacedProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: spacedProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: spacedProductID,
+            UserID:    userID,
+            Name:      "  Coffee  ",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: spacedProductID})
+        require.NoError(t, err)
+        require.Equal(t, "Coffee", product.Name)
+
+        err = service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: spacedProductID,
+            UserID:    userID,
+            Name:      "  Green   Tea  ",
+        })
+        require.NoError(t, err)
+
+        product, err = service.GetProduct(ctx, contract.GetProduct{ProductID: spacedProductID})
+        require.NoError(t, err)
+        require.Equal(t, "Green Tea", product.Name)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "strings"
     "time"
 
     "architecture-bricks/contract"
@@ -41,6 +42,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     if params.Name == "" {
         return contract.ErrProductNameRequired
     }
+
+    params.Name = normalizeName(params.Name)
 
     autoApprove := params.Name == "Кот" || params.Name == "Собака"
 
@@ -111,6 +114,10 @@ type productEventPayload struct {
     RejectionReason string `json:"rejection_reason,omitempty"`
 }
 
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
+}
+
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
     if _, err := uuid.Parse(params.ProductID); err != nil {
         return contract.ErrInvalidProductID
@@ -123,6 +130,8 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     if params.Name == "" {
         return contract.ErrProductNameRequired
     }
+
+    params.Name = normalizeName(params.Name)
 
     var currentName string
     var version int
