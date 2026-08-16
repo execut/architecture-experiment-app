@@ -560,7 +560,6 @@ func (r *Repository) History(ctx context.Context, id domain.ProductID) ([]domain
                 return nil, err
             }
             history = append(history, domain.ProductHistoryRow{
-                ID:    eventID,
                 Event: domain.ProductEventPriceChanged,
                 Price: p.Price,
             })
