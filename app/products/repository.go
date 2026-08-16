@@ -152,6 +152,8 @@ func eventName(event events.Event) string {
         return domain.EventTypeProductQuantityChanged
     case domain.EventProductBlocked:
         return domain.EventTypeProductBlocked
+    case domain.EventProductUnblocked:
+        return domain.EventTypeProductUnblocked
     }
 
     return ""

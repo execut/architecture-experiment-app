@@ -192,6 +192,11 @@ func (p *Product) Block(moderatorID string) {
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductBlocked{ModeratorID: moderatorID}))
 }
 
+// Unblock разблокирует товар, возвращая его в каталог.
+func (p *Product) Unblock(moderatorID string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductUnblocked{ModeratorID: moderatorID}))
+}
+
 func (p *Product) EventList() []events.Event {
     return p.events
 }
@@ -240,6 +245,10 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.rejectionReason = ""
     case EventProductBlocked:
         p.status = ProductStatusBlocked
+    case EventProductUnblocked:
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
     }
 
     p.version = event.Version()

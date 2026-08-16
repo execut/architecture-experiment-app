@@ -162,6 +162,20 @@ func TestEventFromStored(t *testing.T) {
         require.Equal(t, "mod", blocked.ModeratorID)
     })
 
+    t.Run("when_unblocked_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductUnblocked{ModeratorID: "mod"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductUnblocked, 11, payload)
+
+        require.NoError(t, err)
+        unblocked, ok := event.Payload().(domain.EventProductUnblocked)
+        require.True(t, ok)
+        require.Equal(t, "mod", unblocked.ModeratorID)
+    })
+
     t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
         t.Parallel()
 

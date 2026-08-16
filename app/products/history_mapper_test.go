@@ -126,4 +126,15 @@ func TestMapEventToHistoryRow(t *testing.T) {
         require.Equal(t, contract.EventProductBlocked, row.Event)
         require.Equal(t, "mod", row.ModeratorID)
     })
+
+    t.Run("when_unblocked_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(11, domain.EventProductUnblocked{ModeratorID: "mod"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductUnblocked, row.Event)
+        require.Equal(t, "mod", row.ModeratorID)
+    })
 }

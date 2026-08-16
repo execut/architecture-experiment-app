@@ -18,6 +18,7 @@ const (
     EventTypeProductPriceChanged = "product_price_changed"
     EventTypeProductQuantityChanged = "product_quantity_changed"
     EventTypeProductBlocked      = "product_blocked"
+    EventTypeProductUnblocked    = "product_unblocked"
 )
 
 // EventProductCreated — событие создания товара.
@@ -76,6 +77,11 @@ type EventProductQuantityChanged struct {
 
 // EventProductBlocked — событие блокировки товара.
 type EventProductBlocked struct {
+    ModeratorID string
+}
+
+// EventProductUnblocked — событие разблокировки товара.
+type EventProductUnblocked struct {
     ModeratorID string
 }
 
@@ -147,6 +153,13 @@ func EventFromStored(eventType string, version int64, payload []byte) (events.Ev
         return events.NewEvent(version, p), nil
     case EventTypeProductBlocked:
         var p EventProductBlocked
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return events.Event{}, err
+        }
+
+        return events.NewEvent(version, p), nil
+    case EventTypeProductUnblocked:
+        var p EventProductUnblocked
         if err := json.Unmarshal(payload, &p); err != nil {
             return events.Event{}, err
         }
