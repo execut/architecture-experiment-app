@@ -24,6 +24,7 @@ var (
     ErrProductAlreadyChanged  = errors.New("product already changed by other request")
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
+    ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -141,9 +142,15 @@ func (p *Product) Reject(moderatorID string) error {
     return nil
 }
 
-// Delete удаляет товар из каталога.
-func (p *Product) Delete(userID string) {
+// Delete удаляет товар из каталога. Повторное удаление уже удалённого товара запрещено.
+func (p *Product) Delete(userID string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductDeleted{UserID: userID}))
+
+    return nil
 }
 
 func (p *Product) EventList() []events.Event {

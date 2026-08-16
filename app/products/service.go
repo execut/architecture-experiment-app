@@ -111,7 +111,9 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return s.mapper.Map(err)
     }
 
-    product.Delete(params.UserID)
+    if err := product.Delete(params.UserID); err != nil {
+        return s.mapper.Map(err)
+    }
 
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapper.Map(err)

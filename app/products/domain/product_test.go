@@ -55,7 +55,8 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("delete", func(t *testing.T) {
-        product.Delete(uuid.NewString())
+        err := product.Delete(uuid.NewString())
+        require.NoError(t, err)
 
         require.Equal(t, domain.ProductStatusDeleted, product.Status())
         require.Equal(t, int64(5), product.Version())
@@ -332,10 +333,31 @@ func TestProductDelete(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee")
     require.NoError(t, err)
 
-    product.Delete(uuid.NewString())
+    err = product.Delete(uuid.NewString())
+    require.NoError(t, err)
 
     require.Equal(t, domain.ProductStatusDeleted, product.Status())
     require.Len(t, product.EventList(), 2)
+}
+
+func TestProductDeleteAgain(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee")
+    require.NoError(t, err)
+
+    err = product.Delete(uuid.NewString())
+    require.NoError(t, err)
+    eventCount := len(product.EventList())
+
+    err = product.Delete(uuid.NewString())
+
+    require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
+    require.Equal(t, eventCount, len(product.EventList()), "событие не должно быть добавлено")
+    require.Equal(t, domain.ProductStatusDeleted, product.Status())
 }
 
 func TestProductExists(t *testing.T) {
