@@ -133,6 +133,42 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
     })
 
+    t.Run("history", func(t *testing.T) {
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Len(t, history, 4)
+        for i := range history {
+            require.NotEmpty(t, history[i].ID)
+            history[i].ID = ""
+        }
+        require.Equal(t, []contract.ProductHistoryRow{
+            {
+                Event: contract.EventProductCreated,
+                Name:  "Coffee",
+            },
+            {
+                Event: contract.EventProductUpdated,
+                Name:  "Tea",
+            },
+            {
+                Event:         contract.EventProductApproved,
+                ModeratorID:   moderatorID,
+                Name:          "Tea",
+                ApproveReason: contract.ProductApproveReasonModerator,
+            },
+            {
+                Event:           contract.EventProductRejected,
+                ModeratorID:     moderatorID,
+                Name:            "Tea",
+                RejectionReason: contract.ProductRejectionReasonModerator,
+            },
+        }, history)
+
+        _, err = service.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
+        require.ErrorIs(t, err, contract.ErrInvalidProductID)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

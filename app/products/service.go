@@ -72,12 +72,13 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
-    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductCreated, params.Name, createdAt); err != nil {
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductCreated, productEventPayload{Name: params.Name}, createdAt); err != nil {
         return err
     }
 
     if autoApprove {
-        if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductAutoApproved, params.Name, createdAt.Add(time.Second)); err != nil {
+        payload := productEventPayload{Name: params.Name, ApproveReason: string(contract.ProductApproveReasonAuto)}
+        if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductAutoApproved, payload, createdAt.Add(time.Second)); err != nil {
             return err
         }
     }
@@ -89,9 +90,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     return nil
 }
 
-func (s *Service) writeEvent(ctx context.Context, tx pgx.Tx, productID string, event contract.ProductEvent, name string, createdAt time.Time) error {
-    payload := productEventPayload{Name: name}
-
+func (s *Service) writeEvent(ctx context.Context, tx pgx.Tx, productID string, event contract.ProductEvent, payload productEventPayload, createdAt time.Time) error {
     data, err := json.Marshal(payload)
     if err != nil {
         return err
@@ -106,7 +105,10 @@ func (s *Service) writeEvent(ctx context.Context, tx pgx.Tx, productID string, e
 }
 
 type productEventPayload struct {
-    Name string `json:"name"`
+    Name            string `json:"name"`
+    ModeratorID     string `json:"moderator_id,omitempty"`
+    ApproveReason   string `json:"approve_reason,omitempty"`
+    RejectionReason string `json:"rejection_reason,omitempty"`
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -139,7 +141,13 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    tag, err := s.db.Exec(ctx,
+    tx, err := s.db.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx,
         `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
         params.Name, params.ProductID, version,
     )
@@ -148,6 +156,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductUpdated, productEventPayload{Name: params.Name}, time.Now()); err != nil {
+        return err
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
     }
 
     return nil
@@ -171,10 +187,11 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     }
 
     var version int
+    var name string
     err := s.db.QueryRow(ctx,
-        `SELECT version FROM product WHERE id = $1`,
+        `SELECT version, name FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&version)
+    ).Scan(&version, &name)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -182,7 +199,13 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
-    tag, err := s.db.Exec(ctx,
+    tx, err := s.db.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx,
         `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
         contract.ProductStatusApproved, contract.ProductApproveReasonModerator, params.ProductID, version,
     )
@@ -191,6 +214,19 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    payload := productEventPayload{
+        Name:          name,
+        ModeratorID:   params.ModeratorID,
+        ApproveReason: string(contract.ProductApproveReasonModerator),
+    }
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductApproved, payload, time.Now()); err != nil {
+        return err
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
     }
 
     return nil
@@ -206,10 +242,11 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
 
     var version int
+    var name string
     err := s.db.QueryRow(ctx,
-        `SELECT version FROM product WHERE id = $1`,
+        `SELECT version, name FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&version)
+    ).Scan(&version, &name)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -217,7 +254,13 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return err
     }
 
-    tag, err := s.db.Exec(ctx,
+    tx, err := s.db.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx,
         `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
         contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, params.ProductID, version,
     )
@@ -226,6 +269,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     }
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    payload := productEventPayload{
+        Name:            name,
+        ModeratorID:     params.ModeratorID,
+        RejectionReason: string(contract.ProductRejectionReasonModerator),
+    }
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductRejected, payload, time.Now()); err != nil {
+        return err
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
     }
 
     return nil
@@ -319,12 +375,12 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         }
 
         row := contract.ProductHistoryRow{
-            ID:   params.ProductID,
-            Event: contract.ProductEvent(event),
-            Name: eventPayload.Name,
-        }
-        if contract.ProductEvent(event) == contract.EventProductAutoApproved {
-            row.ApproveReason = contract.ProductApproveReasonAuto
+            ID:              params.ProductID,
+            Event:           contract.ProductEvent(event),
+            Name:            eventPayload.Name,
+            ModeratorID:     eventPayload.ModeratorID,
+            ApproveReason:   contract.ProductApproveReason(eventPayload.ApproveReason),
+            RejectionReason: contract.ProductRejectionReason(eventPayload.RejectionReason),
         }
 
         history = append(history, row)
