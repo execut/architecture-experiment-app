@@ -511,6 +511,10 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyDeleted
     }
 
+    if status == contract.ProductStatusBlocked {
+        return contract.ErrProductBlocked
+    }
+
     tx, err := s.db.Begin(ctx)
     if err != nil {
         return err

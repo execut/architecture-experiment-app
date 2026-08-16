@@ -1425,6 +1425,32 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, "No longer needed", history[1].Reason)
     })
 
+    t.Run("delete_blocked_product", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "DeleteBlocked",
+        })
+        require.NoError(t, err)
+
+        err = service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   pid,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: pid,
+            UserID:    userID,
+        })
+        require.Error(t, err)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
