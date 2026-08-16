@@ -68,7 +68,7 @@ func (r *Repository) saveUpdated(ctx context.Context, event domain.ProductUpdate
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET version = version + 1, name = $1
+        SET version = version + 1, name = $1, status = 'pending', approve_reason = NULL, rejection_reason = NULL
         WHERE id = $2 AND version = $3`,
         event.Name.Value(), event.ID.Value(), version-1,
     )

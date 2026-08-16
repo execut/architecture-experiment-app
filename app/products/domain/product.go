@@ -105,6 +105,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.version = event.Version()
     case ProductUpdated:
         p.name = pl.Name
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
         p.version = event.Version()
     case ProductApproved:
         p.status = ProductStatusApproved

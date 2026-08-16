@@ -127,6 +127,21 @@ func TestProductLifecycle(t *testing.T) {
             {Event: contract.EventProductRejected, ModeratorID: moderatorID, Name: "Tea", RejectionReason: contract.ProductRejectionReasonModerator},
         }, history)
     })
+
+    t.Run("update_resets_moderation", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Another",
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+        require.Empty(t, product.RejectionReason)
+    })
 }
 
 func TestProductAutoApproveLifecycle(t *testing.T) {
