@@ -46,9 +46,9 @@ func (r *productRepository) Create(ctx context.Context, product Product, events 
     }()
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, version)
-        VALUES ($1, $2, $3, $4, $5, $6)`,
-        product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Version)
+        INSERT INTO product (id, name, user_id, status, approve_reason, category, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Version)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {

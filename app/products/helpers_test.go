@@ -14,6 +14,7 @@ import (
 
 const testProductName = "Coffee"
 const testUpdatedName = "Tea"
+const testCategory = "Drinks"
 
 func newTestApplication(t testing.TB, ctx context.Context) contract.Application {
     t.Helper()

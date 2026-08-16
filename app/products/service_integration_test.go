@@ -30,6 +30,7 @@ func TestProductLifecycle(t *testing.T) {
             ProductID: productID,
             UserID:    userID,
             Name:      testProductName,
+            Category:  testCategory,
         })
 
         require.NoError(t, err)
@@ -53,6 +54,7 @@ func TestProductLifecycle(t *testing.T) {
             UserID: userID,
             Name:   testProductName,
             Status: contract.ProductStatusPending,
+            Category: testCategory,
         }, product)
     })
 
@@ -69,10 +71,11 @@ func TestProductLifecycle(t *testing.T) {
 
         require.NoError(t, err)
         require.Equal(t, contract.Product{
-            ID:     productID,
-            UserID: userID,
-            Name:   testUpdatedName,
-            Status: contract.ProductStatusPending,
+            ID:       productID,
+            UserID:   userID,
+            Name:     testUpdatedName,
+            Status:   contract.ProductStatusPending,
+            Category: testCategory,
         }, product)
     })
 
