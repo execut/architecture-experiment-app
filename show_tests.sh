@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # show_tests.sh N — вывести application_contract_test.go с тестами только для задач ≤ N.
-# Использование: ./show_tests.sh 5   (показывает тесты 1–5)
+# Использование: ./show_tests.sh N   (показывает тесты 1–N)
 set -euo pipefail
 
-N="${1:?Укажи номер задачи, например: ./show_tests.sh 5}"
+N="${1:?Укажи номер задачи, например: ./show_tests.sh N}"
 FILE="acceptance/application_contract_test.go"
 
 awk -v max="$N" '
