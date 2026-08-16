@@ -205,6 +205,21 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     return nil
 }
 
+func (s *Service) hasPreviousRejection(ctx context.Context, productID domain.ProductID) (bool, error) {
+    history, err := s.repository.History(ctx, productID, "", "", "")
+    if err != nil {
+        return false, err
+    }
+
+    for _, h := range history {
+        if h.Event == domain.ProductEventRejected {
+            return true, nil
+        }
+    }
+
+    return false, nil
+}
+
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
     productID, err := domain.NewProductID(params.ProductID)
     if err != nil {
@@ -218,9 +233,19 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     reason := domain.ProductRejectionReasonModerator
     if params.Reason != "" {
-        if err := domain.ValidateRejectReason(params.Reason); err != nil {
+        repeated, err := s.hasPreviousRejection(ctx, productID)
+        if err != nil {
             return s.mapper.Map(err)
         }
+
+        if repeated {
+            if err := domain.ValidateSecondRejectReason(params.Reason); err != nil {
+                return s.mapper.Map(err)
+            }
+        } else if err := domain.ValidateRejectReason(params.Reason); err != nil {
+            return s.mapper.Map(err)
+        }
+
         reason = domain.ProductRejectionReason(params.Reason)
     }
 

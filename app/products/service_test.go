@@ -1419,6 +1419,47 @@ func TestProductAutoApproveHighPrice(t *testing.T) {
     require.Empty(t, product.ApproveReason)
 }
 
+func TestProductRejectAgainShortReason(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "RejectAgainShort",
+    })
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Первое отклонение с причиной",
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "RejectAgainShortFixed",
+    })
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      "Второе отклонение коротко",
+    })
+
+    require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 
