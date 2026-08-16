@@ -715,6 +715,55 @@ func TestSearchProductsByName(t *testing.T) {
     })
 }
 
+func TestListProductsByCategory(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    catProductID := uuid.NewString()
+    otherProductID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{catProductID, otherProductID} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: catProductID,
+        UserID:    userID,
+        Name:      "CategoryFilter",
+        Category:  "Drinks",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: otherProductID,
+        UserID:    userID,
+        Name:      "OtherCategory",
+        Category:  "Food",
+    })
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{Category: "Drinks"})
+    require.NoError(t, err)
+
+    require.Contains(t, products, contract.Product{
+        ID:       catProductID,
+        Name:     "CategoryFilter",
+        UserID:   userID,
+        Status:   contract.ProductStatusPending,
+        Category: "Drinks",
+    })
+    require.NotContains(t, products, contract.Product{
+        ID:       otherProductID,
+        Name:     "OtherCategory",
+        UserID:   userID,
+        Status:   contract.ProductStatusPending,
+        Category: "Food",
+    })
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 
