@@ -26,7 +26,7 @@ func TestProductAutoApprove(t *testing.T) {
         require.NoError(t, err)
 
         product := domain.NewProduct(id)
-        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5))
+        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5), false)
 
         require.Equal(t, domain.ProductStatusApproved, product.Status())
         require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
@@ -40,7 +40,7 @@ func TestProductAutoApprove(t *testing.T) {
         require.NoError(t, err)
 
         product := domain.NewProduct(id)
-        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5))
+        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5), false)
 
         require.Equal(t, domain.ProductStatusApproved, product.Status())
         require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
@@ -54,10 +54,43 @@ func TestProductAutoApprove(t *testing.T) {
         require.NoError(t, err)
 
         product := domain.NewProduct(id)
-        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5))
+        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5), false)
 
         require.Equal(t, domain.ProductStatusPending, product.Status())
         require.Len(t, product.EventList(), 1)
+    })
+}
+
+func TestProductCreateRequirePriceQuantity(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    name, err := domain.NewProductName("NoPrice")
+    require.NoError(t, err)
+
+    t.Run("when_zero_price_and_required_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product := domain.NewProduct(id)
+
+        err := product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(0), domain.NewProductQuantity(100), true)
+
+        require.ErrorIs(t, err, domain.ErrProductPriceRequired)
+    })
+
+    t.Run("when_zero_quantity_and_required_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product := domain.NewProduct(id)
+
+        err := product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(0), true)
+
+        require.ErrorIs(t, err, domain.ErrProductQuantityRequired)
     })
 }
 
@@ -74,7 +107,7 @@ func TestProductRenameResetsModeration(t *testing.T) {
     require.NoError(t, err)
 
     product := domain.NewProduct(id)
-    product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5))
+    product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5), false)
     err = product.Approve("moderator", domain.ProductApproveReasonModerator)
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -103,7 +136,7 @@ func TestProductLifecycle(t *testing.T) {
     product := domain.NewProduct(id)
 
     t.Run("create", func(t *testing.T) {
-        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5))
+        product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5), false)
 
         require.Equal(t, id, product.ID())
         require.Equal(t, userID, product.UserID())

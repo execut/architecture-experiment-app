@@ -14,4 +14,6 @@ var (
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
     ErrProductNotDeleted      = errors.New("product not deleted")
+    ErrProductPriceRequired   = errors.New("product price is required")
+    ErrProductQuantityRequired = errors.New("product quantity is required")
 )

@@ -104,6 +104,22 @@ func TestMapper(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotDeleted)
     })
 
+    t.Run("when_product_price_required_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := mapper.Map(domain.ErrProductPriceRequired)
+
+        require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+    })
+
+    t.Run("when_product_quantity_required_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := mapper.Map(domain.ErrProductQuantityRequired)
+
+        require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+    })
+
     t.Run("when_unknown_error_then_same_error", func(t *testing.T) {
         t.Parallel()
 
