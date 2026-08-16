@@ -94,6 +94,27 @@ func TestProductCreateRequirePriceQuantity(t *testing.T) {
     })
 }
 
+func TestProductApproveOwnProduct(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    name, err := domain.NewProductName("OwnApprove")
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+    err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription(""), false)
+    require.NoError(t, err)
+
+    err = product.Approve(userID.String(), domain.ProductApproveReasonModerator)
+
+    require.ErrorIs(t, err, domain.ErrSelfModeration)
+}
+
 func TestProductRenameResetsModeration(t *testing.T) {
     t.Parallel()
 

@@ -95,6 +95,9 @@ func (p *Product) Update(name ProductName, category ProductCategory, price Produ
 }
 
 func (p *Product) Approve(moderatorID string, reason ProductApproveReason) error {
+    if moderatorID == p.userID.String() {
+        return ErrSelfModeration
+    }
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
     }
