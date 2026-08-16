@@ -509,3 +509,32 @@ func TestProductModerationStatistics(t *testing.T) {
     require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
     require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 }
+
+// TestProductListProductsCreatedDate — интеграционный тест фильтрации по дате создания.
+func TestProductListProductsCreatedDate(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProduct(t, ctx, databaseURL, pid)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "DateFilter"})
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{
+        CreatedFrom: "2099-01-01",
+        CreatedTo:   "2099-12-31",
+    })
+
+    require.NoError(t, err)
+    require.Empty(t, products)
+}
