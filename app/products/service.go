@@ -163,6 +163,13 @@ type ProductRepository interface {
     List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]Product, error)
     Search(ctx context.Context, query string, searchIn string) ([]Product, error)
     CountEventsByType(ctx context.Context, dateFrom string, dateTo string) (map[contract.ProductEvent]uint64, error)
+    ModeratorStats(ctx context.Context, dateFrom string, dateTo string) ([]ModeratorStatData, error)
+}
+
+type ModeratorStatData struct {
+    ModeratorID   string
+    TotalApproved uint64
+    TotalRejected uint64
 }
 
 func normalizeName(name string) string {
@@ -643,11 +650,26 @@ func (s *Service) ModerationStatistics(ctx context.Context, params contract.Mode
         return contract.ModerationStats{}, err
     }
 
+    moderators, err := s.productRepository.ModeratorStats(ctx, params.DateFrom, params.DateTo)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    byModerator := make([]contract.ModeratorStat, 0, len(moderators))
+    for _, m := range moderators {
+        byModerator = append(byModerator, contract.ModeratorStat{
+            ModeratorID:   m.ModeratorID,
+            TotalApproved: m.TotalApproved,
+            TotalRejected: m.TotalRejected,
+        })
+    }
+
     return contract.ModerationStats{
         PeriodStart:   params.DateFrom,
         PeriodEnd:     params.DateTo,
         TotalCreated:  counts[contract.EventProductCreated],
         TotalApproved: counts[contract.EventProductApproved] + counts[contract.EventProductAutoApproved],
         TotalRejected: counts[contract.EventProductRejected],
+        ByModerator:   byModerator,
     }, nil
 }

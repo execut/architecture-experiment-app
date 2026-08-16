@@ -131,6 +131,21 @@ func (mr *MockProductRepositoryMockRecorder) ListByStatus(ctx, status, page, lim
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByStatus", reflect.TypeOf((*MockProductRepository)(nil).ListByStatus), ctx, status, page, limit)
 }
 
+// ModeratorStats mocks base method.
+func (m *MockProductRepository) ModeratorStats(ctx context.Context, dateFrom, dateTo string) ([]products.ModeratorStatData, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ModeratorStats", ctx, dateFrom, dateTo)
+	ret0, _ := ret[0].([]products.ModeratorStatData)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ModeratorStats indicates an expected call of ModeratorStats.
+func (mr *MockProductRepositoryMockRecorder) ModeratorStats(ctx, dateFrom, dateTo any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ModeratorStats", reflect.TypeOf((*MockProductRepository)(nil).ModeratorStats), ctx, dateFrom, dateTo)
+}
+
 // Search mocks base method.
 func (m *MockProductRepository) Search(ctx context.Context, query, searchIn string) ([]products.Product, error) {
 	m.ctrl.T.Helper()

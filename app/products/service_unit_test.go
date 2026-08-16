@@ -1440,6 +1440,7 @@ func TestModerationStatistics(t *testing.T) {
             contract.EventProductAutoApproved:  1,
             contract.EventProductRejected:      1,
         }, nil)
+        repository.EXPECT().ModeratorStats(gomock.Any(), "2024-01-01", "2030-12-31").Return([]products.ModeratorStatData{}, nil)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)
@@ -1455,6 +1456,34 @@ func TestModerationStatistics(t *testing.T) {
         require.Equal(t, uint64(2), stats.TotalCreated)
         require.Equal(t, uint64(2), stats.TotalApproved)
         require.Equal(t, uint64(1), stats.TotalRejected)
+    })
+
+    t.Run("when_by_moderator_then_breakdown_populated", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        moderatorID := uuid.NewString()
+
+        repository.EXPECT().CountEventsByType(gomock.Any(), "2024-01-01", "2030-12-31").Return(map[contract.ProductEvent]uint64{
+            contract.EventProductApproved: 1,
+        }, nil)
+        repository.EXPECT().ModeratorStats(gomock.Any(), "2024-01-01", "2030-12-31").Return([]products.ModeratorStatData{
+            {ModeratorID: moderatorID, TotalApproved: 1},
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        stats, err := service.ModerationStatistics(context.Background(), contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+
+        require.NoError(t, err)
+        require.NotEmpty(t, stats.ByModerator)
+        require.Equal(t, moderatorID, stats.ByModerator[0].ModeratorID)
+        require.Equal(t, uint64(1), stats.ByModerator[0].TotalApproved)
     })
 }
 

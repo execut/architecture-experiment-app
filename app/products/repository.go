@@ -392,6 +392,52 @@ func (r *productRepository) CountEventsByType(ctx context.Context, dateFrom stri
     return counts, nil
 }
 
+func (r *productRepository) ModeratorStats(ctx context.Context, dateFrom string, dateTo string) ([]ModeratorStatData, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT payload->>'ModeratorID', event, COUNT(*)
+        FROM event
+        WHERE created_at >= $1 AND created_at <= $2
+          AND event IN ('product_approved', 'product_rejected')
+          AND payload->>'ModeratorID' IS NOT NULL
+        GROUP BY payload->>'ModeratorID', event`,
+        dateFrom, dateTo)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    agg := map[string]*ModeratorStatData{}
+    for rows.Next() {
+        var moderatorID string
+        var event contract.ProductEvent
+        var count uint64
+        if err := rows.Scan(&moderatorID, &event, &count); err != nil {
+            return nil, err
+        }
+
+        if agg[moderatorID] == nil {
+            agg[moderatorID] = &ModeratorStatData{ModeratorID: moderatorID}
+        }
+
+        if event == contract.EventProductApproved {
+            agg[moderatorID].TotalApproved = count
+        } else if event == contract.EventProductRejected {
+            agg[moderatorID].TotalRejected = count
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    result := make([]ModeratorStatData, 0, len(agg))
+    for _, stat := range agg {
+        result = append(result, *stat)
+    }
+
+    return result, nil
+}
+
 func scanProducts(rows pgx.Rows) ([]Product, error) {
     products := []Product{}
     for rows.Next() {

@@ -1022,6 +1022,15 @@ func TestModerationStatisticsIntegration(t *testing.T) {
     require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
     require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
     require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+
+    found := false
+    for _, m := range stats.ByModerator {
+        if m.ModeratorID == moderatorID {
+            require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+            found = true
+        }
+    }
+    require.True(t, found)
 }
 
 func TestUpdateProductExtendedIntegration(t *testing.T) {
