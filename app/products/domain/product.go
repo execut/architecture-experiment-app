@@ -20,20 +20,23 @@ var (
 const (
 	statusPending  = "pending"
 	statusApproved = "approved"
+	statusRejected = "rejected"
 
-	approveReasonModerator = "Moderator"
+	approveReasonModerator   = "Moderator"
+	rejectionReasonModerator = "Moderator"
 
 	initialVersion = 1
 )
 
 // Product — агрегат товара.
 type Product struct {
-	id            string
-	userID        string
-	name          string
-	status        string
-	approveReason string
-	version       int
+	id              string
+	userID          string
+	name            string
+	status          string
+	approveReason   string
+	rejectionReason string
+	version         int
 }
 
 func NewProduct(id string, userID string, name string) (*Product, error) {
@@ -79,6 +82,10 @@ func (p *Product) ApproveReason() string {
 	return p.approveReason
 }
 
+func (p *Product) RejectionReason() string {
+	return p.rejectionReason
+}
+
 func (p *Product) Version() int {
 	return p.version
 }
@@ -109,8 +116,21 @@ func (p *Product) Approve(moderatorID string) error {
 	return nil
 }
 
+// Reject — отклоняет товар модератором с причиной "Moderator".
+func (p *Product) Reject(moderatorID string) error {
+	if err := validateID(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.status = statusRejected
+	p.rejectionReason = rejectionReasonModerator
+	p.version++
+
+	return nil
+}
+
 // NewExistingProduct — восстановление агрегата из данных хранилища.
-func NewExistingProduct(id string, userID string, name string, status string, approveReason string, version int) (*Product, error) {
+func NewExistingProduct(id string, userID string, name string, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -120,12 +140,13 @@ func NewExistingProduct(id string, userID string, name string, status string, ap
 	}
 
 	return &Product{
-		id:            id,
-		userID:        userID,
-		name:          name,
-		status:        status,
-		approveReason: approveReason,
-		version:       version,
+		id:              id,
+		userID:          userID,
+		name:            name,
+		status:          status,
+		approveReason:   approveReason,
+		rejectionReason: rejectionReason,
+		version:         version,
 	}, nil
 }
 

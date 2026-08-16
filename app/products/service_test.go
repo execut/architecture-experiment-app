@@ -91,6 +91,21 @@ func TestServiceLifecycle(t *testing.T) {
 		require.Equal(t, contract.ProductStatusApproved, product.Status)
 		require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
 	})
+
+	t.Run("reject", func(t *testing.T) {
+		err := application.RejectProduct(ctx, contract.RejectProduct{
+			ProductID:   productID,
+			ModeratorID: uuid.NewString(),
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusRejected, product.Status)
+		require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+	})
 }
 
 func TestCreateProduct_when_already_exists_then_storage_error(t *testing.T) {
@@ -224,7 +239,6 @@ func TestStubMethods(t *testing.T) {
 
 	require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, UserID: userID}))
 	require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID}))
-	require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{ProductID: id}))
 	require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: id}))
 	require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{ProductID: id}))
 	require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
