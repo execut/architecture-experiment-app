@@ -449,6 +449,21 @@ func TestProductRestore(t *testing.T) {
     require.Len(t, product.EventList(), 3)
 }
 
+func TestProductBlock(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", 0, 0, 0)
+    require.NoError(t, err)
+
+    product.Block(uuid.NewString())
+
+    require.Equal(t, domain.ProductStatusBlocked, product.Status())
+    require.Len(t, product.EventList(), 2)
+}
+
 func TestProductExists(t *testing.T) {
     t.Parallel()
 

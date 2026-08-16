@@ -17,6 +17,7 @@ const (
     EventTypeProductRestored     = "product_restored"
     EventTypeProductPriceChanged = "product_price_changed"
     EventTypeProductQuantityChanged = "product_quantity_changed"
+    EventTypeProductBlocked      = "product_blocked"
 )
 
 // EventProductCreated — событие создания товара.
@@ -71,6 +72,11 @@ type EventProductPriceChanged struct {
 // EventProductQuantityChanged — событие изменения количества товара.
 type EventProductQuantityChanged struct {
     Quantity uint64
+}
+
+// EventProductBlocked — событие блокировки товара.
+type EventProductBlocked struct {
+    ModeratorID string
 }
 
 // EventFromStored восстанавливает доменное событие из сохранённого типа и payload.
@@ -134,6 +140,13 @@ func EventFromStored(eventType string, version int64, payload []byte) (events.Ev
         return events.NewEvent(version, p), nil
     case EventTypeProductQuantityChanged:
         var p EventProductQuantityChanged
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return events.Event{}, err
+        }
+
+        return events.NewEvent(version, p), nil
+    case EventTypeProductBlocked:
+        var p EventProductBlocked
         if err := json.Unmarshal(payload, &p); err != nil {
             return events.Event{}, err
         }

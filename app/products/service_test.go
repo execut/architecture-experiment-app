@@ -175,6 +175,20 @@ func TestProductServiceLifecycle(t *testing.T) {
         require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
         require.Equal(t, contract.ProductStatusPending, product.Status)
     })
+
+    t.Run("block", func(t *testing.T) {
+        err := application.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusBlocked, product.Status)
+    })
 }
 
 // TestProductStubMethodsSmoke — smoke-тесты нереализованных (stub) методов сервиса.
@@ -190,9 +204,6 @@ func TestProductStubMethodsSmoke(t *testing.T) {
     productID := uuid.NewString()
     userID := uuid.NewString()
 
-    require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{
-        ProductID: productID, ModeratorID: userID, Reason: "x",
-    }))
     require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{
         ProductID: productID, ModeratorID: userID,
     }))

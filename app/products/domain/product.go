@@ -36,6 +36,7 @@ const (
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
     ProductStatusDeleted  ProductStatus = "deleted"
+    ProductStatusBlocked  ProductStatus = "blocked"
 )
 
 type ProductApproveReason string
@@ -186,6 +187,11 @@ func (p *Product) Restore(userID string) {
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRestored{UserID: userID}))
 }
 
+// Block блокирует товар, временно скрывая его из каталога.
+func (p *Product) Block(moderatorID string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductBlocked{ModeratorID: moderatorID}))
+}
+
 func (p *Product) EventList() []events.Event {
     return p.events
 }
@@ -232,6 +238,8 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
+    case EventProductBlocked:
+        p.status = ProductStatusBlocked
     }
 
     p.version = event.Version()
