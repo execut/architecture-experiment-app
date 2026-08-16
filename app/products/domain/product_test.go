@@ -139,6 +139,30 @@ func TestProductBlockDeleted(t *testing.T) {
     require.ErrorIs(t, err, domain.ErrProductNotDeleted)
 }
 
+func TestProductDeleteBlocked(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    name, err := domain.NewProductName("DeleteBlocked")
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+    err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription(""), false)
+    require.NoError(t, err)
+
+    err = product.Block("reason")
+    require.NoError(t, err)
+
+    err = product.Delete("reason")
+
+    require.ErrorIs(t, err, domain.ErrProductBlocked)
+}
+
 func TestProductRenameResetsModeration(t *testing.T) {
     t.Parallel()
 
