@@ -25,6 +25,7 @@ var (
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 	ErrSelfModeration          = errors.New("cannot moderate own product")
+	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
 )
 
 const (
@@ -42,7 +43,8 @@ const (
 	autoApproveCat = "Кот"
 	autoApproveDog = "Собака"
 
-	maxPrice = 10_000_000
+	maxPrice           = 10_000_000
+	minRejectReasonLen = 10
 
 	initialVersion = 1
 )
@@ -364,6 +366,8 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 
 	if reason == "" {
 		reason = rejectionReasonModerator
+	} else if len([]rune(reason)) < minRejectReasonLen {
+		return ErrRejectReasonTooShort
 	}
 
 	p.status = statusRejected

@@ -196,6 +196,17 @@ func TestReject_when_moderator_owns_product_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrSelfModeration)
 }
 
+func TestReject_when_reason_too_short_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	require.NoError(t, err)
+
+	err = product.Reject(uuid.NewString(), "Short")
+
+	require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+}
+
 func TestNewProduct_when_name_too_long_then_error(t *testing.T) {
 	t.Parallel()
 
