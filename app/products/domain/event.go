@@ -17,6 +17,7 @@ type ProductCreated struct {
     UserID   UserID
     Name     ProductName
     Category ProductCategory
+    Price    ProductPrice
 }
 
 type ProductUpdated struct {
