@@ -255,6 +255,34 @@ func TestCreateProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("when_description_has_fraudulent_keyword_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductStatusRejected, p.Status)
+                require.Equal(t, contract.ProductRejectionReasonAuto, p.RejectionReason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:   productID,
+            UserID:      uuid.NewString(),
+            Name:        "FreeKeyword",
+            Description: "Получите подарок бесплатно при покупке",
+        })
+
+        require.NoError(t, err)
+    })
+
     t.Run("when_invalid_product_id_then_err_invalid_product_id", func(t *testing.T) {
         t.Parallel()
 
@@ -1935,6 +1963,42 @@ func TestUpdateProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("when_description_becomes_fraudulent_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        fraudulentDescription := "Обновлённое описание: бесплатно"
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:            productID,
+            UserID:        uuid.NewString(),
+            Name:          "Old",
+            Status:        contract.ProductStatusApproved,
+            ApproveReason: contract.ProductApproveReasonModerator,
+            Version:       2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductStatusRejected, p.Status)
+                require.Equal(t, contract.ProductRejectionReasonAuto, p.RejectionReason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID:      productID,
+            Name:           "New",
+            NewDescription: &fraudulentDescription,
+        })
+
+        require.NoError(t, err)
+    })
+
     t.Run("when_extended_fields_then_fields_updated", func(t *testing.T) {
         t.Parallel()
 
@@ -2124,6 +2188,34 @@ func TestUpdateProduct(t *testing.T) {
 
 func TestApproveProduct(t *testing.T) {
     t.Parallel()
+
+    t.Run("when_approve_auto_rejected_then_err_product_cannot_be_approved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:              productID,
+            UserID:          uuid.NewString(),
+            Name:            testProductName,
+            Status:          contract.ProductStatusRejected,
+            RejectionReason: contract.ProductRejectionReasonAuto,
+            Version:         2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+    })
 
     t.Run("when_approve_then_product_approved", func(t *testing.T) {
         t.Parallel()

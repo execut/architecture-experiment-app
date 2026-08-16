@@ -1596,6 +1596,74 @@ func TestUpdateProductPriceModerationIntegration(t *testing.T) {
     require.Empty(t, product.ApproveReason)
 }
 
+func TestFraudulentDescriptionIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "FreeKeyword",
+        Description: "Получите подарок бесплатно при покупке",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusRejected, product.Status)
+    require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+    require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+}
+
+func TestUpdateProductFraudulentDescriptionIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "UpdateToFreeKeyword",
+        Price:     1000,
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: productID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    fraudulentDescription := "Обновлённое описание: бесплатно"
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "UpdateToFreeKeyword",
+        NewDescription: &fraudulentDescription,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusRejected, product.Status)
+    require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 

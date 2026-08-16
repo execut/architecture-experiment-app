@@ -198,6 +198,22 @@ func priceChangeExceeds30Percent(oldPrice uint64, newPrice uint64) bool {
     return change > 0.30
 }
 
+func newAutoRejectedEvent(entryID string, name string) Event {
+    return Event{
+        ID:              uuid.NewString(),
+        EntryID:         entryID,
+        Event:           contract.EventProductRejected,
+        Name:            name,
+        RejectionReason: contract.ProductRejectionReasonAuto,
+    }
+}
+
+func hasFraudulentKeyword(description string) bool {
+    lower := strings.ToLower(description)
+
+    return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
+}
+
 func validateProductName(name string) error {    if utf8.RuneCountInString(name) > 200 {
         return contract.ErrProductNameTooLong
     }
@@ -295,27 +311,33 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
+    rejectionReason := contract.ProductRejectionReason("")
     events := []Event{newCreatedEvent(params.ProductID, name)}
 
-    if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
+    if hasFraudulentKeyword(params.Description) {
+        status = contract.ProductStatusRejected
+        rejectionReason = contract.ProductRejectionReasonAuto
+        events = append(events, newAutoRejectedEvent(params.ProductID, name))
+    } else if (name == "Кот" || name == "Собака") && params.Price <= 5000 {
         status = contract.ProductStatusApproved
         approveReason = contract.ProductApproveReasonAuto
         events = append(events, newAutoApprovedEvent(params.ProductID, name))
     }
 
     err := s.productRepository.Create(ctx, Product{
-        ID:            params.ProductID,
-        UserID:        params.UserID,
-        Name:          name,
-        Status:        status,
-        ApproveReason: approveReason,
-        Category:      params.Category,
-        Price:         params.Price,
-        Quantity:      params.Quantity,
+        ID:               params.ProductID,
+        UserID:           params.UserID,
+        Name:             name,
+        Status:           status,
+        ApproveReason:    approveReason,
+        RejectionReason:  rejectionReason,
+        Category:         params.Category,
+        Price:            params.Price,
+        Quantity:         params.Quantity,
         LowStockThreshold: params.LowStockThreshold,
-        Description:      params.Description,
-        IdempotencyKey:   params.IdempotencyKey,
-        Version:          1,
+        Description:       params.Description,
+        IdempotencyKey:    params.IdempotencyKey,
+        Version:           1,
     }, events)
     if err != nil {
         return err
@@ -335,11 +357,14 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if name == product.Name {
+    nameChanged := name != product.Name
+    if !nameChanged && params.NewCategory == nil && params.NewPrice == nil && params.NewQuantity == nil && params.NewDescription == nil {
         return contract.ErrProductNameNotChanged
     }
 
-    product.Name = name
+    if nameChanged {
+        product.Name = name
+    }
 
     if params.NewCategory != nil {
         product.Category = *params.NewCategory
@@ -361,13 +386,19 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         product.Description = *params.NewDescription
     }
 
-    switch product.Status {
-    case contract.ProductStatusApproved:
-        product.Status = contract.ProductStatusPending
+    if hasFraudulentKeyword(product.Description) {
+        product.Status = contract.ProductStatusRejected
         product.ApproveReason = contract.ProductApproveReason("")
-    case contract.ProductStatusRejected:
-        product.Status = contract.ProductStatusPending
-        product.RejectionReason = contract.ProductRejectionReason("")
+        product.RejectionReason = contract.ProductRejectionReasonAuto
+    } else {
+        switch product.Status {
+        case contract.ProductStatusApproved:
+            product.Status = contract.ProductStatusPending
+            product.ApproveReason = contract.ProductApproveReason("")
+        case contract.ProductStatusRejected:
+            product.Status = contract.ProductStatusPending
+            product.RejectionReason = contract.ProductRejectionReason("")
+        }
     }
 
     err = s.productRepository.Update(ctx, product, []Event{newUpdatedEvent(product.ID, product.Name)})
@@ -429,6 +460,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if product.UserID == params.ModeratorID {
         return contract.ErrSelfModeration
+    }
+
+    if product.RejectionReason == contract.ProductRejectionReasonAuto {
+        return contract.ErrProductCannotBeApproved
     }
 
     if product.Status == contract.ProductStatusApproved {
