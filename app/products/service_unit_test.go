@@ -624,7 +624,7 @@ func TestListProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().List(gomock.Any(), contract.ProductStatusApproved).Return([]products.Product{
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatusApproved, "").Return([]products.Product{
             {
                 ID:            productID,
                 UserID:        userID,
@@ -1012,6 +1012,40 @@ func TestSearchProducts(t *testing.T) {
                 UserID: userID,
                 Name:   "UniqueSearchName",
                 Status: contract.ProductStatusPending,
+            },
+        }, result)
+    })
+    t.Run("when_filter_by_category_then_filtered_products_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatus(""), testCategory).Return([]products.Product{
+            {
+                ID:       productID,
+                UserID:   userID,
+                Name:     "CategoryFilter",
+                Status:   contract.ProductStatusPending,
+                Category: testCategory,
+            },
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.ListProducts(context.Background(), contract.ListProducts{Category: testCategory})
+
+        require.NoError(t, err)
+        require.Equal(t, []contract.Product{
+            {
+                ID:       productID,
+                UserID:   userID,
+                Name:     "CategoryFilter",
+                Status:   contract.ProductStatusPending,
+                Category: testCategory,
             },
         }, result)
     })

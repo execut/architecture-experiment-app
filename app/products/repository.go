@@ -4,6 +4,8 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -237,17 +239,30 @@ func (r *productRepository) ListByStatus(ctx context.Context, status contract.Pr
     return scanProducts(rows)
 }
 
-func (r *productRepository) List(ctx context.Context, status contract.ProductStatus) ([]Product, error) {
+func (r *productRepository) List(ctx context.Context, status contract.ProductStatus, category string) ([]Product, error) {
     query := `
         SELECT id, name, user_id, status, approve_reason, rejection_reason,
                category, price, quantity, low_stock_threshold, description, version
         FROM product`
+    var conditions []string
     args := []any{}
+    argNum := 1
 
     if status != "" {
-        query += `
-        WHERE status = $1`
+        conditions = append(conditions, fmt.Sprintf("status = $%d", argNum))
         args = append(args, status)
+        argNum++
+    }
+
+    if category != "" {
+        conditions = append(conditions, fmt.Sprintf("category = $%d", argNum))
+        args = append(args, category)
+        argNum++
+    }
+
+    if len(conditions) > 0 {
+        query += `
+        WHERE ` + strings.Join(conditions, " AND ")
     }
 
     query += `

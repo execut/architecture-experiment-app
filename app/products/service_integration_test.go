@@ -781,6 +781,55 @@ func TestSearchProductsIntegration(t *testing.T) {
     })
 }
 
+func TestListProductsByCategoryIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    userID := uuid.NewString()
+    catFilterID := uuid.NewString()
+    otherCatID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, catFilterID)
+        cleanupProduct(t, ctx, otherCatID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: catFilterID,
+        UserID:    userID,
+        Name:      "CategoryFilter",
+        Category:  testCategory,
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: otherCatID,
+        UserID:    userID,
+        Name:      "OtherCategory",
+        Category:  testOtherCategory,
+    })
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{Category: testCategory})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{
+        ID:       catFilterID,
+        Name:     "CategoryFilter",
+        UserID:   userID,
+        Status:   contract.ProductStatusPending,
+        Category: testCategory,
+    })
+    require.NotContains(t, products, contract.Product{
+        ID:       otherCatID,
+        Name:     "OtherCategory",
+        UserID:   userID,
+        Status:   contract.ProductStatusPending,
+        Category: testOtherCategory,
+    })
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 

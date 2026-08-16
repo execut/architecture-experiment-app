@@ -153,7 +153,7 @@ type ProductRepository interface {
     Update(ctx context.Context, product Product, events []Event) error
     GetHistory(ctx context.Context, productID string) ([]Event, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]Product, error)
-    List(ctx context.Context, status contract.ProductStatus) ([]Product, error)
+    List(ctx context.Context, status contract.ProductStatus, category string) ([]Product, error)
     SearchByName(ctx context.Context, query string) ([]Product, error)
 }
 
@@ -471,7 +471,7 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    products, err := s.productRepository.List(ctx, params.Status)
+    products, err := s.productRepository.List(ctx, params.Status, params.Category)
     if err != nil {
         return nil, err
     }

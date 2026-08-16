@@ -15,6 +15,7 @@ import (
 const testProductName = "Coffee"
 const testUpdatedName = "Tea"
 const testCategory = "Drinks"
+const testOtherCategory = "Food"
 const testPrice = uint64(1500)
 const testQuantity = uint64(100)
 const testUpdatedPrice = uint64(2500)
