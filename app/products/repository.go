@@ -552,6 +552,29 @@ func (r *Repository) History(ctx context.Context, id domain.ProductID) ([]domain
                 Name:          p.Name,
                 ApproveReason: domain.ProductApproveReason(p.ApproveReason),
             })
+        case domain.ProductEventPriceChanged:
+            var p struct {
+                Price uint64 `json:"price"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                ID:    eventID,
+                Event: domain.ProductEventPriceChanged,
+                Price: p.Price,
+            })
+        case domain.ProductEventQuantityChanged:
+            var p struct {
+                Quantity uint64 `json:"quantity"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                Event:    domain.ProductEventQuantityChanged,
+                Quantity: p.Quantity,
+            })
         }
     }
 

@@ -7,4 +7,6 @@ type ProductHistoryRow struct {
     Name            string
     ApproveReason   ProductApproveReason
     RejectionReason ProductRejectionReason
+    Price           uint64
+    Quantity        uint64
 }
