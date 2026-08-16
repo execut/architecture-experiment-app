@@ -202,6 +202,39 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, historyBefore, historyAfter)
     })
 
+    t.Run("reject_already_rejected", func(t *testing.T) {
+        rejectedProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: rejectedProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: rejectedProductID,
+            UserID:    userID,
+            Name:      "Rejected",
+        })
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   rejectedProductID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        historyBefore, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: rejectedProductID})
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   rejectedProductID,
+            ModeratorID: moderatorID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+
+        historyAfter, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: rejectedProductID})
+        require.NoError(t, err)
+        require.Equal(t, historyBefore, historyAfter)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
