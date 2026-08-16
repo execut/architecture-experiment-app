@@ -108,12 +108,11 @@ func newRestoredEvent(entryID string, name string) Event {
     }
 }
 
-func newPriceChangedEvent(entryID string, name string, price uint64) Event {
+func newPriceChangedEvent(entryID string, price uint64) Event {
     return Event{
         ID:      uuid.NewString(),
         EntryID: entryID,
         Event:   contract.EventProductPriceChanged,
-        Name:    name,
         Price:   price,
     }
 }
@@ -269,7 +268,7 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
 
     product.Price = params.Price
 
-    err = s.productRepository.Update(ctx, product, []Event{newPriceChangedEvent(product.ID, product.Name, params.Price)})
+    err = s.productRepository.Update(ctx, product, []Event{newPriceChangedEvent(product.ID, params.Price)})
     if err != nil {
         return err
     }
@@ -468,7 +467,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             Reason:          event.Reason,
         }
 
-        if event.Event != contract.EventProductQuantityChanged {
+        if event.Event != contract.EventProductQuantityChanged && event.Event != contract.EventProductPriceChanged {
             row.ID = event.ID
         }
 

@@ -154,7 +154,7 @@ func TestProductLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Len(t, rows, 6)
         for i := range rows {
-            if rows[i].Event != contract.EventProductQuantityChanged {
+            if rows[i].Event != contract.EventProductQuantityChanged && rows[i].Event != contract.EventProductPriceChanged {
                 require.NotEmpty(t, rows[i].ID)
             }
             rows[i].ID = ""
@@ -170,7 +170,6 @@ func TestProductLifecycle(t *testing.T) {
             },
             {
                 Event: contract.EventProductPriceChanged,
-                Name:  testUpdatedName,
                 Price: testUpdatedPrice,
             },
             {
@@ -581,6 +580,41 @@ func TestLowStockNotification(t *testing.T) {
     require.Contains(t, history, contract.ProductHistoryRow{
         Event:    contract.EventProductQuantityChanged,
         Quantity: 5,
+    })
+}
+
+func TestPriceChangeHistory(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "PriceHistory",
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     2000,
+    })
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{
+        Event: contract.EventProductPriceChanged,
+        Price: 2000,
     })
 }
 
