@@ -514,7 +514,31 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+    var (
+        rows pgx.Rows
+        err  error
+    )
+    if params.Status != "" {
+        rows, err = s.db.Query(ctx,
+            `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`,
+            params.Status,
+        )
+    } else {
+        rows, err = s.db.Query(ctx,
+            `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product`,
+        )
+    }
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products, err := s.scanProducts(rows)
+    if err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {

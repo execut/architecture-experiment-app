@@ -486,6 +486,42 @@ func TestProductLifecycle(t *testing.T) {
         require.NotContains(t, products, contract.Product{ID: approvedListID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
     })
 
+    t.Run("list_products_filter_by_status", func(t *testing.T) {
+        pendingFilterID := uuid.NewString()
+        approvedFilterID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pendingFilterID, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: approvedFilterID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pendingFilterID,
+            UserID:    userID,
+            Name:      "PendingFilter",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: approvedFilterID,
+            UserID:    userID,
+            Name:      "ApprovedFilter",
+        })
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedFilterID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        pendingProducts, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+        require.NoError(t, err)
+        require.Contains(t, pendingProducts, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+        require.NotContains(t, pendingProducts, contract.Product{ID: approvedFilterID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+
+        approvedProducts, err := service.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+        require.NoError(t, err)
+        require.Contains(t, approvedProducts, contract.Product{ID: approvedFilterID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+        require.NotContains(t, approvedProducts, contract.Product{ID: pendingFilterID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
@@ -608,11 +644,7 @@ func TestStubMethods(t *testing.T) {
         ModeratorID: moderatorID,
     }))
 
-    products, err := service.ListProducts(ctx, contract.ListProducts{})
-    require.NoError(t, err)
-    require.Nil(t, products)
-
-    products, err = service.SearchProducts(ctx, contract.SearchProducts{})
+    products, err := service.SearchProducts(ctx, contract.SearchProducts{})
     require.NoError(t, err)
     require.Nil(t, products)
 
