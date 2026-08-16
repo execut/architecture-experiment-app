@@ -17,6 +17,7 @@ const testUpdatedName = "Tea"
 const testCategory = "Drinks"
 const testPrice = uint64(1500)
 const testQuantity = uint64(100)
+const testUpdatedPrice = uint64(2500)
 
 func newTestApplication(t testing.TB, ctx context.Context) contract.Application {
     t.Helper()
