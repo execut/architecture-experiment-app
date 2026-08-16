@@ -175,10 +175,18 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("delete", func(t *testing.T) {
-        product.Delete()
+        err := product.Delete()
 
+        require.NoError(t, err)
         require.Equal(t, domain.ProductStatusDeleted, product.Status())
         require.Equal(t, 5, product.Version().Value())
+        require.Len(t, product.EventList(), 4)
+    })
+
+    t.Run("delete_again", func(t *testing.T) {
+        err := product.Delete()
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
         require.Len(t, product.EventList(), 4)
     })
 }

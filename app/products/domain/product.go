@@ -95,10 +95,16 @@ func (p *Product) Reject(moderatorID string, reason ProductRejectionReason) erro
     return nil
 }
 
-func (p *Product) Delete() {
+func (p *Product) Delete() error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductAlreadyDeleted
+    }
+
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductDeleted{
         ID: p.id,
     }))
+
+    return nil
 }
 
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
