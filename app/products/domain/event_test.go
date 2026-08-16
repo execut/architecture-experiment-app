@@ -133,6 +133,20 @@ func TestEventFromStored(t *testing.T) {
         require.Equal(t, uint64(2500), priceChanged.Price)
     })
 
+    t.Run("when_quantity_changed_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductQuantityChanged{Quantity: 50})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductQuantityChanged, 9, payload)
+
+        require.NoError(t, err)
+        quantityChanged, ok := event.Payload().(domain.EventProductQuantityChanged)
+        require.True(t, ok)
+        require.Equal(t, uint64(50), quantityChanged.Quantity)
+    })
+
     t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
         t.Parallel()
 

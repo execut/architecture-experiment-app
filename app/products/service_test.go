@@ -87,6 +87,21 @@ func TestProductServiceLifecycle(t *testing.T) {
         require.Equal(t, uint64(2500), product.Price)
     })
 
+    t.Run("update_quantity", func(t *testing.T) {
+        err := application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: productID,
+            UserID:    userID,
+            Quantity:  50,
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, uint64(50), product.Quantity)
+    })
+
     t.Run("approve", func(t *testing.T) {
         err := application.ApproveProduct(ctx, contract.ApproveProduct{
             ProductID:   productID,
@@ -121,14 +136,14 @@ func TestProductServiceLifecycle(t *testing.T) {
         history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
 
         require.NoError(t, err)
-        require.Len(t, history, 5)
+        require.Len(t, history, 6)
         for i := range history {
             require.NotEmpty(t, history[i].ID)
         }
         require.Equal(t, contract.EventProductCreated, history[0].Event)
-        require.Equal(t, contract.EventProductRejected, history[4].Event)
+        require.Equal(t, contract.EventProductRejected, history[5].Event)
         require.Equal(t, "Coffee", history[0].Name)
-        require.Equal(t, "Tea", history[4].Name)
+        require.Equal(t, "Tea", history[5].Name)
     })
 
     t.Run("delete", func(t *testing.T) {
@@ -174,9 +189,6 @@ func TestProductStubMethodsSmoke(t *testing.T) {
     productID := uuid.NewString()
     userID := uuid.NewString()
 
-    require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
-        ProductID: productID, UserID: userID, Quantity: 1,
-    }))
     require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{
         ProductID: productID, ModeratorID: userID, Reason: "x",
     }))

@@ -148,6 +148,8 @@ func eventName(event events.Event) string {
         return domain.EventTypeProductRestored
     case domain.EventProductPriceChanged:
         return domain.EventTypeProductPriceChanged
+    case domain.EventProductQuantityChanged:
+        return domain.EventTypeProductQuantityChanged
     }
 
     return ""
