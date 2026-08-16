@@ -25,11 +25,45 @@ type Product struct {
     Version           int
 }
 
+type Event struct {
+    ID              string
+    EntryID         string
+    Event           contract.ProductEvent
+    ModeratorID     string
+    Name            string
+    ApproveReason   contract.ProductApproveReason
+    RejectionReason contract.ProductRejectionReason
+    Price           uint64
+    Quantity        uint64
+    Category        string
+    Reason          string
+}
+
+func newCreatedEvent(entryID string, name string) Event {
+    return Event{
+        ID:      uuid.NewString(),
+        EntryID: entryID,
+        Event:   contract.EventProductCreated,
+        Name:    name,
+    }
+}
+
+func newAutoApprovedEvent(entryID string, name string) Event {
+    return Event{
+        ID:            uuid.NewString(),
+        EntryID:       entryID,
+        Event:         contract.EventProductAutoApproved,
+        Name:          name,
+        ApproveReason: contract.ProductApproveReasonAuto,
+    }
+}
+
 // ProductRepository инкапсулирует работу с хранилищем товаров.
 type ProductRepository interface {
-    Create(ctx context.Context, product Product) error
+    Create(ctx context.Context, product Product, events []Event) error
     Get(ctx context.Context, productID string) (Product, error)
     Update(ctx context.Context, product Product) error
+    GetHistory(ctx context.Context, productID string) ([]Event, error)
 }
 
 type Service struct {
@@ -77,13 +111,24 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    status := contract.ProductStatusPending
+    approveReason := contract.ProductApproveReason("")
+    events := []Event{newCreatedEvent(params.ProductID, params.Name)}
+
+    if params.Name == "Кот" || params.Name == "Собака" {
+        status = contract.ProductStatusApproved
+        approveReason = contract.ProductApproveReasonAuto
+        events = append(events, newAutoApprovedEvent(params.ProductID, params.Name))
+    }
+
     err := s.productRepository.Create(ctx, Product{
-        ID:      params.ProductID,
-        UserID:  params.UserID,
-        Name:    params.Name,
-        Status:  contract.ProductStatusPending,
-        Version: 1,
-    })
+        ID:            params.ProductID,
+        UserID:        params.UserID,
+        Name:          params.Name,
+        Status:        status,
+        ApproveReason: approveReason,
+        Version:       1,
+    }, events)
     if err != nil {
         return err
     }
@@ -207,7 +252,28 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    events, err := s.productRepository.GetHistory(ctx, params.ProductID)
+    if err != nil {
+        return nil, err
+    }
+
+    rows := make([]contract.ProductHistoryRow, 0, len(events))
+    for _, event := range events {
+        rows = append(rows, contract.ProductHistoryRow{
+            ID:              event.ID,
+            Event:           event.Event,
+            ModeratorID:     event.ModeratorID,
+            Name:            event.Name,
+            ApproveReason:   event.ApproveReason,
+            RejectionReason: event.RejectionReason,
+            Price:           event.Price,
+            Quantity:        event.Quantity,
+            Category:        event.Category,
+            Reason:          event.Reason,
+        })
+    }
+
+    return rows, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

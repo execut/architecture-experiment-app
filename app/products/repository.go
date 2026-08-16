@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
 
     "architecture-bricks/contract"
@@ -10,6 +11,17 @@ import (
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
+
+type eventPayload struct {
+    ModeratorID     string
+    Name            string
+    ApproveReason   contract.ProductApproveReason
+    RejectionReason contract.ProductRejectionReason
+    Price           uint64
+    Quantity        uint64
+    Category        string
+    Reason          string
+}
 
 type productRepository struct {
     pool *pgxpool.Pool
@@ -24,17 +36,53 @@ func newProductRepository(ctx context.Context, databaseURL string) (*productRepo
     return &productRepository{pool: pool}, nil
 }
 
-func (r *productRepository) Create(ctx context.Context, product Product) error {
-    _, err := r.pool.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, version)
-        VALUES ($1, $2, $3, $4, $5)`,
-        product.ID, product.Name, product.UserID, product.Status, product.Version)
+func (r *productRepository) Create(ctx context.Context, product Product, events []Event) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    _, err = tx.Exec(ctx, `
+        INSERT INTO product (id, name, user_id, status, approve_reason, version)
+        VALUES ($1, $2, $3, $4, $5, $6)`,
+        product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Version)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" {
             return contract.ErrProductAlreadyExists
         }
 
+        return err
+    }
+
+    for _, event := range events {
+        payload, err := json.Marshal(eventPayload{
+            ModeratorID:     event.ModeratorID,
+            Name:            event.Name,
+            ApproveReason:   event.ApproveReason,
+            RejectionReason: event.RejectionReason,
+            Price:           event.Price,
+            Quantity:        event.Quantity,
+            Category:        event.Category,
+            Reason:          event.Reason,
+        })
+        if err != nil {
+            return err
+        }
+
+        _, err = tx.Exec(ctx, `
+            INSERT INTO event (id, entry_id, event, payload)
+            VALUES ($1, $2, $3, $4)`,
+            event.ID, event.EntryID, event.Event, payload)
+        if err != nil {
+            return err
+        }
+    }
+
+    if err := tx.Commit(ctx); err != nil {
         return err
     }
 
@@ -103,4 +151,48 @@ func (r *productRepository) Update(ctx context.Context, product Product) error {
     }
 
     return nil
+}
+
+func (r *productRepository) GetHistory(ctx context.Context, productID string) ([]Event, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, entry_id, event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at`,
+        productID)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    events := []Event{}
+    for rows.Next() {
+        var event Event
+        var payload []byte
+        if err := rows.Scan(&event.ID, &event.EntryID, &event.Event, &payload); err != nil {
+            return nil, err
+        }
+
+        var ep eventPayload
+        if err := json.Unmarshal(payload, &ep); err != nil {
+            return nil, err
+        }
+
+        event.ModeratorID = ep.ModeratorID
+        event.Name = ep.Name
+        event.ApproveReason = ep.ApproveReason
+        event.RejectionReason = ep.RejectionReason
+        event.Price = ep.Price
+        event.Quantity = ep.Quantity
+        event.Category = ep.Category
+        event.Reason = ep.Reason
+
+        events = append(events, event)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return events, nil
 }

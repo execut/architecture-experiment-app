@@ -49,10 +49,6 @@ func TestStubMethods(t *testing.T) {
     require.NoError(t, err)
     require.Empty(t, search)
 
-    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: id})
-    require.NoError(t, err)
-    require.Empty(t, history)
-
     stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)
     require.Equal(t, contract.ModerationStats{}, stats)

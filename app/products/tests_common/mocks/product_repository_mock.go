@@ -42,17 +42,17 @@ func (m *MockProductRepository) EXPECT() *MockProductRepositoryMockRecorder {
 }
 
 // Create mocks base method.
-func (m *MockProductRepository) Create(ctx context.Context, product products.Product) error {
+func (m *MockProductRepository) Create(ctx context.Context, product products.Product, events []products.Event) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", ctx, product)
+	ret := m.ctrl.Call(m, "Create", ctx, product, events)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockProductRepositoryMockRecorder) Create(ctx, product any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) Create(ctx, product, events any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, product)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProductRepository)(nil).Create), ctx, product, events)
 }
 
 // Get mocks base method.
@@ -68,6 +68,21 @@ func (m *MockProductRepository) Get(ctx context.Context, productID string) (prod
 func (mr *MockProductRepositoryMockRecorder) Get(ctx, productID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockProductRepository)(nil).Get), ctx, productID)
+}
+
+// GetHistory mocks base method.
+func (m *MockProductRepository) GetHistory(ctx context.Context, productID string) ([]products.Event, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetHistory", ctx, productID)
+	ret0, _ := ret[0].([]products.Event)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetHistory indicates an expected call of GetHistory.
+func (mr *MockProductRepositoryMockRecorder) GetHistory(ctx, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetHistory", reflect.TypeOf((*MockProductRepository)(nil).GetHistory), ctx, productID)
 }
 
 // Update mocks base method.

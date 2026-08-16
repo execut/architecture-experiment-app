@@ -34,6 +34,15 @@ func TestProductLifecycle(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("history_after_create", func(t *testing.T) {
+        rows, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Len(t, rows, 1)
+        require.Equal(t, contract.EventProductCreated, rows[0].Event)
+        require.Equal(t, testProductName, rows[0].Name)
+    })
+
     t.Run("get", func(t *testing.T) {
         product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
 
@@ -166,6 +175,45 @@ func TestRejectProductNotFound(t *testing.T) {
     })
 
     require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestCreateProductAutoApproveIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Кот",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Equal(t, contract.Product{
+        ID:            productID,
+        UserID:        userID,
+        Name:          "Кот",
+        Status:        contract.ProductStatusApproved,
+        ApproveReason: contract.ProductApproveReasonAuto,
+    }, product)
+
+    rows, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Len(t, rows, 2)
+    require.Equal(t, contract.EventProductCreated, rows[0].Event)
+    require.Equal(t, contract.EventProductAutoApproved, rows[1].Event)
+    require.Equal(t, contract.ProductApproveReasonAuto, rows[1].ApproveReason)
 }
 
 func TestUpdateProductAlreadyChanged(t *testing.T) {
