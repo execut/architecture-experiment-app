@@ -423,6 +423,39 @@ func TestRejectedProducts(t *testing.T) {
     })
 }
 
+func TestProductApproveCustomReason(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "CustomApprove",
+    })
+    require.NoError(t, err)
+
+    customReason := "All looks good"
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+        Reason:      customReason,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusApproved, product.Status)
+    require.Equal(t, contract.ProductApproveReason(customReason), product.ApproveReason)
+}
+
 func TestListProductsByStatus(t *testing.T) {
     ctx := context.Background()
     application := testApplication(t, ctx)
