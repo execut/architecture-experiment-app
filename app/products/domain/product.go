@@ -95,6 +95,12 @@ func (p *Product) Reject(moderatorID string, reason ProductRejectionReason) erro
     return nil
 }
 
+func (p *Product) Delete() {
+    p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductDeleted{
+        ID: p.id,
+    }))
+}
+
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     p.events = append(p.events, event)
 
@@ -120,6 +126,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     case ProductAutoApproved:
         p.status = ProductStatusApproved
         p.approveReason = pl.ApproveReason
+        p.version = event.Version()
+    case ProductDeleted:
+        p.status = ProductStatusDeleted
         p.version = event.Version()
     }
 }

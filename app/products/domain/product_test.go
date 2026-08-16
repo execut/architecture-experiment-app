@@ -173,4 +173,12 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
         require.Len(t, product.EventList(), 3)
     })
+
+    t.Run("delete", func(t *testing.T) {
+        product.Delete()
+
+        require.Equal(t, domain.ProductStatusDeleted, product.Status())
+        require.Equal(t, 5, product.Version().Value())
+        require.Len(t, product.EventList(), 4)
+    })
 }

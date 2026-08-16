@@ -51,6 +51,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.saveAutoApproved(ctx, pl, event.Version().Value()); err != nil {
                 return err
             }
+        case domain.ProductDeleted:
+            if err := r.saveDeleted(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
         }
     }
 
@@ -204,6 +208,40 @@ func (r *Repository) saveAutoApproved(ctx context.Context, event domain.ProductA
     return tx.Commit(ctx)
 }
 
+func (r *Repository) saveDeleted(ctx context.Context, event domain.ProductDeleted, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET version = version + 1, status = 'deleted', deleted_at = NOW()
+        WHERE id = $1 AND version = $2`,
+        event.ID.Value(), version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_deleted",
+        map[string]interface{}{
+            "id": event.ID.Value(),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
 func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreated, version int) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
@@ -287,6 +325,11 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
         product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductRejected{
             ID:              id,
             RejectionReason: domain.ProductRejectionReason(rejectionReason),
+        }))
+    }
+    if domain.ProductStatus(status) == domain.ProductStatusDeleted {
+        product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductDeleted{
+            ID: id,
         }))
     }
     product.CleanEventList()

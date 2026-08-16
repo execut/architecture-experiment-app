@@ -142,6 +142,18 @@ func TestProductLifecycle(t *testing.T) {
         require.Empty(t, product.ApproveReason)
         require.Empty(t, product.RejectionReason)
     })
+
+    t.Run("delete", func(t *testing.T) {
+        err := application.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusDeleted, product.Status)
+    })
 }
 
 func TestProductAutoApproveLifecycle(t *testing.T) {
