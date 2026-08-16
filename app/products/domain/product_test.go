@@ -190,6 +190,58 @@ func TestProductDeleteBlocked(t *testing.T) {
     require.ErrorIs(t, err, domain.ErrProductBlocked)
 }
 
+func TestProductAutoRejectByKeyword(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    t.Run("when_free_keyword_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("FreeKeyword")
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
+        err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription("Получите подарок бесплатно при покупке"), false, "")
+        require.NoError(t, err)
+
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReasonAuto, product.RejectionReason())
+    })
+
+    t.Run("when_guarantee_keyword_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("GuaranteeKeyword")
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
+        err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription("Гарантия 100% на все товары"), false, "")
+        require.NoError(t, err)
+
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+    })
+
+    t.Run("when_approve_auto_rejected_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("NoManualApprove")
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
+        err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription("Товар бесплатно"), false, "")
+        require.NoError(t, err)
+
+        err = product.Approve("moderator", domain.ProductApproveReasonModerator)
+
+        require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+    })
+}
+
 func TestProductRenameResetsModeration(t *testing.T) {
     t.Parallel()
 

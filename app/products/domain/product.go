@@ -2,6 +2,7 @@ package domain
 
 import (
     "math"
+    "strings"
 
     pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
     pkgversion "architecture-bricks/pkg/optimistic-locking/value-objects/domain"
@@ -67,7 +68,20 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
         }))
     }
 
+    if containsForbiddenKeyword(description) {
+        p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductRejected{
+            ID:              p.id,
+            Name:            name,
+            RejectionReason: ProductRejectionReasonAuto,
+        }))
+    }
+
     return nil
+}
+
+func containsForbiddenKeyword(description ProductDescription) bool {
+    lower := strings.ToLower(description.Value())
+    return strings.Contains(lower, "бесплатно") || strings.Contains(lower, "гарантия 100%")
 }
 
 func isAutoApprovable(name ProductName) bool {
@@ -96,10 +110,21 @@ func (p *Product) Update(name ProductName, category ProductCategory, price Produ
         Description: description,
     }))
 
+    if containsForbiddenKeyword(description) {
+        p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductRejected{
+            ID:              p.id,
+            Name:            name,
+            RejectionReason: ProductRejectionReasonAuto,
+        }))
+    }
+
     return nil
 }
 
 func (p *Product) Approve(moderatorID string, reason ProductApproveReason) error {
+    if p.status == ProductStatusRejected && p.rejectionReason == ProductRejectionReasonAuto {
+        return ErrProductCannotBeApproved
+    }
     if moderatorID == p.userID.String() {
         return ErrSelfModeration
     }

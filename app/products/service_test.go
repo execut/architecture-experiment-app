@@ -1498,6 +1498,37 @@ func TestProductPriceJumpModeration(t *testing.T) {
     require.Empty(t, product.ApproveReason)
 }
 
+func TestProductAutoRejectKeyword(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "FreeKeyword",
+        Description: "Получите подарок бесплатно при покупке",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusRejected, product.Status)
+    require.Equal(t, contract.ProductRejectionReasonAuto, product.RejectionReason)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.ErrorIs(t, err, contract.ErrProductCannotBeApproved)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

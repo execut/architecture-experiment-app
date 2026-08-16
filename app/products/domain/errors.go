@@ -24,4 +24,5 @@ var (
     ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
     ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
     ErrProductBlocked          = errors.New("product blocked")
+    ErrProductCannotBeApproved = errors.New("product cannot be approved")
 )
