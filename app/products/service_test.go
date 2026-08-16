@@ -662,6 +662,33 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, newPrice, product.Price)
     })
 
+    t.Run("update_quantity", func(t *testing.T) {
+        quantityUpdateID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: quantityUpdateID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: quantityUpdateID,
+            UserID:    userID,
+            Name:      "QuantityUpdate",
+        })
+        require.NoError(t, err)
+
+        newQuantity := uint64(50)
+
+        err = service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: quantityUpdateID,
+            UserID:    userID,
+            Quantity:  newQuantity,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: quantityUpdateID})
+        require.NoError(t, err)
+        require.Equal(t, newQuantity, product.Quantity)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
@@ -761,14 +788,8 @@ func TestStubMethods(t *testing.T) {
     service := newTestService(t, ctx)
 
     productID := uuid.NewString()
-    userID := uuid.NewString()
     moderatorID := uuid.NewString()
 
-    require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
-        ProductID: productID,
-        UserID:    userID,
-        Quantity:  5,
-    }))
     require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{
         ProductID:   productID,
         ModeratorID: moderatorID,
