@@ -154,6 +154,23 @@ func TestApprove_when_invalid_moderator_id_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
 
+func TestApprove_when_already_approved_then_error_and_history_not_changed(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	err = product.Approve(uuid.NewString())
+	require.NoError(t, err)
+	historyBefore := len(product.EventList())
+
+	err = product.Approve(uuid.NewString())
+
+	require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
+	require.Len(t, product.EventList(), historyBefore)
+	require.Equal(t, "approved", product.Status())
+}
+
 func TestReject_when_invalid_moderator_id_then_error(t *testing.T) {
 	t.Parallel()
 

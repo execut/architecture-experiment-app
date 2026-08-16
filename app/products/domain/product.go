@@ -15,6 +15,7 @@ var (
 	ErrProductNotFound      = errors.New("product not found")
 	ErrProductNameNotChanged = errors.New("product name has not changed")
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
+	ErrProductAlreadyApproved = errors.New("product already approved")
 )
 
 const (
@@ -140,6 +141,10 @@ func (p *Product) ChangeName(newName string) error {
 
 // Approve — одобряет товар модератором с причиной "Moderator".
 func (p *Product) Approve(moderatorID string) error {
+	if p.status == statusApproved {
+		return ErrProductAlreadyApproved
+	}
+
 	if err := validateID(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
