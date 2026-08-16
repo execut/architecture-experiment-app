@@ -172,6 +172,30 @@ func TestChangePrice_when_price_exceeds_max_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
 }
 
+func TestApprove_when_moderator_owns_product_then_error(t *testing.T) {
+	t.Parallel()
+
+	ownerID := uuid.NewString()
+	product, err := domain.NewProduct(uuid.NewString(), ownerID, "Coffee", "", 0, 0, 0, "", false)
+	require.NoError(t, err)
+
+	err = product.Approve(ownerID, "")
+
+	require.ErrorIs(t, err, domain.ErrSelfModeration)
+}
+
+func TestReject_when_moderator_owns_product_then_error(t *testing.T) {
+	t.Parallel()
+
+	ownerID := uuid.NewString()
+	product, err := domain.NewProduct(uuid.NewString(), ownerID, "Coffee", "", 0, 0, 0, "", false)
+	require.NoError(t, err)
+
+	err = product.Reject(ownerID, "")
+
+	require.ErrorIs(t, err, domain.ErrSelfModeration)
+}
+
 func TestNewProduct_when_name_too_long_then_error(t *testing.T) {
 	t.Parallel()
 

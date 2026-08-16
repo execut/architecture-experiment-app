@@ -24,6 +24,7 @@ var (
 	ErrProductNameTooLong      = errors.New("product name too long")
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
+	ErrSelfModeration          = errors.New("cannot moderate own product")
 )
 
 const (
@@ -326,6 +327,10 @@ func (p *Product) Approve(moderatorID string, reason string) error {
 		return ErrInvalidUserID
 	}
 
+	if moderatorID == p.userID {
+		return ErrSelfModeration
+	}
+
 	if reason == "" {
 		reason = approveReasonModerator
 	}
@@ -351,6 +356,10 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 
 	if err := validateID(moderatorID); err != nil {
 		return ErrInvalidUserID
+	}
+
+	if moderatorID == p.userID {
+		return ErrSelfModeration
 	}
 
 	if reason == "" {
