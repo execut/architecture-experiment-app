@@ -134,6 +134,21 @@ func TestMarkDeleted_then_status_deleted(t *testing.T) {
 	require.Equal(t, "product_deleted", product.EventList()[1].Type)
 }
 
+func TestMarkDeleted_when_already_deleted_then_error_and_history_not_changed(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+	require.NoError(t, product.MarkDeleted())
+	historyBefore := len(product.EventList())
+
+	err = product.MarkDeleted()
+
+	require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
+	require.Len(t, product.EventList(), historyBefore)
+	require.Equal(t, "deleted", product.Status())
+}
+
 func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
 	t.Parallel()
 

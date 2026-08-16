@@ -17,6 +17,7 @@ var (
 	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
+	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 )
 
 const (
@@ -125,6 +126,10 @@ func (p *Product) recordEvent(event Event) {
 
 // MarkDeleted — помечает товар удалённым.
 func (p *Product) MarkDeleted() error {
+	if p.status == statusDeleted {
+		return ErrProductAlreadyDeleted
+	}
+
 	p.status = statusDeleted
 	p.version++
 	p.recordEvent(Event{Type: EventProductDeleted, Name: p.name})

@@ -25,6 +25,7 @@ func TestMapper_Map_when_domain_errors_then_contract_errors(t *testing.T) {
 	require.Equal(t, contract.ErrProductAlreadyChanged, mapper.Map(domain.ErrProductAlreadyChanged))
 	require.Equal(t, contract.ErrProductAlreadyApproved, mapper.Map(domain.ErrProductAlreadyApproved))
 	require.Equal(t, contract.ErrProductAlreadyRejected, mapper.Map(domain.ErrProductAlreadyRejected))
+	require.Equal(t, contract.ErrProductAlreadyDeleted, mapper.Map(domain.ErrProductAlreadyDeleted))
 }
 
 func TestMapper_Map_when_unknown_error_then_same_error(t *testing.T) {
