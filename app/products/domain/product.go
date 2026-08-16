@@ -23,6 +23,7 @@ const (
 	statusPending  = "pending"
 	statusApproved = "approved"
 	statusRejected = "rejected"
+	statusDeleted  = "deleted"
 
 	approveReasonModerator = "Moderator"
 	approveReasonAuto      = "Auto"
@@ -120,6 +121,15 @@ func (p *Product) AutoApproveIfMatches() {
 
 func (p *Product) recordEvent(event Event) {
 	p.events = append(p.events, event)
+}
+
+// MarkDeleted — помечает товар удалённым.
+func (p *Product) MarkDeleted() error {
+	p.status = statusDeleted
+	p.version++
+	p.recordEvent(Event{Type: EventProductDeleted, Name: p.name})
+
+	return nil
 }
 
 func (p *Product) Version() int {

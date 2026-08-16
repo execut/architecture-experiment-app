@@ -119,6 +119,21 @@ func TestChangeName_when_name_has_extra_spaces_then_normalized(t *testing.T) {
 	require.Equal(t, "Green Tea", product.Name())
 }
 
+func TestMarkDeleted_then_status_deleted(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	err = product.MarkDeleted()
+
+	require.NoError(t, err)
+	require.Equal(t, "deleted", product.Status())
+	require.Equal(t, 2, product.Version())
+	require.Len(t, product.EventList(), 2)
+	require.Equal(t, "product_deleted", product.EventList()[1].Type)
+}
+
 func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
 	t.Parallel()
 

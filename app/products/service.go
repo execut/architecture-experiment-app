@@ -105,7 +105,20 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
-    return nil
+	product, err := s.productRepository.Get(ctx, params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := product.MarkDeleted(); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := s.productRepository.Update(ctx, product, product.EventList()); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	return nil
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
