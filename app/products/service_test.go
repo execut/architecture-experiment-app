@@ -1176,6 +1176,28 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
     })
 
+    t.Run("get_with_timestamps", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "Timestamps",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{
+            ProductID:         pid,
+            IncludeTimestamps: true,
+        })
+        require.NoError(t, err)
+        require.NotEmpty(t, product.CreatedAt)
+        require.NotEmpty(t, product.UpdatedAt)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

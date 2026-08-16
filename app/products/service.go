@@ -77,7 +77,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     createdAt := time.Now()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9, $10)`,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, updated_at) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9, $10, NOW())`,
         params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description,
     )
     if err != nil {
@@ -713,15 +713,35 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     var product contract.Product
     var approveReason *string
     var rejectionReason *string
-    err := s.db.QueryRow(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description FROM product WHERE id = $1`,
-        params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description)
-    if errors.Is(err, pgx.ErrNoRows) {
-        return contract.Product{}, contract.ErrProductNotFound
-    }
-    if err != nil {
-        return contract.Product{}, err
+    if params.IncludeTimestamps {
+        var createdAt, updatedAt *time.Time
+        err := s.db.QueryRow(ctx,
+            `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description, created_at, updated_at FROM product WHERE id = $1`,
+            params.ProductID,
+        ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description, &createdAt, &updatedAt)
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.Product{}, contract.ErrProductNotFound
+        }
+        if err != nil {
+            return contract.Product{}, err
+        }
+        if createdAt != nil {
+            product.CreatedAt = createdAt.Format(time.RFC3339)
+        }
+        if updatedAt != nil {
+            product.UpdatedAt = updatedAt.Format(time.RFC3339)
+        }
+    } else {
+        err := s.db.QueryRow(ctx,
+            `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, description FROM product WHERE id = $1`,
+            params.ProductID,
+        ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category, &product.Price, &product.Quantity, &product.Description)
+        if errors.Is(err, pgx.ErrNoRows) {
+            return contract.Product{}, contract.ErrProductNotFound
+        }
+        if err != nil {
+            return contract.Product{}, err
+        }
     }
     if approveReason != nil {
         product.ApproveReason = contract.ProductApproveReason(*approveReason)
