@@ -115,6 +115,30 @@ func TestProductApproveOwnProduct(t *testing.T) {
     require.ErrorIs(t, err, domain.ErrSelfModeration)
 }
 
+func TestProductBlockDeleted(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    name, err := domain.NewProductName("BlockDeleted")
+    require.NoError(t, err)
+
+    product := domain.NewProduct(id)
+    err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription(""), false)
+    require.NoError(t, err)
+
+    err = product.Delete()
+    require.NoError(t, err)
+
+    err = product.Block("reason")
+
+    require.ErrorIs(t, err, domain.ErrProductNotDeleted)
+}
+
 func TestProductRenameResetsModeration(t *testing.T) {
     t.Parallel()
 
@@ -278,8 +302,9 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("block", func(t *testing.T) {
-        product.Block("Violates policy")
+        err := product.Block("Violates policy")
 
+        require.NoError(t, err)
         require.Equal(t, domain.ProductStatusBlocked, product.Status())
         require.Equal(t, 9, product.Version().Value())
         require.Len(t, product.EventList(), 8)

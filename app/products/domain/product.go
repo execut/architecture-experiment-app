@@ -173,11 +173,17 @@ func (p *Product) UpdateQuantity(quantity ProductQuantity) {
     }))
 }
 
-func (p *Product) Block(reason string) {
+func (p *Product) Block(reason string) error {
+    if p.status == ProductStatusDeleted {
+        return ErrProductNotDeleted
+    }
+
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductBlocked{
         ID:     p.id,
         Reason: reason,
     }))
+
+    return nil
 }
 
 func (p *Product) Unblock() {
