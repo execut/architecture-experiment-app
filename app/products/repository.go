@@ -94,9 +94,11 @@ func (r *Repository) saveUpdated(ctx context.Context, event domain.ProductUpdate
 
     tag, err := tx.Exec(ctx, `
         UPDATE product
-        SET version = version + 1, name = $1, status = 'pending', approve_reason = NULL, rejection_reason = NULL
-        WHERE id = $2 AND version = $3`,
-        event.Name.Value(), event.ID.Value(), version-1,
+        SET version = version + 1, name = $1, category = $2, price = $3, quantity = $4, description = $5,
+            status = 'pending', approve_reason = NULL, rejection_reason = NULL
+        WHERE id = $6 AND version = $7`,
+        event.Name.Value(), event.Category.Value(), event.Price.Value(), event.Quantity.Value(), event.Description.Value(),
+        event.ID.Value(), version-1,
     )
     if err != nil {
         return err
@@ -110,8 +112,12 @@ func (r *Repository) saveUpdated(ctx context.Context, event domain.ProductUpdate
         VALUES ($1, $2, $3, $4)`,
         uuid.New(), event.ID.Value(), "product_updated",
         map[string]interface{}{
-            "id":   event.ID.Value(),
-            "name": event.Name.Value(),
+            "id":          event.ID.Value(),
+            "name":        event.Name.Value(),
+            "category":    event.Category.Value(),
+            "price":       event.Price.Value(),
+            "quantity":    event.Quantity.Value(),
+            "description": event.Description.Value(),
         },
     ); err != nil {
         return err

@@ -86,17 +86,40 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return s.mapper.Map(err)
     }
 
-    name, err := domain.NewProductName(params.Name)
-    if err != nil {
-        return s.mapper.Map(err)
-    }
-
     product, err := s.repository.Load(ctx, productID)
     if err != nil {
         return s.mapper.Map(err)
     }
 
-    if err := product.Rename(name); err != nil {
+    name := product.Name()
+    if params.Name != "" {
+        name, err = domain.NewProductName(params.Name)
+        if err != nil {
+            return s.mapper.Map(err)
+        }
+    }
+
+    category := product.Category()
+    if params.NewCategory != nil {
+        category = domain.NewProductCategory(*params.NewCategory)
+    }
+
+    price := product.Price()
+    if params.NewPrice != nil {
+        price = domain.NewProductPrice(*params.NewPrice)
+    }
+
+    quantity := product.Quantity()
+    if params.NewQuantity != nil {
+        quantity = domain.NewProductQuantity(*params.NewQuantity)
+    }
+
+    description := product.Description()
+    if params.NewDescription != nil {
+        description = domain.NewProductDescription(*params.NewDescription)
+    }
+
+    if err := product.Update(name, category, price, quantity, description); err != nil {
         return s.mapper.Map(err)
     }
 

@@ -115,7 +115,7 @@ func TestProductRenameResetsModeration(t *testing.T) {
     newName, err := domain.NewProductName("New")
     require.NoError(t, err)
 
-    err = product.Rename(newName)
+    err = product.Update(newName, product.Category(), product.Price(), product.Quantity(), product.Description())
 
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusPending, product.Status())
@@ -155,7 +155,7 @@ func TestProductLifecycle(t *testing.T) {
         newName, err := domain.NewProductName("Tea")
         require.NoError(t, err)
 
-        err = product.Rename(newName)
+        err = product.Update(newName, product.Category(), product.Price(), product.Quantity(), product.Description())
 
         require.NoError(t, err)
         require.Equal(t, newName, product.Name())
@@ -166,7 +166,7 @@ func TestProductLifecycle(t *testing.T) {
     t.Run("rename_same_name", func(t *testing.T) {
         sameName := product.Name()
 
-        err := product.Rename(sameName)
+        err := product.Update(sameName, product.Category(), product.Price(), product.Quantity(), product.Description())
 
         require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
         require.Equal(t, 2, product.Version().Value())

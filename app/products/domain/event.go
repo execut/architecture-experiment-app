@@ -27,8 +27,12 @@ type ProductCreated struct {
 }
 
 type ProductUpdated struct {
-    ID   ProductID
-    Name ProductName
+    ID          ProductID
+    Name        ProductName
+    Category    ProductCategory
+    Price       ProductPrice
+    Quantity    ProductQuantity
+    Description ProductDescription
 }
 
 type ProductApproved struct {

@@ -957,6 +957,49 @@ func TestProductCreateWithDescription(t *testing.T) {
     require.Equal(t, desc, product.Description)
 }
 
+func TestProductExtendedUpdate(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "ExtendedUpdate",
+    })
+    require.NoError(t, err)
+
+    newCategory := "Food"
+    newPrice := uint64(2500)
+    newQuantity := uint64(7)
+    newDescription := "Desc"
+
+    err = application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "Updated",
+        NewCategory:    &newCategory,
+        NewPrice:       &newPrice,
+        NewQuantity:    &newQuantity,
+        NewDescription: &newDescription,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Updated", product.Name)
+    require.Equal(t, "Food", product.Category)
+    require.Equal(t, uint64(2500), product.Price)
+    require.Equal(t, uint64(7), product.Quantity)
+    require.Equal(t, "Desc", product.Description)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

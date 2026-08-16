@@ -71,14 +71,18 @@ func isAutoApprovable(name ProductName) bool {
     return false
 }
 
-func (p *Product) Rename(name ProductName) error {
-    if p.name == name {
+func (p *Product) Update(name ProductName, category ProductCategory, price ProductPrice, quantity ProductQuantity, description ProductDescription) error {
+    if p.name == name && p.category == category && p.price == price && p.quantity == quantity && p.description == description {
         return ErrProductNameNotChanged
     }
 
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductUpdated{
-        ID:   p.id,
-        Name: name,
+        ID:          p.id,
+        Name:        name,
+        Category:    category,
+        Price:       price,
+        Quantity:    quantity,
+        Description: description,
     }))
 
     return nil
@@ -178,6 +182,10 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.version = event.Version()
     case ProductUpdated:
         p.name = pl.Name
+        p.category = pl.Category
+        p.price = pl.Price
+        p.quantity = pl.Quantity
+        p.description = pl.Description
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
