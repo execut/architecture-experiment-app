@@ -32,6 +32,7 @@ func TestProductLifecycle(t *testing.T) {
             Name:      testProductName,
             Category:  testCategory,
             Price:     testPrice,
+            Quantity:  testQuantity,
         })
 
         require.NoError(t, err)
@@ -57,6 +58,7 @@ func TestProductLifecycle(t *testing.T) {
             Status:   contract.ProductStatusPending,
             Category: testCategory,
             Price:    testPrice,
+            Quantity: testQuantity,
         }, product)
     })
 
@@ -79,6 +81,7 @@ func TestProductLifecycle(t *testing.T) {
             Status:   contract.ProductStatusPending,
             Category: testCategory,
             Price:    testPrice,
+            Quantity: testQuantity,
         }, product)
     })
 

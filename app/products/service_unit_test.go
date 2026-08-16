@@ -100,6 +100,33 @@ func TestCreateProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("when_quantity_specified_then_quantity_saved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, testQuantity, p.Quantity)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      testProductName,
+            Quantity:  testQuantity,
+        })
+
+        require.NoError(t, err)
+    })
+
     t.Run("when_invalid_product_id_then_err_invalid_product_id", func(t *testing.T) {
         t.Parallel()
 
