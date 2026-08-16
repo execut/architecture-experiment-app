@@ -14,6 +14,7 @@ const (
     autoApproveNameDog = "Собака"
 
     maxNameLength = 200
+    maxPrice      = 10_000_000
 )
 
 var (
@@ -30,6 +31,7 @@ var (
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
     ErrProductNameTooLong     = errors.New("product name too long")
+    ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -110,6 +112,10 @@ func (p *Product) Create(userID, name, category, description string, price, quan
         return ErrProductQuantityRequired
     }
 
+    if price > maxPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductCreated{
         UserID:            userID,
         Name:              name,
@@ -148,9 +154,15 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
-// UpdatePrice обновляет цену товара.
-func (p *Product) UpdatePrice(price uint64) {
+// UpdatePrice обновляет цену товара. Цена не должна превышать максимально допустимую.
+func (p *Product) UpdatePrice(price uint64) error {
+    if price > maxPrice {
+        return ErrProductPriceExceeded
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductPriceChanged{Price: price}))
+
+    return nil
 }
 
 // UpdateQuantity обновляет количество товара на складе.
