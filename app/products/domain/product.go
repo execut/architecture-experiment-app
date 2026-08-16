@@ -2,6 +2,7 @@ package domain
 
 import (
     "errors"
+    "strings"
 
     events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
@@ -77,6 +78,8 @@ func (p *Product) Create(userID, name string) error {
         return ErrInvalidUserID
     }
 
+    name = normalizeName(name)
+
     if name == "" {
         return ErrProductNameRequired
     }
@@ -95,6 +98,12 @@ func (p *Product) Create(userID, name string) error {
 
 // UpdateName обновляет название товара. Если название не изменилось, возвращает ошибку.
 func (p *Product) UpdateName(name string) error {
+    name = normalizeName(name)
+
+    if name == "" {
+        return ErrProductNameRequired
+    }
+
     if name == p.name {
         return ErrProductNameNotChanged
     }
@@ -102,6 +111,11 @@ func (p *Product) UpdateName(name string) error {
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductUpdated{Name: name}))
 
     return nil
+}
+
+// normalizeName убирает лишние пробелы: обрезает по краям и схлопывает внутренние.
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
 }
 
 // Approve одобряет товар модератором. Повторное одобрение уже одобренного товара запрещено.

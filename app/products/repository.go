@@ -149,7 +149,7 @@ func eventName(event events.Event) string {
 
 func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id
+        SELECT id, name, user_id, version
         FROM product
         WHERE status = 'pending'
         ORDER BY created_at ASC`)
@@ -158,25 +158,30 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
     }
     defer rows.Close()
 
-    var ids []string
+    products := make([]*domain.Product, 0)
     for rows.Next() {
-        var id string
-        if err := rows.Scan(&id); err != nil {
+        var id, name, userID string
+        var version int64
+        if err := rows.Scan(&id, &name, &userID, &version); err != nil {
             return nil, err
         }
-        ids = append(ids, id)
-    }
-    if err := rows.Err(); err != nil {
-        return nil, err
-    }
 
-    products := make([]*domain.Product, 0, len(ids))
-    for _, id := range ids {
-        product, err := r.Load(ctx, id)
+        product, err := domain.NewProduct(id)
         if err != nil {
             return nil, err
         }
+
+        product.AddAndApplyEvent(events.NewEvent(version, domain.EventProductCreated{
+            UserID: userID,
+            Name:   name,
+        }))
+        product.CleanEventList()
+        product.MarkExists()
+
         products = append(products, product)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
     }
 
     return products, nil

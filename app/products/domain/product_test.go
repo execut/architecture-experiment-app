@@ -327,3 +327,45 @@ func TestProductExists(t *testing.T) {
 
     require.True(t, product.Exists())
 }
+
+func TestProductNameNormalization(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_create_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "  Coffee  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Coffee", product.Name())
+    })
+
+    t.Run("when_update_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.UpdateName("  Green   Tea  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Green Tea", product.Name())
+    })
+
+    t.Run("when_create_with_only_spaces_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "   ")
+
+        require.ErrorIs(t, err, domain.ErrProductNameRequired)
+    })
+}
