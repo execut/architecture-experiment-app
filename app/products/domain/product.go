@@ -8,6 +8,11 @@ import (
     "github.com/google/uuid"
 )
 
+const (
+    autoApproveNameCat = "Кот"
+    autoApproveNameDog = "Собака"
+)
+
 var (
     ErrInvalidProductID     = errors.New("invalid product id")
     ErrInvalidUserID        = errors.New("invalid user id")
@@ -32,6 +37,7 @@ type ProductApproveReason string
 
 const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
+    ProductApproveReasonAuto      ProductApproveReason = "Auto"
 )
 
 type ProductRejectionReason string
@@ -63,6 +69,7 @@ func NewProduct(id string) (*Product, error) {
 }
 
 // Create создаёт товар с указанием пользователя и названия.
+// Товары с названием «Кот» или «Собака» автоматически одобряются с причиной "Auto".
 func (p *Product) Create(userID, name string) error {
     if _, err := uuid.Parse(userID); err != nil {
         return ErrInvalidUserID
@@ -76,6 +83,10 @@ func (p *Product) Create(userID, name string) error {
         UserID: userID,
         Name:   name,
     }))
+
+    if name == autoApproveNameCat || name == autoApproveNameDog {
+        p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductAutoApproved{Name: name}))
+    }
 
     return nil
 }
@@ -119,6 +130,9 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
     case EventProductRejected:
         p.status = ProductStatusRejected
         p.rejectionReason = ProductRejectionReasonModerator
+    case EventProductAutoApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = ProductApproveReasonAuto
     }
 
     p.version = event.Version()

@@ -168,6 +168,52 @@ func TestProductReject(t *testing.T) {
     require.Len(t, product.EventList(), 2)
 }
 
+func TestProductCreateAutoApprove(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_cat_name_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Кот")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+        require.Len(t, product.EventList(), 2)
+    })
+
+    t.Run("when_dog_name_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Собака")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+        require.Len(t, product.EventList(), 2)
+    })
+
+    t.Run("when_regular_name_then_not_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Coffee")
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+        require.Empty(t, product.ApproveReason())
+        require.Len(t, product.EventList(), 1)
+    })
+}
+
 func TestProductEventList(t *testing.T) {
     t.Parallel()
 

@@ -70,6 +70,20 @@ func TestEventFromStored(t *testing.T) {
         require.Equal(t, "mod", rejected.ModeratorID)
     })
 
+    t.Run("when_auto_approved_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductAutoApproved{Name: "Кот"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductAutoApproved, 5, payload)
+
+        require.NoError(t, err)
+        autoApproved, ok := event.Payload().(domain.EventProductAutoApproved)
+        require.True(t, ok)
+        require.Equal(t, "Кот", autoApproved.Name)
+    })
+
     t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
         t.Parallel()
 

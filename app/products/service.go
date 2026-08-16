@@ -6,6 +6,8 @@ import (
     "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
 
+    events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+
     "github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -148,7 +150,53 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    events, err := s.repository.LoadHistory(ctx, params.ProductID)
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    rows := make([]contract.ProductHistoryRow, 0, len(events))
+    for _, event := range events {
+        rows = append(rows, MapEventToHistoryRow(event))
+    }
+
+    return rows, nil
+}
+
+// MapEventToHistoryRow переводит доменное событие в строку истории.
+func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
+    switch payload := event.Payload().(type) {
+    case domain.EventProductCreated:
+        return contract.ProductHistoryRow{
+            Event: contract.EventProductCreated,
+            Name:  payload.Name,
+        }
+    case domain.EventProductUpdated:
+        return contract.ProductHistoryRow{
+            Event: contract.EventProductUpdated,
+            Name:  payload.Name,
+        }
+    case domain.EventProductApproved:
+        return contract.ProductHistoryRow{
+            Event:         contract.EventProductApproved,
+            ModeratorID:   payload.ModeratorID,
+            ApproveReason: contract.ProductApproveReasonModerator,
+        }
+    case domain.EventProductRejected:
+        return contract.ProductHistoryRow{
+            Event:           contract.EventProductRejected,
+            ModeratorID:     payload.ModeratorID,
+            RejectionReason: contract.ProductRejectionReasonModerator,
+        }
+    case domain.EventProductAutoApproved:
+        return contract.ProductHistoryRow{
+            Event:         contract.EventProductAutoApproved,
+            Name:          payload.Name,
+            ApproveReason: contract.ProductApproveReasonAuto,
+        }
+    }
+
+    return contract.ProductHistoryRow{}
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

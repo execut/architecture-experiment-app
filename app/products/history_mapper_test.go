@@ -1,0 +1,74 @@
+package products_test
+
+import (
+    "testing"
+
+    "architecture-bricks/app/products"
+    "architecture-bricks/app/products/domain"
+    "architecture-bricks/contract"
+
+    events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+
+    "github.com/stretchr/testify/require"
+)
+
+func TestMapEventToHistoryRow(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_created_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(1, domain.EventProductCreated{UserID: "user", Name: "Coffee"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductCreated, row.Event)
+        require.Equal(t, "Coffee", row.Name)
+    })
+
+    t.Run("when_updated_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(2, domain.EventProductUpdated{Name: "Tea"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductUpdated, row.Event)
+        require.Equal(t, "Tea", row.Name)
+    })
+
+    t.Run("when_approved_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(3, domain.EventProductApproved{ModeratorID: "mod"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductApproved, row.Event)
+        require.Equal(t, "mod", row.ModeratorID)
+        require.Equal(t, contract.ProductApproveReasonModerator, row.ApproveReason)
+    })
+
+    t.Run("when_rejected_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(4, domain.EventProductRejected{ModeratorID: "mod"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductRejected, row.Event)
+        require.Equal(t, contract.ProductRejectionReasonModerator, row.RejectionReason)
+    })
+
+    t.Run("when_auto_approved_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(5, domain.EventProductAutoApproved{Name: "Кот"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductAutoApproved, row.Event)
+        require.Equal(t, "Кот", row.Name)
+        require.Equal(t, contract.ProductApproveReasonAuto, row.ApproveReason)
+    })
+}

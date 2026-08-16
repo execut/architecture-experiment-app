@@ -140,7 +140,45 @@ func eventName(event events.Event) string {
         return domain.EventTypeProductApproved
     case domain.EventProductRejected:
         return domain.EventTypeProductRejected
+    case domain.EventProductAutoApproved:
+        return domain.EventTypeProductAutoApproved
     }
 
     return ""
+}
+
+func (r *Repository) LoadHistory(ctx context.Context, id string) ([]events.Event, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at ASC`, id)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var result []events.Event
+    var version int64
+    for rows.Next() {
+        version++
+
+        var eventType string
+        var payload []byte
+        if err := rows.Scan(&eventType, &payload); err != nil {
+            return nil, err
+        }
+
+        event, err := domain.EventFromStored(eventType, version, payload)
+        if err != nil {
+            return nil, err
+        }
+
+        result = append(result, event)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return result, nil
 }
