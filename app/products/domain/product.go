@@ -63,6 +63,7 @@ type Product struct {
     userID          string
     name            string
     category        string
+    description     string
     price           uint64
     quantity        uint64
     lowStockThreshold uint64
@@ -86,7 +87,7 @@ func NewProduct(id string) (*Product, error) {
 // Create создаёт товар с указанием пользователя, названия, категории, цены, количества и порога остатков.
 // При requirePriceQuantity=true цена и количество обязаны быть больше нуля.
 // Товары с названием «Кот» или «Собака» автоматически одобряются с причиной "Auto".
-func (p *Product) Create(userID, name, category string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool) error {
+func (p *Product) Create(userID, name, category, description string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool) error {
     if _, err := uuid.Parse(userID); err != nil {
         return ErrInvalidUserID
     }
@@ -112,6 +113,7 @@ func (p *Product) Create(userID, name, category string, price, quantity, lowStoc
         UserID:            userID,
         Name:              name,
         Category:          category,
+        Description:       description,
         Price:             price,
         Quantity:          quantity,
         LowStockThreshold: lowStockThreshold,
@@ -228,6 +230,7 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.userID = payload.UserID
         p.name = payload.Name
         p.category = payload.Category
+        p.description = payload.Description
         p.price = payload.Price
         p.quantity = payload.Quantity
         p.lowStockThreshold = payload.LowStockThreshold
@@ -303,6 +306,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Category() string {
     return p.category
+}
+
+func (p *Product) Description() string {
+    return p.description
 }
 
 func (p *Product) Price() uint64 {

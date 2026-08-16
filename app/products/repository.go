@@ -36,9 +36,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 
     if product.Exists() {
         result, err := tx.Exec(ctx, `
-            UPDATE product SET name = $1, category = $2, price = $3, quantity = $4, low_stock_threshold = $5, status = $6, approve_reason = $7, rejection_reason = $8, version = version + 1
-            WHERE id = $9 AND version = $10`,
-            product.Name(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), product.Version()-1)
+            UPDATE product SET name = $1, category = $2, description = $3, price = $4, quantity = $5, low_stock_threshold = $6, status = $7, approve_reason = $8, rejection_reason = $9, version = version + 1
+            WHERE id = $10 AND version = $11`,
+            product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), product.Version()-1)
         if err != nil {
             return err
         }
@@ -48,9 +48,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
         }
     } else {
         _, err = tx.Exec(ctx, `
-            INSERT INTO product (id, name, user_id, category, price, quantity, low_stock_threshold, status, version)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), product.Version())
+            INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, version)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), product.Version())
         if err != nil {
             var pgErr *pgconn.PgError
             if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -164,7 +164,7 @@ func eventName(event events.Event) string {
 
 func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, version
+        SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, version
         FROM product
         WHERE status = 'pending'
         ORDER BY created_at ASC`)
@@ -175,10 +175,10 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
 
     products := make([]*domain.Product, 0)
     for rows.Next() {
-        var id, name, userID, category string
+        var id, name, userID, category, description string
         var price, quantity, lowStockThreshold uint64
         var version int64
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &version); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &description, &price, &quantity, &lowStockThreshold, &version); err != nil {
             return nil, err
         }
 
@@ -191,6 +191,7 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
             UserID:            userID,
             Name:              name,
             Category:          category,
+            Description:       description,
             Price:             price,
             Quantity:          quantity,
             LowStockThreshold: lowStockThreshold,
@@ -209,7 +210,7 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
 
 func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, version
+        SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, version
         FROM product
         WHERE status = 'rejected'
         ORDER BY created_at ASC`)
@@ -220,10 +221,10 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
 
     products := make([]*domain.Product, 0)
     for rows.Next() {
-        var id, name, userID, category string
+        var id, name, userID, category, description string
         var price, quantity, lowStockThreshold uint64
         var version int64
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &version); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &description, &price, &quantity, &lowStockThreshold, &version); err != nil {
             return nil, err
         }
 
@@ -236,6 +237,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
             UserID:            userID,
             Name:              name,
             Category:          category,
+            Description:       description,
             Price:             price,
             Quantity:          quantity,
             LowStockThreshold: lowStockThreshold,
@@ -257,7 +259,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
 
 func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*domain.Product, error) {
     query := `
-        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, version
+        SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, version
         FROM product
         WHERE 1 = 1`
     var args []interface{}
@@ -313,7 +315,7 @@ func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStat
 
 func (r *Repository) SearchByName(ctx context.Context, query string) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, version
+        SELECT id, name, user_id, category, description, price, quantity, low_stock_threshold, status, version
         FROM product
         WHERE name ILIKE '%' || $1 || '%'
         ORDER BY created_at ASC`, query)
@@ -339,10 +341,10 @@ func (r *Repository) SearchByName(ctx context.Context, query string) ([]*domain.
 
 // scanAndBuildProduct строит доменный товар из строки таблицы product.
 func (r *Repository) scanAndBuildProduct(row pgx.Row) (*domain.Product, error) {
-    var id, name, userID, category, status string
+    var id, name, userID, category, description, status string
     var price, quantity, lowStockThreshold uint64
     var version int64
-    if err := row.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &status, &version); err != nil {
+    if err := row.Scan(&id, &name, &userID, &category, &description, &price, &quantity, &lowStockThreshold, &status, &version); err != nil {
         return nil, err
     }
 
@@ -355,6 +357,7 @@ func (r *Repository) scanAndBuildProduct(row pgx.Row) (*domain.Product, error) {
         UserID:            userID,
         Name:              name,
         Category:          category,
+        Description:       description,
         Price:             price,
         Quantity:          quantity,
         LowStockThreshold: lowStockThreshold,

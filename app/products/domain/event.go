@@ -26,6 +26,7 @@ type EventProductCreated struct {
     UserID            string
     Name              string
     Category          string
+    Description       string
     Price             uint64
     Quantity          uint64
     LowStockThreshold uint64
