@@ -1,6 +1,7 @@
 package domain
 
 const maxProductPrice = 10_000_000
+const maxAutoApprovePrice = 5_000
 
 type ProductPrice struct {
     value uint64

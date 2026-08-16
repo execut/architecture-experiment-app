@@ -26,6 +26,33 @@ func TestProductAutoApprove(t *testing.T) {
         require.NoError(t, err)
 
         product := domain.NewProduct(id)
+        product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(100), domain.NewProductQuantity(1), domain.NewProductDescription(""), false, "")
+
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+        require.Len(t, product.EventList(), 2)
+    })
+
+    t.Run("when_cat_with_high_price_then_pending", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("Кот")
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
+        product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(6000), domain.NewProductQuantity(1), domain.NewProductDescription(""), false, "")
+
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+        require.Len(t, product.EventList(), 1)
+    })
+
+    t.Run("when_cat_name_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("Кот")
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
         product.Create(userID, name, domain.NewProductCategory("Drinks"), domain.NewProductPrice(100), domain.NewProductQuantity(5), domain.NewProductDescription(""), false, "")
 
         require.Equal(t, domain.ProductStatusApproved, product.Status())

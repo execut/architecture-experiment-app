@@ -57,7 +57,7 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
         IdempotencyKey: idempotencyKey,
     }))
 
-    if isAutoApprovable(name) {
+    if isAutoApprovable(name) && price.Value() <= maxAutoApprovePrice {
         p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductAutoApproved{
             ID:            p.id,
             Name:          name,
