@@ -8,6 +8,6 @@ type Repository interface {
     History(ctx context.Context, id ProductID) ([]ProductHistoryRow, error)
     PendingProducts(ctx context.Context) ([]*Product, error)
     RejectedProducts(ctx context.Context) ([]*Product, error)
-    ListProducts(ctx context.Context, status ProductStatus, category string) ([]*Product, error)
+    ListProducts(ctx context.Context, status ProductStatus, category string, priceFrom, priceTo uint64) ([]*Product, error)
     SearchProducts(ctx context.Context, query string) ([]*Product, error)
 }

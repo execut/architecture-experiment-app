@@ -764,6 +764,71 @@ func TestListProductsByCategory(t *testing.T) {
     })
 }
 
+func TestListProductsByPriceRange(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    cheapID := uuid.NewString()
+    expensiveID := uuid.NewString()
+    inRangeID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{cheapID, expensiveID, inRangeID} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: cheapID,
+        UserID:    userID,
+        Name:      "Cheap",
+        Price:     500,
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: expensiveID,
+        UserID:    userID,
+        Name:      "Expensive",
+        Price:     5000,
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: inRangeID,
+        UserID:    userID,
+        Name:      "InRange",
+        Price:     2000,
+    })
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{PriceFrom: 1000, PriceTo: 3000})
+    require.NoError(t, err)
+
+    require.NotContains(t, products, contract.Product{
+        ID:     cheapID,
+        Name:   "Cheap",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+        Price:  500,
+    })
+    require.NotContains(t, products, contract.Product{
+        ID:     expensiveID,
+        Name:   "Expensive",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+        Price:  5000,
+    })
+    require.Contains(t, products, contract.Product{
+        ID:     inRangeID,
+        Name:   "InRange",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+        Price:  2000,
+    })
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 
