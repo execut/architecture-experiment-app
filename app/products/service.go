@@ -59,10 +59,15 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     autoApprove := (params.Name == "Кот" || params.Name == "Собака") && params.Price <= 5000
+    autoReject := isFraudulent(params.Description)
 
     status := contract.ProductStatusPending
     approveReason := ""
-    if autoApprove {
+    rejectionReason := ""
+    if autoReject {
+        status = contract.ProductStatusRejected
+        rejectionReason = string(contract.ProductRejectionReasonAuto)
+    } else if autoApprove {
         status = contract.ProductStatusApproved
         approveReason = string(contract.ProductApproveReasonAuto)
     }
@@ -76,9 +81,9 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     createdAt := time.Now()
 
     tag, err := tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, updated_at, idempotency_key) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9, $10, NOW(), NULLIF($11, ''))
+        `INSERT INTO product (id, name, user_id, status, approve_reason, rejection_reason, category, price, quantity, low_stock_threshold, description, updated_at, idempotency_key) VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), $7, $8, $9, $10, $11, NOW(), NULLIF($12, ''))
          ON CONFLICT DO NOTHING`,
-        params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.IdempotencyKey,
+        params.ProductID, params.Name, params.UserID, status, approveReason, rejectionReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.IdempotencyKey,
     )
     if err != nil {
         return err
@@ -95,7 +100,12 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
-    if autoApprove {
+    if autoReject {
+        payload := productEventPayload{Name: params.Name, RejectionReason: string(contract.ProductRejectionReasonAuto)}
+        if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductRejected, payload, createdAt.Add(time.Second)); err != nil {
+            return err
+        }
+    } else if autoApprove {
         payload := productEventPayload{Name: params.Name, ApproveReason: string(contract.ProductApproveReasonAuto)}
         if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductAutoApproved, payload, createdAt.Add(time.Second)); err != nil {
             return err
@@ -135,6 +145,11 @@ type productEventPayload struct {
 
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
+}
+
+func isFraudulent(description string) bool {
+    lowered := strings.ToLower(description)
+    return strings.Contains(lowered, "бесплатно") || strings.Contains(lowered, "гарантия 100%")
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -200,10 +215,23 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return contract.ErrProductNameNotChanged
     }
 
-    args = append(args, contract.ProductStatusPending, params.ProductID, version)
-    sets = append(sets, `status = $`+strconv.Itoa(len(args)-2))
-    sets = append(sets, `approve_reason = NULL`)
-    sets = append(sets, `rejection_reason = NULL`)
+    newDescription := ""
+    if params.NewDescription != nil {
+        newDescription = *params.NewDescription
+    }
+    autoReject := isFraudulent(newDescription)
+
+    if autoReject {
+        args = append(args, contract.ProductStatusRejected, string(contract.ProductRejectionReasonAuto), params.ProductID, version)
+        sets = append(sets, `status = $`+strconv.Itoa(len(args)-3))
+        sets = append(sets, `approve_reason = NULL`)
+        sets = append(sets, `rejection_reason = $`+strconv.Itoa(len(args)-2))
+    } else {
+        args = append(args, contract.ProductStatusPending, params.ProductID, version)
+        sets = append(sets, `status = $`+strconv.Itoa(len(args)-2))
+        sets = append(sets, `approve_reason = NULL`)
+        sets = append(sets, `rejection_reason = NULL`)
+    }
 
     query := `UPDATE product SET ` + strings.Join(sets, ", ") + `, version = version + 1 WHERE id = $` + strconv.Itoa(len(args)-1) + ` AND version = $` + strconv.Itoa(len(args))
 
@@ -223,6 +251,13 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductUpdated, productEventPayload{Name: params.Name}, time.Now()); err != nil {
         return err
+    }
+
+    if autoReject {
+        payload := productEventPayload{Name: params.Name, RejectionReason: string(contract.ProductRejectionReasonAuto)}
+        if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductRejected, payload, time.Now()); err != nil {
+            return err
+        }
     }
 
     if err := tx.Commit(ctx); err != nil {
@@ -370,10 +405,11 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     var name string
     var status contract.ProductStatus
     var ownerUserID string
+    var rejectionReason *string
     err := s.db.QueryRow(ctx,
-        `SELECT version, name, status, user_id FROM product WHERE id = $1`,
+        `SELECT version, name, status, user_id, rejection_reason FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&version, &name, &status, &ownerUserID)
+    ).Scan(&version, &name, &status, &ownerUserID, &rejectionReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -387,6 +423,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 
     if status == contract.ProductStatusApproved {
         return contract.ErrProductAlreadyApproved
+    }
+
+    if rejectionReason != nil && *rejectionReason == string(contract.ProductRejectionReasonAuto) {
+        return contract.ErrProductCannotBeApproved
     }
 
     approveReason := string(contract.ProductApproveReasonModerator)
