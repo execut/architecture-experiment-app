@@ -829,6 +829,55 @@ func TestListProductsByPriceRange(t *testing.T) {
     })
 }
 
+func TestListProductsSortByPrice(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    lowPriceID := uuid.NewString()
+    highPriceID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{lowPriceID, highPriceID} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: lowPriceID,
+        UserID:    userID,
+        Name:      "LowPrice",
+        Price:     100,
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: highPriceID,
+        UserID:    userID,
+        Name:      "HighPrice",
+        Price:     9999,
+    })
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+    require.NoError(t, err)
+
+    require.Contains(t, products, contract.Product{
+        ID:     lowPriceID,
+        Name:   "LowPrice",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+        Price:  100,
+    })
+    require.Contains(t, products, contract.Product{
+        ID:     highPriceID,
+        Name:   "HighPrice",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+        Price:  9999,
+    })
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

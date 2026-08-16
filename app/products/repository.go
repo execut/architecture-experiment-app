@@ -4,6 +4,8 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
+    "strings"
 
     "architecture-bricks/app/products/domain"
     pkgdomain "architecture-bricks/pkg/optimistic-locking/business-events/value-objects/domain"
@@ -748,15 +750,25 @@ func (r *Repository) RejectedProducts(ctx context.Context) ([]*domain.Product, e
     return products, nil
 }
 
-func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64) ([]*domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*domain.Product, error) {
+    orderBy := "created_at"
+    if sortBy == "price" {
+        orderBy = "price"
+    }
+
+    direction := "ASC"
+    if strings.EqualFold(sortOrder, "desc") {
+        direction = "DESC"
+    }
+
+    query := fmt.Sprintf(`
         SELECT id, name, user_id, category, price, quantity, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
         WHERE ($1 = '' OR status = $1) AND ($2 = '' OR category = $2)
           AND ($3 = 0 OR price >= $3) AND ($4 = 0 OR price <= $4)
-        ORDER BY created_at`,
-        string(status), category, priceFrom, priceTo,
-    )
+        ORDER BY %s %s`, orderBy, direction)
+
+    rows, err := r.pool.Query(ctx, query, string(status), category, priceFrom, priceTo)
     if err != nil {
         return nil, err
     }
