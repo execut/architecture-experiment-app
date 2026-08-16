@@ -68,3 +68,21 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 
 	return domain.NewExistingProduct(productID, userID, name, status, version)
 }
+
+func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE product
+		SET name = $1, version = version + 1
+		WHERE id = $2 AND version = $3`,
+		product.Name(), product.ID(), product.Version()-1,
+	)
+	if err != nil {
+		return r.mapError(err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return domain.ErrProductAlreadyChanged
+	}
+
+	return nil
+}

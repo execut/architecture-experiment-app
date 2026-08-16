@@ -43,7 +43,20 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
-    return nil
+	product, err := s.productRepository.Get(ctx, params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := product.ChangeName(params.Name); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := s.productRepository.Update(ctx, product); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	return nil
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {

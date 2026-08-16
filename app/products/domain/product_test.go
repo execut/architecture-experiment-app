@@ -16,16 +16,24 @@ func TestProductLifecycle(t *testing.T) {
 	id := uuid.NewString()
 	userID := uuid.NewString()
 
-	// действие: создание товара с uuid и названием
 	product, err := domain.NewProduct(id, userID, "Coffee")
-
-	// проверка
 	require.NoError(t, err)
-	require.Equal(t, id, product.ID())
-	require.Equal(t, userID, product.UserID())
-	require.Equal(t, "Coffee", product.Name())
-	require.Equal(t, "pending", product.Status())
-	require.Equal(t, 1, product.Version())
+
+	t.Run("create", func(t *testing.T) {
+		require.Equal(t, id, product.ID())
+		require.Equal(t, userID, product.UserID())
+		require.Equal(t, "Coffee", product.Name())
+		require.Equal(t, "pending", product.Status())
+		require.Equal(t, 1, product.Version())
+	})
+
+	t.Run("change_name", func(t *testing.T) {
+		err := product.ChangeName("Tea")
+
+		require.NoError(t, err)
+		require.Equal(t, "Tea", product.Name())
+		require.Equal(t, 2, product.Version())
+	})
 }
 
 func TestNewProduct_when_invalid_id_then_error(t *testing.T) {
@@ -90,4 +98,17 @@ func TestNewExistingProduct_when_invalid_user_id_then_error(t *testing.T) {
 	_, err := domain.NewExistingProduct(uuid.NewString(), "not-a-uuid", "Coffee", "pending", 1)
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}
+
+func TestChangeName_when_name_unchanged_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	err = product.ChangeName("Coffee")
+
+	require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+	require.Equal(t, "Coffee", product.Name())
+	require.Equal(t, 1, product.Version())
 }

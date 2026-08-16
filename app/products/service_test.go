@@ -2,6 +2,9 @@ package products_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"sync"
 	"testing"
 
 	"architecture-bricks/app"
@@ -53,6 +56,26 @@ func TestServiceLifecycle(t *testing.T) {
 			Status: contract.ProductStatusPending,
 		}, product)
 	})
+
+	t.Run("update_name", func(t *testing.T) {
+		err := application.UpdateProduct(ctx, contract.UpdateProduct{
+			ProductID: productID,
+			UserID:    userID,
+			Name:      "Tea",
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.Product{
+			ID:     productID,
+			Name:   "Tea",
+			UserID: userID,
+			Status: contract.ProductStatusPending,
+		}, product)
+	})
 }
 
 func TestCreateProduct_when_already_exists_then_storage_error(t *testing.T) {
@@ -99,6 +122,81 @@ func TestGetProduct_when_not_found_then_storage_error(t *testing.T) {
 	require.ErrorIs(t, err, contract.ErrProductNotFound)
 }
 
+func TestUpdateProduct_when_not_found_then_storage_error(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	err = application.UpdateProduct(ctx, contract.UpdateProduct{
+		ProductID: uuid.NewString(),
+		UserID:    uuid.NewString(),
+		Name:      "NewName",
+	})
+
+	require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestUpdateProduct_when_conflict_then_storage_error(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, productID)
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Coffee",
+	})
+	require.NoError(t, err)
+
+	const goroutines = 5
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	successCount := 0
+	conflictCount := 0
+
+	for i := range goroutines {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+
+			err := application.UpdateProduct(ctx, contract.UpdateProduct{
+				ProductID: productID,
+				UserID:    userID,
+				Name:      fmt.Sprintf("Name-%d", idx),
+			})
+
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case err == nil:
+				successCount++
+			case errors.Is(err, contract.ErrProductAlreadyChanged):
+				conflictCount++
+			default:
+				t.Error(err)
+			}
+		}(i)
+	}
+
+	wg.Wait()
+
+	require.GreaterOrEqual(t, successCount, 1)
+	require.GreaterOrEqual(t, conflictCount, 1)
+}
+
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
 func TestStubMethods(t *testing.T) {
 	ctx := context.Background()
@@ -109,7 +207,6 @@ func TestStubMethods(t *testing.T) {
 	id := uuid.NewString()
 	userID := uuid.NewString()
 
-	require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{ProductID: id, UserID: userID}))
 	require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, UserID: userID}))
 	require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID}))
 	require.NoError(t, application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: id}))

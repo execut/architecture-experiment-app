@@ -13,6 +13,8 @@ var (
 	ErrProductNameRequired  = errors.New("product name is required")
 	ErrProductAlreadyExists = errors.New("product already exists")
 	ErrProductNotFound      = errors.New("product not found")
+	ErrProductNameNotChanged = errors.New("product name has not changed")
+	ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 const (
@@ -71,6 +73,19 @@ func (p *Product) Status() string {
 
 func (p *Product) Version() int {
 	return p.version
+}
+
+// ChangeName — изменяет название товара с инкрементом версии (optimistic locking).
+func (p *Product) ChangeName(newName string) error {
+	newName = strings.TrimSpace(newName)
+	if newName == p.name {
+		return ErrProductNameNotChanged
+	}
+
+	p.name = newName
+	p.version++
+
+	return nil
 }
 
 // NewExistingProduct — восстановление агрегата из данных хранилища.
