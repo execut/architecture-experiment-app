@@ -622,6 +622,35 @@ func TestProductPriceHistory(t *testing.T) {
     })
 }
 
+func TestProductBlock(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "ToBlock",
+    })
+    require.NoError(t, err)
+
+    err = application.BlockProduct(ctx, contract.BlockProduct{
+        ProductID:   productID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, contract.ProductStatusBlocked, product.Status)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

@@ -139,6 +139,12 @@ func (p *Product) UpdateQuantity(quantity ProductQuantity) {
     }))
 }
 
+func (p *Product) Block() {
+    p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductBlocked{
+        ID: p.id,
+    }))
+}
+
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     p.events = append(p.events, event)
 
@@ -179,6 +185,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.version = event.Version()
     case ProductQuantityChanged:
         p.quantity = pl.Quantity
+        p.version = event.Version()
+    case ProductBlocked:
+        p.status = ProductStatusBlocked
         p.version = event.Version()
     }
 }

@@ -67,6 +67,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.saveQuantityChanged(ctx, pl, event.Version().Value()); err != nil {
                 return err
             }
+        case domain.ProductBlocked:
+            if err := r.saveBlocked(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
         }
     }
 
@@ -358,6 +362,40 @@ func (r *Repository) saveQuantityChanged(ctx context.Context, event domain.Produ
     return tx.Commit(ctx)
 }
 
+func (r *Repository) saveBlocked(ctx context.Context, event domain.ProductBlocked, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET version = version + 1, status = 'blocked', blocked_at = NOW()
+        WHERE id = $1 AND version = $2`,
+        event.ID.Value(), version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_blocked",
+        map[string]interface{}{
+            "id": event.ID.Value(),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
 func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreated, version int) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
@@ -452,6 +490,11 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
     }
     if domain.ProductStatus(status) == domain.ProductStatusDeleted {
         product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductDeleted{
+            ID: id,
+        }))
+    }
+    if domain.ProductStatus(status) == domain.ProductStatusBlocked {
+        product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductBlocked{
             ID: id,
         }))
     }

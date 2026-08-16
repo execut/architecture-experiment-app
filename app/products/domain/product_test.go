@@ -221,4 +221,12 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, 8, product.Version().Value())
         require.Len(t, product.EventList(), 7)
     })
+
+    t.Run("block", func(t *testing.T) {
+        product.Block()
+
+        require.Equal(t, domain.ProductStatusBlocked, product.Status())
+        require.Equal(t, 9, product.Version().Value())
+        require.Len(t, product.EventList(), 8)
+    })
 }
