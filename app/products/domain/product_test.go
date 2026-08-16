@@ -298,6 +298,18 @@ func TestMarkDeleted_when_already_deleted_then_error_and_history_not_changed(t *
 	require.Equal(t, "deleted", product.Status())
 }
 
+func TestMarkDeleted_when_blocked_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	require.NoError(t, err)
+	require.NoError(t, product.Block(uuid.NewString(), ""))
+
+	err = product.MarkDeleted("")
+
+	require.ErrorIs(t, err, domain.ErrProductBlocked)
+}
+
 func TestRestore_then_status_pending(t *testing.T) {
 	t.Parallel()
 

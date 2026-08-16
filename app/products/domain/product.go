@@ -26,6 +26,7 @@ var (
 	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 	ErrSelfModeration          = errors.New("cannot moderate own product")
 	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
+	ErrProductBlocked          = errors.New("product blocked")
 )
 
 const (
@@ -198,6 +199,10 @@ func (p *Product) recordEvent(event Event) {
 func (p *Product) MarkDeleted(reason string) error {
 	if p.status == statusDeleted {
 		return ErrProductAlreadyDeleted
+	}
+
+	if p.status == statusBlocked {
+		return ErrProductBlocked
 	}
 
 	p.status = statusDeleted
