@@ -80,6 +80,21 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusApproved, product.Status)
         require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
     })
+
+    t.Run("reject", func(t *testing.T) {
+        err := application.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+    })
 }
 
 func TestGetProductNotFound(t *testing.T) {
@@ -129,6 +144,24 @@ func TestApproveProductNotFound(t *testing.T) {
     })
 
     err := application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID: productID,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
+func TestRejectProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.RejectProduct(ctx, contract.RejectProduct{
         ProductID: productID,
     })
 

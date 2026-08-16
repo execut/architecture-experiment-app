@@ -137,6 +137,19 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    product.Status = contract.ProductStatusRejected
+    product.RejectionReason = contract.ProductRejectionReasonModerator
+
+    err = s.productRepository.Update(ctx, product)
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
