@@ -399,7 +399,8 @@ func (r *Repository) saveBlocked(ctx context.Context, event domain.ProductBlocke
         VALUES ($1, $2, $3, $4)`,
         uuid.New(), event.ID.Value(), "product_blocked",
         map[string]interface{}{
-            "id": event.ID.Value(),
+            "id":     event.ID.Value(),
+            "reason": event.Reason,
         },
     ); err != nil {
         return err
@@ -666,6 +667,17 @@ func (r *Repository) History(ctx context.Context, id domain.ProductID, eventType
             history = append(history, domain.ProductHistoryRow{
                 Event:    domain.ProductEventQuantityChanged,
                 Quantity: p.Quantity,
+            })
+        case domain.ProductEventBlocked:
+            var p struct {
+                Reason string `json:"reason"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                Event:  domain.ProductEventBlocked,
+                Reason: p.Reason,
             })
         }
     }

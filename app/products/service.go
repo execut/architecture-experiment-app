@@ -290,7 +290,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return s.mapper.Map(err)
     }
 
-    product.Block()
+    product.Block(params.Reason)
 
     if err := s.repository.Save(ctx, product); err != nil {
         return s.mapper.Map(err)
@@ -397,6 +397,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason: contract.ProductRejectionReason(row.RejectionReason),
             Price:           row.Price,
             Quantity:        row.Quantity,
+            Reason:          row.Reason,
         }
     }
 

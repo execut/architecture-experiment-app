@@ -74,7 +74,8 @@ type ProductQuantityChanged struct {
 }
 
 type ProductBlocked struct {
-    ID ProductID
+    ID     ProductID
+    Reason string
 }
 
 type ProductUnblocked struct {

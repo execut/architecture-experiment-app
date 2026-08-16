@@ -278,7 +278,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("block", func(t *testing.T) {
-        product.Block()
+        product.Block("Violates policy")
 
         require.Equal(t, domain.ProductStatusBlocked, product.Status())
         require.Equal(t, 9, product.Version().Value())

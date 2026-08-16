@@ -173,9 +173,10 @@ func (p *Product) UpdateQuantity(quantity ProductQuantity) {
     }))
 }
 
-func (p *Product) Block() {
+func (p *Product) Block(reason string) {
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductBlocked{
-        ID: p.id,
+        ID:     p.id,
+        Reason: reason,
     }))
 }
 
