@@ -533,14 +533,37 @@ func TestListProducts_when_filter_by_status_then_filtered(t *testing.T) {
 	require.NotContains(t, approved, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
 }
 
-// TestStubMethods — smoke-тест не реализованных (stub) методов.
-func TestStubMethods(t *testing.T) {
+func TestSearchProducts_when_search_by_name_then_matching_returned(t *testing.T) {
 	ctx := context.Background()
 
 	application, err := app.NewApplication(ctx)
 	require.NoError(t, err)
 
-	_, err = application.SearchProducts(ctx, contract.SearchProducts{})
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, productID)
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: productID, UserID: userID, Name: "UniqueSearchName"})
+	require.NoError(t, err)
+
+	products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+	require.NoError(t, err)
+
+	require.Contains(t, products, contract.Product{ID: productID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
+}
+
+// TestStubMethods — smoke-тест не реализованных (stub) методов.
+func TestStubMethods(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
 	require.NoError(t, err)
 
 	_, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})
