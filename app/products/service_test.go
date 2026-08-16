@@ -39,6 +39,7 @@ func TestProductLifecycle(t *testing.T) {
 
     productID := uuid.NewString()
     userID := uuid.NewString()
+    moderatorID := uuid.NewString()
 
     t.Cleanup(func() {
         _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: productID, UserID: userID})
@@ -100,6 +101,21 @@ func TestProductLifecycle(t *testing.T) {
         })
 
         require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+    })
+
+    t.Run("approve", func(t *testing.T) {
+        err := service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
     })
 
     t.Run("create_duplicate", func(t *testing.T) {
@@ -182,11 +198,6 @@ func TestStubMethods(t *testing.T) {
         ProductID: productID,
         UserID:    userID,
         Quantity:  5,
-    }))
-    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{
-        ProductID:   productID,
-        ModeratorID: moderatorID,
-        Reason:      string(contract.ProductApproveReasonModerator),
     }))
     require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{
         ProductID:   productID,

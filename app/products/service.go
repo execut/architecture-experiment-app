@@ -109,6 +109,37 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.ModeratorID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    var version int
+    err := s.db.QueryRow(ctx,
+        `SELECT version FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    tag, err := s.db.Exec(ctx,
+        `UPDATE product SET status = $1, approve_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
+        contract.ProductStatusApproved, contract.ProductApproveReasonModerator, params.ProductID, version,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
     return nil
 }
 
@@ -138,15 +169,19 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     var product contract.Product
+    var approveReason *string
     err := s.db.QueryRow(ctx,
-        `SELECT id, name, user_id, status FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, approve_reason FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
     if err != nil {
         return contract.Product{}, err
+    }
+    if approveReason != nil {
+        product.ApproveReason = contract.ProductApproveReason(*approveReason)
     }
 
     return product, nil
