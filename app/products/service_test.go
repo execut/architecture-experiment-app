@@ -227,6 +227,46 @@ func TestUpdateProduct_when_conflict_then_storage_error(t *testing.T) {
 	require.GreaterOrEqual(t, conflictCount, 1)
 }
 
+func TestCreateProduct_when_auto_approvable_then_approved_with_history(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	productID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, productID)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM event WHERE entry_id = $1`, productID)
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{
+		ProductID: productID,
+		UserID:    userID,
+		Name:      "Кот",
+	})
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+	require.NoError(t, err)
+	require.Equal(t, contract.ProductStatusApproved, product.Status)
+	require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+	require.NoError(t, err)
+	require.Len(t, history, 2)
+	require.Equal(t, contract.EventProductCreated, history[0].Event)
+	require.Equal(t, "Кот", history[0].Name)
+	require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+	require.Equal(t, "Кот", history[1].Name)
+	require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+}
+
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
 func TestStubMethods(t *testing.T) {
 	ctx := context.Background()
@@ -254,9 +294,6 @@ func TestStubMethods(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = application.SearchProducts(ctx, contract.SearchProducts{})
-	require.NoError(t, err)
-
-	_, err = application.ProductHistory(ctx, contract.ProductHistory{ProductID: id})
 	require.NoError(t, err)
 
 	_, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})

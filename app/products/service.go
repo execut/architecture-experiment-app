@@ -30,16 +30,18 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-    product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name)
-    if err != nil {
-        return s.mapper.Map(err)
-    }
+	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
 
-    if err := s.productRepository.Create(ctx, product); err != nil {
-        return s.mapper.Map(err)
-    }
+	product.AutoApproveIfMatches()
 
-    return nil
+	if err := s.productRepository.Create(ctx, product, product.EventList()); err != nil {
+		return s.mapper.Map(err)
+	}
+
+	return nil
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -154,7 +156,32 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+	events, err := s.productRepository.ListEvents(ctx, params.ProductID)
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	rows := make([]contract.ProductHistoryRow, 0, len(events))
+	for _, event := range events {
+		rows = append(rows, mapHistoryRow(event))
+	}
+
+	return rows, nil
+}
+
+func mapHistoryRow(event domain.Event) contract.ProductHistoryRow {
+	return contract.ProductHistoryRow{
+		ID:              event.ID,
+		Event:           contract.ProductEvent(event.Type),
+		ModeratorID:     event.ModeratorID,
+		Name:            event.Name,
+		ApproveReason:   contract.ProductApproveReason(event.ApproveReason),
+		RejectionReason: contract.ProductRejectionReason(event.RejectionReason),
+		Price:           event.Price,
+		Quantity:        event.Quantity,
+		Category:        event.Category,
+		Reason:          event.Reason,
+	}
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {

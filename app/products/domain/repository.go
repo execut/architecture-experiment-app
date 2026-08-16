@@ -4,7 +4,8 @@ import "context"
 
 // ProductRepository — интерфейс для сохранения и загрузки товара.
 type ProductRepository interface {
-	Create(ctx context.Context, product *Product) error
+	Create(ctx context.Context, product *Product, events []Event) error
 	Get(ctx context.Context, id string) (*Product, error)
 	Update(ctx context.Context, product *Product) error
+	ListEvents(ctx context.Context, productID string) ([]Event, error)
 }

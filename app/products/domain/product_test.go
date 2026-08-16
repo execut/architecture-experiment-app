@@ -25,6 +25,9 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "Coffee", product.Name())
 		require.Equal(t, "pending", product.Status())
 		require.Equal(t, 1, product.Version())
+		require.Len(t, product.EventList(), 1)
+		require.Equal(t, "product_created", product.EventList()[0].Type)
+		require.Equal(t, "Coffee", product.EventList()[0].Name)
 	})
 
 	t.Run("change_name", func(t *testing.T) {
@@ -151,4 +154,45 @@ func TestReject_when_invalid_moderator_id_then_error(t *testing.T) {
 	err = product.Reject("not-a-uuid")
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}
+
+func TestAutoApproveIfMatches_when_cat_name_then_auto_approved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Кот")
+	require.NoError(t, err)
+
+	product.AutoApproveIfMatches()
+
+	require.Equal(t, "approved", product.Status())
+	require.Equal(t, "Auto", product.ApproveReason())
+	require.Equal(t, 2, product.Version())
+	require.Len(t, product.EventList(), 2)
+	require.Equal(t, "product_created", product.EventList()[0].Type)
+	require.Equal(t, "product_auto_approved", product.EventList()[1].Type)
+	require.Equal(t, "Auto", product.EventList()[1].ApproveReason)
+}
+
+func TestAutoApproveIfMatches_when_dog_name_then_auto_approved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Собака")
+	require.NoError(t, err)
+
+	product.AutoApproveIfMatches()
+
+	require.Equal(t, "approved", product.Status())
+	require.Equal(t, "Auto", product.ApproveReason())
+}
+
+func TestAutoApproveIfMatches_when_other_name_then_not_approved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	product.AutoApproveIfMatches()
+
+	require.Equal(t, "pending", product.Status())
+	require.Len(t, product.EventList(), 1)
 }

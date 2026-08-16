@@ -2,10 +2,13 @@ package products
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"time"
 
 	"architecture-bricks/app/products/domain"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,17 +25,45 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
 	return &ProductRepository{pool: pool}
 }
 
-func (r *ProductRepository) Create(ctx context.Context, product *domain.Product) error {
-	_, err := r.pool.Exec(ctx, `
-		INSERT INTO product (id, name, user_id, status, version)
-		VALUES ($1, $2, $3, $4, $5)`,
-		product.ID(), product.Name(), product.UserID(), product.Status(), product.Version(),
+func (r *ProductRepository) Create(ctx context.Context, product *domain.Product, events []domain.Event) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO product (id, name, user_id, status, approve_reason, version)
+		VALUES ($1, $2, $3, $4, $5, $6)`,
+		product.ID(), product.Name(), product.UserID(), product.Status(), product.ApproveReason(), product.Version(),
 	)
 	if err != nil {
 		return r.mapError(err)
 	}
 
-	return nil
+	base := time.Now()
+	for i, event := range events {
+		if err := r.insertEvent(ctx, tx, product.ID(), event, base.Add(time.Duration(i)*time.Microsecond)); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit(ctx)
+}
+
+func (r *ProductRepository) insertEvent(ctx context.Context, tx pgx.Tx, productID string, event domain.Event, createdAt time.Time) error {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO event (id, entry_id, event, payload, created_at)
+		VALUES ($1, $2, $3, $4, $5)`,
+		uuid.NewString(), productID, event.Type, payload, createdAt,
+	)
+
+	return err
 }
 
 func (r *ProductRepository) mapError(err error) error {
@@ -87,4 +118,40 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 	}
 
 	return nil
+}
+
+func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([]domain.Event, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id, event, payload
+		FROM event
+		WHERE entry_id = $1
+		ORDER BY created_at`, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var events []domain.Event
+	for rows.Next() {
+		var (
+			id      string
+			evType  string
+			payload []byte
+		)
+
+		if err := rows.Scan(&id, &evType, &payload); err != nil {
+			return nil, err
+		}
+
+		var event domain.Event
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return nil, err
+		}
+
+		event.ID = id
+		event.Type = evType
+		events = append(events, event)
+	}
+
+	return events, rows.Err()
 }

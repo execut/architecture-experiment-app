@@ -22,8 +22,13 @@ const (
 	statusApproved = "approved"
 	statusRejected = "rejected"
 
-	approveReasonModerator   = "Moderator"
+	approveReasonModerator = "Moderator"
+	approveReasonAuto      = "Auto"
+
 	rejectionReasonModerator = "Moderator"
+
+	autoApproveCat = "Кот"
+	autoApproveDog = "Собака"
 
 	initialVersion = 1
 )
@@ -37,6 +42,7 @@ type Product struct {
 	approveReason   string
 	rejectionReason string
 	version         int
+	events          []Event
 }
 
 func NewProduct(id string, userID string, name string) (*Product, error) {
@@ -53,13 +59,17 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
 		return nil, ErrProductNameRequired
 	}
 
-	return &Product{
+	p := &Product{
 		id:      id,
 		userID:  userID,
 		name:    name,
 		status:  statusPending,
 		version: initialVersion,
-	}, nil
+	}
+
+	p.recordEvent(Event{Type: EventProductCreated, Name: name})
+
+	return p, nil
 }
 
 func (p *Product) ID() string {
@@ -84,6 +94,30 @@ func (p *Product) ApproveReason() string {
 
 func (p *Product) RejectionReason() string {
 	return p.rejectionReason
+}
+
+func (p *Product) EventList() []Event {
+	return p.events
+}
+
+func (p *Product) CleanEventList() {
+	p.events = nil
+}
+
+// AutoApproveIfMatches — автоматически одобряет товар, если название подходит под правило.
+func (p *Product) AutoApproveIfMatches() {
+	if p.name != autoApproveCat && p.name != autoApproveDog {
+		return
+	}
+
+	p.status = statusApproved
+	p.approveReason = approveReasonAuto
+	p.version++
+	p.recordEvent(Event{Type: EventProductAutoApproved, Name: p.name, ApproveReason: p.approveReason})
+}
+
+func (p *Product) recordEvent(event Event) {
+	p.events = append(p.events, event)
 }
 
 func (p *Product) Version() int {

@@ -1,0 +1,20 @@
+package domain
+
+const (
+	EventProductCreated      = "product_created"
+	EventProductAutoApproved = "product_auto_approved"
+)
+
+// Event — бизнес-событие товара для истории.
+type Event struct {
+	ID              string
+	Type            string
+	ModeratorID     string
+	Name            string
+	ApproveReason   string
+	RejectionReason string
+	Price           uint64
+	Quantity        uint64
+	Category        string
+	Reason          string
+}
