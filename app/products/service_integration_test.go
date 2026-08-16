@@ -1203,7 +1203,7 @@ func TestSearchProductsByDescriptionIntegration(t *testing.T) {
         ProductID:   pid,
         UserID:      userID,
         Name:        "SearchDesc",
-        Description: "This is a unique description",
+        Description: "This is a gorilla description",
     })
     require.NoError(t, err)
 
@@ -1216,13 +1216,50 @@ func TestSearchProductsByDescriptionIntegration(t *testing.T) {
     require.NoError(t, err)
 
     products, err := application.SearchProducts(ctx, contract.SearchProducts{
-        Query:    "unique",
+        Query:    "gorilla",
         SearchIn: "description",
     })
 
     require.NoError(t, err)
     require.Len(t, products, 1)
     require.Equal(t, pid, products[0].ID)
+}
+
+func TestSearchProductsCaseInsensitiveIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    userID := uuid.NewString()
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, pid1)
+        cleanupProduct(t, ctx, pid2)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid1,
+        UserID:    userID,
+        Name:      "GorillaBanana",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid2,
+        UserID:    userID,
+        Name:      "OtherProduct",
+    })
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{
+        Query: "gorillabanana",
+    })
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Contains(t, products[0].ID, pid1)
 }
 
 func TestRejectProductNotFound(t *testing.T) {
