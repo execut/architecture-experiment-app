@@ -826,6 +826,36 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusBlocked, product.Status)
     })
 
+    t.Run("unblock", func(t *testing.T) {
+        unblockProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: unblockProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: unblockProductID,
+            UserID:    userID,
+            Name:      "ToUnblock",
+        })
+        require.NoError(t, err)
+
+        err = service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   unblockProductID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        err = service.UnblockProduct(ctx, contract.UnblockProduct{
+            ProductID:   unblockProductID,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: unblockProductID})
+        require.NoError(t, err)
+        require.NotEqual(t, contract.ProductStatusBlocked, product.Status)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
@@ -923,14 +953,6 @@ func TestStubMethods(t *testing.T) {
     ctx := context.Background()
 
     service := newTestService(t, ctx)
-
-    productID := uuid.NewString()
-    moderatorID := uuid.NewString()
-
-    require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{
-        ProductID:   productID,
-        ModeratorID: moderatorID,
-    }))
 
     products, err := service.SearchProducts(ctx, contract.SearchProducts{})
     require.NoError(t, err)

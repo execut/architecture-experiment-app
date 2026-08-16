@@ -589,6 +589,58 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.ModeratorID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    var version int
+    var name string
+    var status contract.ProductStatus
+    err := s.db.QueryRow(ctx,
+        `SELECT version, name, status FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&version, &name, &status)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    if status != contract.ProductStatusBlocked {
+        return contract.ErrProductNotBlocked
+    }
+
+    tx, err := s.db.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx,
+        `UPDATE product SET status = $1, blocked_at = NULL, version = version + 1 WHERE id = $2 AND version = $3`,
+        contract.ProductStatusPending, params.ProductID, version,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    payload := productEventPayload{Name: name, ModeratorID: params.ModeratorID}
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductUnblocked, payload, time.Now()); err != nil {
+        return err
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
     return nil
 }
 
