@@ -42,6 +42,7 @@ type Product struct {
 	id              string
 	userID          string
 	name            string
+	category        string
 	status          string
 	approveReason   string
 	rejectionReason string
@@ -49,7 +50,7 @@ type Product struct {
 	events          []Event
 }
 
-func NewProduct(id string, userID string, name string) (*Product, error) {
+func NewProduct(id string, userID string, name string, category string) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -64,11 +65,12 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
 	}
 
 	p := &Product{
-		id:      id,
-		userID:  userID,
-		name:    name,
-		status:  statusPending,
-		version: initialVersion,
+		id:       id,
+		userID:   userID,
+		name:     name,
+		category: category,
+		status:   statusPending,
+		version:  initialVersion,
 	}
 
 	p.recordEvent(Event{Type: EventProductCreated, Name: name})
@@ -86,6 +88,10 @@ func (p *Product) UserID() string {
 
 func (p *Product) Name() string {
 	return p.name
+}
+
+func (p *Product) Category() string {
+	return p.category
 }
 
 func (p *Product) Status() string {
@@ -226,7 +232,7 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 }
 
 // NewExistingProduct — восстановление агрегата из данных хранилища.
-func NewExistingProduct(id string, userID string, name string, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
+func NewExistingProduct(id string, userID string, name string, category string, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -239,6 +245,7 @@ func NewExistingProduct(id string, userID string, name string, status string, ap
 		id:              id,
 		userID:          userID,
 		name:            name,
+		category:        category,
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,

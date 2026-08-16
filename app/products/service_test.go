@@ -40,6 +40,7 @@ func TestServiceLifecycle(t *testing.T) {
 			ProductID: productID,
 			UserID:    userID,
 			Name:      "Coffee",
+			Category:  "Drinks",
 		})
 
 		require.NoError(t, err)
@@ -50,10 +51,11 @@ func TestServiceLifecycle(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, contract.Product{
-			ID:     productID,
-			Name:   "Coffee",
-			UserID: userID,
-			Status: contract.ProductStatusPending,
+			ID:       productID,
+			Name:     "Coffee",
+			UserID:   userID,
+			Category: "Drinks",
+			Status:   contract.ProductStatusPending,
 		}, product)
 	})
 
@@ -70,10 +72,11 @@ func TestServiceLifecycle(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, contract.Product{
-			ID:     productID,
-			Name:   "Tea",
-			UserID: userID,
-			Status: contract.ProductStatusPending,
+			ID:       productID,
+			Name:     "Tea",
+			UserID:   userID,
+			Category: "Drinks",
+			Status:   contract.ProductStatusPending,
 		}, product)
 	})
 
