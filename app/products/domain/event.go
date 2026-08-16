@@ -10,6 +10,7 @@ const (
 	EventProductRestored     = "product_restored"
 	EventProductPriceChanged   = "product_price_changed"
 	EventProductQuantityChanged = "product_quantity_changed"
+	EventProductBlocked         = "product_blocked"
 )
 
 // Event — бизнес-событие товара для истории.

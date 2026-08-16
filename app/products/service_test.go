@@ -173,6 +173,20 @@ func TestServiceLifecycle(t *testing.T) {
 		}, history)
 	})
 
+	t.Run("block", func(t *testing.T) {
+		err := application.BlockProduct(ctx, contract.BlockProduct{
+			ProductID:   productID,
+			ModeratorID: uuid.NewString(),
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.ProductStatusBlocked, product.Status)
+	})
+
 	t.Run("delete", func(t *testing.T) {
 		err := application.DeleteProduct(ctx, contract.DeleteProduct{
 			ProductID: productID,
@@ -514,7 +528,6 @@ func TestStubMethods(t *testing.T) {
 
 	id := uuid.NewString()
 
-	require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
 	require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
 
 	_, err = application.SearchProducts(ctx, contract.SearchProducts{})

@@ -25,6 +25,7 @@ const (
 	statusApproved = "approved"
 	statusRejected = "rejected"
 	statusDeleted  = "deleted"
+	statusBlocked  = "blocked"
 
 	approveReasonModerator = "Moderator"
 	approveReasonAuto      = "Auto"
@@ -186,6 +187,19 @@ func (p *Product) ChangeQuantity(newQuantity uint64) error {
 	p.quantity = newQuantity
 	p.version++
 	p.recordEvent(Event{Type: EventProductQuantityChanged, Quantity: newQuantity})
+
+	return nil
+}
+
+// Block — блокирует товар модератором.
+func (p *Product) Block(moderatorID string) error {
+	if err := validateID(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.status = statusBlocked
+	p.version++
+	p.recordEvent(Event{Type: EventProductBlocked, Name: p.name})
 
 	return nil
 }

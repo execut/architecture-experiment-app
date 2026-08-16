@@ -233,6 +233,32 @@ func TestChangeQuantity_then_quantity_changed(t *testing.T) {
 	require.Equal(t, uint64(50), product.EventList()[1].Quantity)
 }
 
+func TestBlock_then_status_blocked(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0)
+	require.NoError(t, err)
+
+	err = product.Block(uuid.NewString())
+
+	require.NoError(t, err)
+	require.Equal(t, "blocked", product.Status())
+	require.Equal(t, 2, product.Version())
+	require.Len(t, product.EventList(), 2)
+	require.Equal(t, "product_blocked", product.EventList()[1].Type)
+}
+
+func TestBlock_when_invalid_moderator_id_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0)
+	require.NoError(t, err)
+
+	err = product.Block("not-a-uuid")
+
+	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}
+
 func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
 	t.Parallel()
 
