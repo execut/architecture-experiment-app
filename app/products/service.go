@@ -3,19 +3,44 @@ package products
 import (
     "context"
 
+    "architecture-bricks/app/products/domain"
     "architecture-bricks/contract"
+
+    "github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
+    repository domain.ProductRepository
+    mapper     Mapper
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    return &Service{}, nil
+    pool, err := pgxpool.New(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Service{
+        repository: NewRepository(pool),
+    }, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
+    product, err := domain.NewProduct(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := product.Create(params.UserID, params.Name); err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 

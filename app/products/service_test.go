@@ -1,0 +1,99 @@
+package products_test
+
+import (
+    "context"
+    "testing"
+
+    "architecture-bricks/contract"
+
+    testhelper "architecture-bricks/acceptance/tests"
+
+    "github.com/google/uuid"
+    "github.com/stretchr/testify/require"
+)
+
+// TestProductServiceLifecycle — интеграционный live-тест жизненного цикла агрегата
+// через публичный контракт приложения с реальной БД.
+func TestProductServiceLifecycle(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProduct(t, ctx, databaseURL, productID)
+    })
+
+    t.Run("create", func(t *testing.T) {
+        err := application.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Coffee",
+        })
+
+        require.NoError(t, err)
+    })
+}
+
+// TestProductStubMethodsSmoke — smoke-тесты нереализованных (stub) методов сервиса.
+func TestProductStubMethodsSmoke(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{
+        ProductID: productID, UserID: userID, Name: "x",
+    }))
+    require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID, UserID: userID, Price: 1,
+    }))
+    require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+        ProductID: productID, UserID: userID, Quantity: 1,
+    }))
+    require.NoError(t, application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID: productID, ModeratorID: userID, Reason: "x",
+    }))
+    require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{
+        ProductID: productID, ModeratorID: userID, Reason: "x",
+    }))
+    require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{
+        ProductID: productID, UserID: userID, Reason: "x",
+    }))
+    require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{
+        ProductID: productID, UserID: userID,
+    }))
+    require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{
+        ProductID: productID, ModeratorID: userID, Reason: "x",
+    }))
+    require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{
+        ProductID: productID, ModeratorID: userID,
+    }))
+
+    _, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    _, err = application.PendingProducts(ctx, contract.PendingProducts{})
+    require.NoError(t, err)
+    _, err = application.RejectedProducts(ctx, contract.RejectedProducts{})
+    require.NoError(t, err)
+    _, err = application.ListProducts(ctx, contract.ListProducts{})
+    require.NoError(t, err)
+    _, err = application.SearchProducts(ctx, contract.SearchProducts{Query: "x"})
+    require.NoError(t, err)
+    _, err = application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    _, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})
+    require.NoError(t, err)
+}

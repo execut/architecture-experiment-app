@@ -1,0 +1,101 @@
+package domain
+
+import (
+    "errors"
+
+    events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
+
+    "github.com/google/uuid"
+)
+
+var (
+    ErrInvalidProductID     = errors.New("invalid product id")
+    ErrInvalidUserID        = errors.New("invalid user id")
+    ErrProductNameRequired  = errors.New("product name is required")
+    ErrProductAlreadyExists = errors.New("product already exists")
+)
+
+var _ events.Entity = (*Product)(nil)
+
+type ProductStatus string
+
+const (
+    ProductStatusPending ProductStatus = "pending"
+)
+
+// Product — агрегат товара.
+type Product struct {
+    id      string
+    userID  string
+    name    string
+    status  ProductStatus
+    version int64
+    events  []events.Event
+}
+
+// NewProduct создаёт агрегат по идентификатору. Идентификатор обязан быть UUID.
+func NewProduct(id string) (*Product, error) {
+    if _, err := uuid.Parse(id); err != nil {
+        return nil, ErrInvalidProductID
+    }
+
+    return &Product{id: id, version: 0}, nil
+}
+
+// Create создаёт товар с указанием пользователя и названия.
+func (p *Product) Create(userID, name string) error {
+    if _, err := uuid.Parse(userID); err != nil {
+        return ErrInvalidUserID
+    }
+
+    if name == "" {
+        return ErrProductNameRequired
+    }
+
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductCreated{
+        UserID: userID,
+        Name:   name,
+    }))
+
+    return nil
+}
+
+func (p *Product) EventList() []events.Event {
+    return p.events
+}
+
+func (p *Product) AddAndApplyEvent(event events.Event) {
+    switch payload := event.Payload().(type) {
+    case EventProductCreated:
+        p.userID = payload.UserID
+        p.name = payload.Name
+        p.status = ProductStatusPending
+    }
+
+    p.version = event.Version()
+    p.events = append(p.events, event)
+}
+
+func (p *Product) CleanEventList() {
+    p.events = nil
+}
+
+func (p *Product) ID() string {
+    return p.id
+}
+
+func (p *Product) UserID() string {
+    return p.userID
+}
+
+func (p *Product) Name() string {
+    return p.name
+}
+
+func (p *Product) Status() ProductStatus {
+    return p.status
+}
+
+func (p *Product) Version() int64 {
+    return p.version
+}
