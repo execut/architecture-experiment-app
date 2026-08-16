@@ -61,6 +61,7 @@ type EventProductAutoApproved struct {
 // EventProductDeleted — событие удаления товара из каталога.
 type EventProductDeleted struct {
     UserID string
+    Reason string
 }
 
 // EventProductRestored — событие восстановления удалённого товара.

@@ -96,7 +96,7 @@ func TestEventFromStored(t *testing.T) {
     t.Run("when_deleted_event_then_reconstructed", func(t *testing.T) {
         t.Parallel()
 
-        payload, err := json.Marshal(domain.EventProductDeleted{UserID: "user"})
+        payload, err := json.Marshal(domain.EventProductDeleted{UserID: "user", Reason: "no longer needed"})
         require.NoError(t, err)
 
         event, err := domain.EventFromStored(domain.EventTypeProductDeleted, 6, payload)
@@ -105,6 +105,7 @@ func TestEventFromStored(t *testing.T) {
         deleted, ok := event.Payload().(domain.EventProductDeleted)
         require.True(t, ok)
         require.Equal(t, "user", deleted.UserID)
+        require.Equal(t, "no longer needed", deleted.Reason)
     })
 
     t.Run("when_restored_event_then_reconstructed", func(t *testing.T) {

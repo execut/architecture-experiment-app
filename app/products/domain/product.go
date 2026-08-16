@@ -230,12 +230,12 @@ func (p *Product) Reject(moderatorID, reason string) error {
 }
 
 // Delete удаляет товар из каталога. Повторное удаление уже удалённого товара запрещено.
-func (p *Product) Delete(userID string) error {
+func (p *Product) Delete(userID, reason string) error {
     if p.status == ProductStatusDeleted {
         return ErrProductAlreadyDeleted
     }
 
-    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductDeleted{UserID: userID}))
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductDeleted{UserID: userID, Reason: reason}))
 
     return nil
 }
