@@ -13,6 +13,7 @@ const (
     EventTypeProductApproved     = "product_approved"
     EventTypeProductRejected     = "product_rejected"
     EventTypeProductAutoApproved = "product_auto_approved"
+    EventTypeProductDeleted      = "product_deleted"
 )
 
 // EventProductCreated — событие создания товара.
@@ -41,6 +42,11 @@ type EventProductRejected struct {
 // EventProductAutoApproved — событие автоматического одобрения товара.
 type EventProductAutoApproved struct {
     Name string
+}
+
+// EventProductDeleted — событие удаления товара из каталога.
+type EventProductDeleted struct {
+    UserID string
 }
 
 // EventFromStored восстанавливает доменное событие из сохранённого типа и payload.
@@ -76,6 +82,13 @@ func EventFromStored(eventType string, version int64, payload []byte) (events.Ev
         return events.NewEvent(version, p), nil
     case EventTypeProductAutoApproved:
         var p EventProductAutoApproved
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return events.Event{}, err
+        }
+
+        return events.NewEvent(version, p), nil
+    case EventTypeProductDeleted:
+        var p EventProductDeleted
         if err := json.Unmarshal(payload, &p); err != nil {
             return events.Event{}, err
         }

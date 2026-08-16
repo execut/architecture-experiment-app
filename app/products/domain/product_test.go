@@ -53,6 +53,13 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
         require.Equal(t, int64(4), product.Version())
     })
+
+    t.Run("delete", func(t *testing.T) {
+        product.Delete(uuid.NewString())
+
+        require.Equal(t, domain.ProductStatusDeleted, product.Status())
+        require.Equal(t, int64(5), product.Version())
+    })
 }
 
 func TestNewProduct(t *testing.T) {
@@ -314,6 +321,21 @@ func TestProductEventList(t *testing.T) {
     product.CleanEventList()
 
     require.Empty(t, product.EventList())
+}
+
+func TestProductDelete(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee")
+    require.NoError(t, err)
+
+    product.Delete(uuid.NewString())
+
+    require.Equal(t, domain.ProductStatusDeleted, product.Status())
+    require.Len(t, product.EventList(), 2)
 }
 
 func TestProductExists(t *testing.T) {

@@ -106,6 +106,17 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+    product, err := s.repository.Load(ctx, params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.Delete(params.UserID)
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 
@@ -219,6 +230,10 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
             Event:         contract.EventProductAutoApproved,
             Name:          payload.Name,
             ApproveReason: contract.ProductApproveReasonAuto,
+        }
+    case domain.EventProductDeleted:
+        return contract.ProductHistoryRow{
+            Event: contract.EventProductDeleted,
         }
     }
 

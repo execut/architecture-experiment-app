@@ -34,6 +34,7 @@ const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
     ProductStatusRejected ProductStatus = "rejected"
+    ProductStatusDeleted  ProductStatus = "deleted"
 )
 
 type ProductApproveReason string
@@ -140,6 +141,11 @@ func (p *Product) Reject(moderatorID string) error {
     return nil
 }
 
+// Delete удаляет товар из каталога.
+func (p *Product) Delete(userID string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductDeleted{UserID: userID}))
+}
+
 func (p *Product) EventList() []events.Event {
     return p.events
 }
@@ -164,6 +170,8 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
     case EventProductAutoApproved:
         p.status = ProductStatusApproved
         p.approveReason = ProductApproveReasonAuto
+    case EventProductDeleted:
+        p.status = ProductStatusDeleted
     }
 
     p.version = event.Version()

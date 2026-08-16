@@ -115,6 +115,20 @@ func TestProductServiceLifecycle(t *testing.T) {
         require.Equal(t, "Coffee", history[0].Name)
         require.Equal(t, "Tea", history[3].Name)
     })
+
+    t.Run("delete", func(t *testing.T) {
+        err := application.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusDeleted, product.Status)
+    })
 }
 
 // TestProductStubMethodsSmoke — smoke-тесты нереализованных (stub) методов сервиса.
@@ -135,9 +149,6 @@ func TestProductStubMethodsSmoke(t *testing.T) {
     }))
     require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
         ProductID: productID, UserID: userID, Quantity: 1,
-    }))
-    require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{
-        ProductID: productID, UserID: userID, Reason: "x",
     }))
     require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{
         ProductID: productID, UserID: userID,
