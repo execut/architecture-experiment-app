@@ -16,4 +16,6 @@ var (
     ErrProductNotDeleted      = errors.New("product not deleted")
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
+    ErrProductNameTooLong      = errors.New("product name too long")
+    ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 )
