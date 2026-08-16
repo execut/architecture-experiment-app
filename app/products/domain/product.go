@@ -56,6 +56,7 @@ type Product struct {
     id              string
     userID          string
     name            string
+    category        string
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -73,9 +74,9 @@ func NewProduct(id string) (*Product, error) {
     return &Product{id: id, version: 0}, nil
 }
 
-// Create создаёт товар с указанием пользователя и названия.
+// Create создаёт товар с указанием пользователя, названия и категории.
 // Товары с названием «Кот» или «Собака» автоматически одобряются с причиной "Auto".
-func (p *Product) Create(userID, name string) error {
+func (p *Product) Create(userID, name, category string) error {
     if _, err := uuid.Parse(userID); err != nil {
         return ErrInvalidUserID
     }
@@ -87,8 +88,9 @@ func (p *Product) Create(userID, name string) error {
     }
 
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductCreated{
-        UserID: userID,
-        Name:   name,
+        UserID:   userID,
+        Name:     name,
+        Category: category,
     }))
 
     if name == autoApproveNameCat || name == autoApproveNameDog {
@@ -177,6 +179,7 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
     case EventProductCreated:
         p.userID = payload.UserID
         p.name = payload.Name
+        p.category = payload.Category
         p.status = ProductStatusPending
     case EventProductUpdated:
         p.name = payload.Name
@@ -235,6 +238,10 @@ func (p *Product) UserID() string {
 
 func (p *Product) Name() string {
     return p.name
+}
+
+func (p *Product) Category() string {
+    return p.category
 }
 
 func (p *Product) Status() ProductStatus {

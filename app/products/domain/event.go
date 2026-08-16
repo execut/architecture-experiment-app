@@ -19,8 +19,9 @@ const (
 
 // EventProductCreated — событие создания товара.
 type EventProductCreated struct {
-    UserID string
-    Name   string
+    UserID   string
+    Name     string
+    Category string
 }
 
 // EventProductUpdated — событие обновления названия товара.
