@@ -555,13 +555,15 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
     return product, nil
 }
 
-func (r *Repository) History(ctx context.Context, id domain.ProductID, eventType string) ([]domain.ProductHistoryRow, error) {
+func (r *Repository) History(ctx context.Context, id domain.ProductID, eventType, dateFrom, dateTo string) ([]domain.ProductHistoryRow, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, event, payload
         FROM event
         WHERE entry_id = $1 AND ($2 = '' OR event = $2)
+          AND (NULLIF($3, '') IS NULL OR created_at >= NULLIF($3, '')::timestamptz)
+          AND (NULLIF($4, '') IS NULL OR created_at <= NULLIF($4, '')::timestamptz)
         ORDER BY created_at, id`,
-        id.Value(), eventType,
+        id.Value(), eventType, dateFrom, dateTo,
     )
     if err != nil {
         return nil, err
