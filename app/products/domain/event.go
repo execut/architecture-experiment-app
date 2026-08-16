@@ -2,6 +2,9 @@ package domain
 
 const (
 	EventProductCreated      = "product_created"
+	EventProductUpdated      = "product_updated"
+	EventProductApproved     = "product_approved"
+	EventProductRejected     = "product_rejected"
 	EventProductAutoApproved = "product_auto_approved"
 )
 

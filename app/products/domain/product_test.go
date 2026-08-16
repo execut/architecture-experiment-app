@@ -36,6 +36,9 @@ func TestProductLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "Tea", product.Name())
 		require.Equal(t, 2, product.Version())
+		require.Len(t, product.EventList(), 2)
+		require.Equal(t, "product_updated", product.EventList()[1].Type)
+		require.Equal(t, "Tea", product.EventList()[1].Name)
 	})
 
 	t.Run("approve", func(t *testing.T) {
@@ -45,6 +48,9 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "approved", product.Status())
 		require.Equal(t, "Moderator", product.ApproveReason())
 		require.Equal(t, 3, product.Version())
+		require.Len(t, product.EventList(), 3)
+		require.Equal(t, "product_approved", product.EventList()[2].Type)
+		require.Equal(t, "Moderator", product.EventList()[2].ApproveReason)
 	})
 
 	t.Run("reject", func(t *testing.T) {
@@ -54,6 +60,9 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "rejected", product.Status())
 		require.Equal(t, "Moderator", product.RejectionReason())
 		require.Equal(t, 4, product.Version())
+		require.Len(t, product.EventList(), 4)
+		require.Equal(t, "product_rejected", product.EventList()[3].Type)
+		require.Equal(t, "Moderator", product.EventList()[3].RejectionReason)
 	})
 }
 

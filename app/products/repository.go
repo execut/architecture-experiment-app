@@ -102,8 +102,14 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 	return domain.NewExistingProduct(productID, userID, name, status, approveReason, rejectionReason, version)
 }
 
-func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
-	tag, err := r.pool.Exec(ctx, `
+func (r *ProductRepository) Update(ctx context.Context, product *domain.Product, events []domain.Event) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
 		UPDATE product
 		SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
 		WHERE id = $5 AND version = $6`,
@@ -117,7 +123,14 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product)
 		return domain.ErrProductAlreadyChanged
 	}
 
-	return nil
+	base := time.Now()
+	for i, event := range events {
+		if err := r.insertEvent(ctx, tx, product.ID(), event, base.Add(time.Duration(i)*time.Microsecond)); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([]domain.Event, error) {

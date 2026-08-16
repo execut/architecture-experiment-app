@@ -133,6 +133,7 @@ func (p *Product) ChangeName(newName string) error {
 
 	p.name = newName
 	p.version++
+	p.recordEvent(Event{Type: EventProductUpdated, Name: newName})
 
 	return nil
 }
@@ -146,6 +147,12 @@ func (p *Product) Approve(moderatorID string) error {
 	p.status = statusApproved
 	p.approveReason = approveReasonModerator
 	p.version++
+	p.recordEvent(Event{
+		Type:          EventProductApproved,
+		ModeratorID:   moderatorID,
+		Name:          p.name,
+		ApproveReason: p.approveReason,
+	})
 
 	return nil
 }
@@ -159,6 +166,12 @@ func (p *Product) Reject(moderatorID string) error {
 	p.status = statusRejected
 	p.rejectionReason = rejectionReasonModerator
 	p.version++
+	p.recordEvent(Event{
+		Type:            EventProductRejected,
+		ModeratorID:     moderatorID,
+		Name:            p.name,
+		RejectionReason: p.rejectionReason,
+	})
 
 	return nil
 }

@@ -1,13 +1,14 @@
 package products
 
 import (
-    "context"
+	"context"
 
-    "architecture-bricks/app/products/domain"
+	"architecture-bricks/app/products/domain"
 
-    "architecture-bricks/contract"
+	"architecture-bricks/contract"
 
-    "github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var _ contract.Application = (*Service)(nil)
@@ -54,7 +55,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return s.mapper.Map(err)
 	}
 
-	if err := s.productRepository.Update(ctx, product); err != nil {
+	if err := s.productRepository.Update(ctx, product, product.EventList()); err != nil {
 		return s.mapper.Map(err)
 	}
 
@@ -79,7 +80,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 		return s.mapper.Map(err)
 	}
 
-	if err := s.productRepository.Update(ctx, product); err != nil {
+	if err := s.productRepository.Update(ctx, product, product.EventList()); err != nil {
 		return s.mapper.Map(err)
 	}
 
@@ -96,7 +97,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return s.mapper.Map(err)
 	}
 
-	if err := s.productRepository.Update(ctx, product); err != nil {
+	if err := s.productRepository.Update(ctx, product, product.EventList()); err != nil {
 		return s.mapper.Map(err)
 	}
 
@@ -156,6 +157,10 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+	if _, err := uuid.Parse(params.ProductID); err != nil {
+		return nil, s.mapper.Map(domain.ErrInvalidProductID)
+	}
+
 	events, err := s.productRepository.ListEvents(ctx, params.ProductID)
 	if err != nil {
 		return nil, s.mapper.Map(err)

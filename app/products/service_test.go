@@ -106,6 +106,24 @@ func TestServiceLifecycle(t *testing.T) {
 		require.Equal(t, contract.ProductStatusRejected, product.Status)
 		require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
 	})
+
+	t.Run("history", func(t *testing.T) {
+		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Len(t, history, 4)
+		for i := range history {
+			require.NotEmpty(t, history[i].ID)
+			history[i].ID = ""
+			history[i].ModeratorID = ""
+		}
+		require.Equal(t, []contract.ProductHistoryRow{
+			{Event: contract.EventProductCreated, Name: "Coffee"},
+			{Event: contract.EventProductUpdated, Name: "Tea"},
+			{Event: contract.EventProductApproved, Name: "Tea", ApproveReason: contract.ProductApproveReasonModerator},
+			{Event: contract.EventProductRejected, Name: "Tea", RejectionReason: contract.ProductRejectionReasonModerator},
+		}, history)
+	})
 }
 
 func TestCreateProduct_when_already_exists_then_storage_error(t *testing.T) {
@@ -265,6 +283,17 @@ func TestCreateProduct_when_auto_approvable_then_approved_with_history(t *testin
 	require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
 	require.Equal(t, "Кот", history[1].Name)
 	require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+}
+
+func TestProductHistory_when_invalid_id_then_error(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	_, err = application.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
+
+	require.ErrorIs(t, err, contract.ErrInvalidProductID)
 }
 
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
