@@ -1031,6 +1031,42 @@ func TestProductGetTimestamps(t *testing.T) {
     require.Empty(t, without.CreatedAt)
 }
 
+func TestPendingProductsPagination(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    pid1 := uuid.NewString()
+    pid2 := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{pid1, pid2} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid1,
+        UserID:    userID,
+        Name:      "Pagination1",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pid2,
+        UserID:    userID,
+        Name:      "Pagination2",
+    })
+    require.NoError(t, err)
+
+    products, err := application.PendingProducts(ctx, contract.PendingProducts{
+        Page:  1,
+        Limit: 1,
+    })
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

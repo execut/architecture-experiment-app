@@ -320,7 +320,7 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    products, err := s.repository.PendingProducts(ctx)
+    products, err := s.repository.PendingProducts(ctx, params.Page, params.Limit)
     if err != nil {
         return nil, s.mapper.Map(err)
     }

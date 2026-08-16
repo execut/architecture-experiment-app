@@ -677,12 +677,25 @@ func (r *Repository) History(ctx context.Context, id domain.ProductID) ([]domain
     return history, nil
 }
 
-func (r *Repository) PendingProducts(ctx context.Context) ([]*domain.Product, error) {
+func (r *Repository) PendingProducts(ctx context.Context, page, limit uint64) ([]*domain.Product, error) {
+    if page == 0 {
+        page = 1
+    }
+
+    var limitArg interface{} = limit
+    if limit == 0 {
+        limitArg = nil
+    }
+
+    offset := (page - 1) * limit
+
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, category, price, quantity, description, version
         FROM product
         WHERE status = 'pending'
-        ORDER BY created_at`,
+        ORDER BY created_at
+        LIMIT $1 OFFSET $2`,
+        limitArg, offset,
     )
     if err != nil {
         return nil, err
