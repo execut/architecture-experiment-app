@@ -287,3 +287,55 @@ func TestProductUpdateAlreadyChanged(t *testing.T) {
     require.GreaterOrEqual(t, successCount, 1)
     require.GreaterOrEqual(t, conflictCount, 1)
 }
+
+func TestPendingProducts(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    pendingProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{pendingProductID, approvedProductID} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pendingProductID,
+        UserID:    userID,
+        Name:      "Pending",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: approvedProductID,
+        UserID:    userID,
+        Name:      "Approved list",
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   approvedProductID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.NoError(t, err)
+
+    products, err := application.PendingProducts(ctx, contract.PendingProducts{})
+    require.NoError(t, err)
+
+    require.Contains(t, products, contract.Product{
+        ID:     pendingProductID,
+        Name:   "Pending",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+    })
+    require.NotContains(t, products, contract.Product{
+        ID:            approvedProductID,
+        Name:          "Approved list",
+        UserID:        userID,
+        Status:        contract.ProductStatusApproved,
+        ApproveReason: contract.ProductApproveReasonModerator,
+    })
+}

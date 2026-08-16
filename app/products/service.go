@@ -170,7 +170,17 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.repository.PendingProducts(ctx)
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    result := make([]contract.Product, len(products))
+    for i, product := range products {
+        result[i] = s.toContractProduct(product)
+    }
+
+    return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

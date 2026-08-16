@@ -396,6 +396,73 @@ func (r *Repository) History(ctx context.Context, id domain.ProductID) ([]domain
     return history, nil
 }
 
+func (r *Repository) PendingProducts(ctx context.Context) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, version
+        FROM product
+        WHERE status = 'pending'
+        ORDER BY created_at`,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := []*domain.Product{}
+    for rows.Next() {
+        var idStr, name, userID string
+        var version int
+        if err := rows.Scan(&idStr, &name, &userID, &version); err != nil {
+            return nil, err
+        }
+
+        product, err := buildProduct(idStr, name, userID, version)
+        if err != nil {
+            return nil, err
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
+func buildProduct(idStr, name, userID string, version int) (*domain.Product, error) {
+    id, err := domain.NewProductID(idStr)
+    if err != nil {
+        return nil, err
+    }
+
+    userIDVO, err := domain.NewUserID(userID)
+    if err != nil {
+        return nil, err
+    }
+
+    nameVO, err := domain.NewProductName(name)
+    if err != nil {
+        return nil, err
+    }
+
+    versionVO, err := pkgversion.NewVersion(version)
+    if err != nil {
+        return nil, err
+    }
+
+    product := domain.NewProduct(id)
+    product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductCreated{
+        ID:     id,
+        UserID: userIDVO,
+        Name:   nameVO,
+    }))
+    product.CleanEventList()
+
+    return product, nil
+}
+
 func isAlreadyExists(err error) bool {
     var pgErr *pgconn.PgError
     if errors.As(err, &pgErr) {
