@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "strconv"
     "strings"
     "time"
 
@@ -674,7 +675,7 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
     rows, err := s.db.Query(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category FROM product WHERE status = $1`,
         contract.ProductStatusPending,
     )
     if err != nil {
@@ -696,7 +697,7 @@ func (s *Service) scanProducts(rows pgx.Rows) ([]contract.Product, error) {
         var product contract.Product
         var approveReason *string
         var rejectionReason *string
-        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason, &product.Category); err != nil {
             return nil, err
         }
         if approveReason != nil {
@@ -717,7 +718,7 @@ func (s *Service) scanProducts(rows pgx.Rows) ([]contract.Product, error) {
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
     rows, err := s.db.Query(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category FROM product WHERE status = $1`,
         contract.ProductStatusRejected,
     )
     if err != nil {
@@ -734,20 +735,24 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    var (
-        rows pgx.Rows
-        err  error
-    )
+    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category FROM product`
+    conditions := make([]string, 0)
+    args := make([]any, 0)
+
     if params.Status != "" {
-        rows, err = s.db.Query(ctx,
-            `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`,
-            params.Status,
-        )
-    } else {
-        rows, err = s.db.Query(ctx,
-            `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product`,
-        )
+        args = append(args, params.Status)
+        conditions = append(conditions, `status = $`+strconv.Itoa(len(args)))
     }
+    if params.Category != "" {
+        args = append(args, params.Category)
+        conditions = append(conditions, `category = $`+strconv.Itoa(len(args)))
+    }
+
+    if len(conditions) > 0 {
+        query += ` WHERE ` + strings.Join(conditions, " AND ")
+    }
+
+    rows, err := s.db.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
@@ -763,7 +768,7 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
     rows, err := s.db.Query(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE name ILIKE $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category FROM product WHERE name ILIKE $1`,
         "%"+params.Query+"%",
     )
     if err != nil {

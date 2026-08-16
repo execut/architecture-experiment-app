@@ -874,6 +874,36 @@ func TestProductLifecycle(t *testing.T) {
         require.Contains(t, products, contract.Product{ID: searchProductID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
     })
 
+    t.Run("list_filter_by_category", func(t *testing.T) {
+        catFilterID := uuid.NewString()
+        otherCatID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: catFilterID, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: otherCatID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: catFilterID,
+            UserID:    userID,
+            Name:      "CategoryFilter",
+            Category:  "Drinks",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: otherCatID,
+            UserID:    userID,
+            Name:      "OtherCategory",
+            Category:  "Food",
+        })
+        require.NoError(t, err)
+
+        products, err := service.ListProducts(ctx, contract.ListProducts{Category: "Drinks"})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: catFilterID, Name: "CategoryFilter", UserID: userID, Status: contract.ProductStatusPending, Category: "Drinks"})
+        require.NotContains(t, products, contract.Product{ID: otherCatID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "Food"})
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
