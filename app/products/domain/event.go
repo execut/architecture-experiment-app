@@ -4,6 +4,9 @@ type ProductEvent string
 
 const (
     ProductEventCreated      ProductEvent = "product_created"
+    ProductEventUpdated      ProductEvent = "product_updated"
+    ProductEventApproved     ProductEvent = "product_approved"
+    ProductEventRejected     ProductEvent = "product_rejected"
     ProductEventAutoApproved ProductEvent = "product_auto_approved"
 )
 
@@ -21,12 +24,14 @@ type ProductUpdated struct {
 type ProductApproved struct {
     ID            ProductID
     ModeratorID   string
+    Name          ProductName
     ApproveReason ProductApproveReason
 }
 
 type ProductRejected struct {
     ID              ProductID
     ModeratorID     string
+    Name            ProductName
     RejectionReason ProductRejectionReason
 }
 

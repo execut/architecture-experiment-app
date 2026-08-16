@@ -121,6 +121,7 @@ func (r *Repository) saveApproved(ctx context.Context, event domain.ProductAppro
         map[string]interface{}{
             "id":             event.ID.Value(),
             "moderator_id":   event.ModeratorID,
+            "name":           event.Name.Value(),
             "approve_reason": string(event.ApproveReason),
         },
     ); err != nil {
@@ -157,6 +158,7 @@ func (r *Repository) saveRejected(ctx context.Context, event domain.ProductRejec
         map[string]interface{}{
             "id":               event.ID.Value(),
             "moderator_id":     event.ModeratorID,
+            "name":             event.Name.Value(),
             "rejection_reason": string(event.RejectionReason),
         },
     ); err != nil {
@@ -325,6 +327,50 @@ func (r *Repository) History(ctx context.Context, id domain.ProductID) ([]domain
                 ID:    eventID,
                 Event: domain.ProductEventCreated,
                 Name:  p.Name,
+            })
+        case domain.ProductEventUpdated:
+            var p struct {
+                Name string `json:"name"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                ID:    eventID,
+                Event: domain.ProductEventUpdated,
+                Name:  p.Name,
+            })
+        case domain.ProductEventApproved:
+            var p struct {
+                ModeratorID   string `json:"moderator_id"`
+                Name          string `json:"name"`
+                ApproveReason string `json:"approve_reason"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                ID:            eventID,
+                Event:         domain.ProductEventApproved,
+                ModeratorID:   p.ModeratorID,
+                Name:          p.Name,
+                ApproveReason: domain.ProductApproveReason(p.ApproveReason),
+            })
+        case domain.ProductEventRejected:
+            var p struct {
+                ModeratorID     string `json:"moderator_id"`
+                Name            string `json:"name"`
+                RejectionReason string `json:"rejection_reason"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                ID:              eventID,
+                Event:           domain.ProductEventRejected,
+                ModeratorID:     p.ModeratorID,
+                Name:            p.Name,
+                RejectionReason: domain.ProductRejectionReason(p.RejectionReason),
             })
         case domain.ProductEventAutoApproved:
             var p struct {
