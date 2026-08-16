@@ -86,6 +86,21 @@ func TestServiceLifecycle(t *testing.T) {
 		}, product)
 	})
 
+	t.Run("update_price", func(t *testing.T) {
+		err := application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+			ProductID: productID,
+			UserID:    userID,
+			Price:     2500,
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, uint64(2500), product.Price)
+	})
+
 	t.Run("approve", func(t *testing.T) {
 		err := application.ApproveProduct(ctx, contract.ApproveProduct{
 			ProductID:   productID,
@@ -122,7 +137,7 @@ func TestServiceLifecycle(t *testing.T) {
 		history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
 
 		require.NoError(t, err)
-		require.Len(t, history, 4)
+		require.Len(t, history, 5)
 		for i := range history {
 			require.NotEmpty(t, history[i].ID)
 			history[i].ID = ""
@@ -131,6 +146,7 @@ func TestServiceLifecycle(t *testing.T) {
 		require.Equal(t, []contract.ProductHistoryRow{
 			{Event: contract.EventProductCreated, Name: "Coffee"},
 			{Event: contract.EventProductUpdated, Name: "Tea"},
+			{Event: contract.EventProductPriceChanged, Name: "Tea", Price: 2500},
 			{Event: contract.EventProductApproved, Name: "Tea", ApproveReason: contract.ProductApproveReason("Looks good")},
 			{Event: contract.EventProductRejected, Name: "Tea", RejectionReason: contract.ProductRejectionReason("Wrong category")},
 		}, history)
@@ -478,7 +494,6 @@ func TestStubMethods(t *testing.T) {
 	id := uuid.NewString()
 	userID := uuid.NewString()
 
-	require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, UserID: userID}))
 	require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID}))
 	require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
 	require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))

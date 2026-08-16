@@ -192,6 +192,22 @@ func TestRestore_then_status_pending(t *testing.T) {
 	require.Equal(t, "product_restored", product.EventList()[2].Type)
 }
 
+func TestChangePrice_then_price_changed(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1000, 0)
+	require.NoError(t, err)
+
+	err = product.ChangePrice(2500)
+
+	require.NoError(t, err)
+	require.Equal(t, uint64(2500), product.Price())
+	require.Equal(t, 2, product.Version())
+	require.Len(t, product.EventList(), 2)
+	require.Equal(t, "product_price_changed", product.EventList()[1].Type)
+	require.Equal(t, uint64(2500), product.EventList()[1].Price)
+}
+
 func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
 	t.Parallel()
 

@@ -166,6 +166,15 @@ func (p *Product) Restore() error {
 	return nil
 }
 
+// ChangePrice — изменяет цену товара.
+func (p *Product) ChangePrice(newPrice uint64) error {
+	p.price = newPrice
+	p.version++
+	p.recordEvent(Event{Type: EventProductPriceChanged, Name: p.name, Price: newPrice})
+
+	return nil
+}
+
 func (p *Product) Version() int {
 	return p.version
 }
