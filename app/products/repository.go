@@ -221,14 +221,14 @@ func (r *productRepository) GetHistory(ctx context.Context, productID string) ([
     return events, nil
 }
 
-func (r *productRepository) ListPending(ctx context.Context) ([]Product, error) {
+func (r *productRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]Product, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, name, user_id, status, approve_reason, rejection_reason,
                category, price, quantity, low_stock_threshold, description, version
         FROM product
         WHERE status = $1
         ORDER BY created_at`,
-        contract.ProductStatusPending)
+        status)
     if err != nil {
         return nil, err
     }

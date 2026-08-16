@@ -208,7 +208,7 @@ func TestPendingProducts(t *testing.T) {
         productID := uuid.NewString()
         userID := uuid.NewString()
 
-        repository.EXPECT().ListPending(gomock.Any()).Return([]products.Product{
+        repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusPending).Return([]products.Product{
             {
                 ID:     productID,
                 UserID: userID,
@@ -229,6 +229,45 @@ func TestPendingProducts(t *testing.T) {
                 UserID: userID,
                 Name:   testProductName,
                 Status: contract.ProductStatusPending,
+            },
+        }, result)
+    })
+}
+
+func TestRejectedProducts(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_rejected_products_exist_then_list_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().ListByStatus(gomock.Any(), contract.ProductStatusRejected).Return([]products.Product{
+            {
+                ID:              productID,
+                UserID:          userID,
+                Name:            "RejectedList",
+                Status:          contract.ProductStatusRejected,
+                RejectionReason: contract.ProductRejectionReasonModerator,
+            },
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.RejectedProducts(context.Background(), contract.RejectedProducts{})
+
+        require.NoError(t, err)
+        require.Equal(t, []contract.Product{
+            {
+                ID:              productID,
+                UserID:          userID,
+                Name:            "RejectedList",
+                Status:          contract.ProductStatusRejected,
+                RejectionReason: contract.ProductRejectionReasonModerator,
             },
         }, result)
     })

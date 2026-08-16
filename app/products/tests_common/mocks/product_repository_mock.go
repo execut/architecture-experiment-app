@@ -11,6 +11,7 @@ package mocks
 
 import (
 	products "architecture-bricks/app/products"
+	contract "architecture-bricks/contract"
 	context "context"
 	reflect "reflect"
 
@@ -85,19 +86,19 @@ func (mr *MockProductRepositoryMockRecorder) GetHistory(ctx, productID any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetHistory", reflect.TypeOf((*MockProductRepository)(nil).GetHistory), ctx, productID)
 }
 
-// ListPending mocks base method.
-func (m *MockProductRepository) ListPending(ctx context.Context) ([]products.Product, error) {
+// ListByStatus mocks base method.
+func (m *MockProductRepository) ListByStatus(ctx context.Context, status contract.ProductStatus) ([]products.Product, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListPending", ctx)
+	ret := m.ctrl.Call(m, "ListByStatus", ctx, status)
 	ret0, _ := ret[0].([]products.Product)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListPending indicates an expected call of ListPending.
-func (mr *MockProductRepositoryMockRecorder) ListPending(ctx any) *gomock.Call {
+// ListByStatus indicates an expected call of ListByStatus.
+func (mr *MockProductRepositoryMockRecorder) ListByStatus(ctx, status any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPending", reflect.TypeOf((*MockProductRepository)(nil).ListPending), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByStatus", reflect.TypeOf((*MockProductRepository)(nil).ListByStatus), ctx, status)
 }
 
 // Update mocks base method.

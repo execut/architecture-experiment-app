@@ -31,10 +31,6 @@ func TestStubMethods(t *testing.T) {
     require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
     require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
 
-    rejected, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
-    require.NoError(t, err)
-    require.Empty(t, rejected)
-
     list, err := service.ListProducts(ctx, contract.ListProducts{})
     require.NoError(t, err)
     require.Empty(t, list)
