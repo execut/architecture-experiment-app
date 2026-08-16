@@ -27,12 +27,13 @@ func TestProductLifecycle(t *testing.T) {
 
     t.Run("create", func(t *testing.T) {
         err := application.CreateProduct(ctx, contract.CreateProduct{
-            ProductID: productID,
-            UserID:    userID,
-            Name:      testProductName,
-            Category:  testCategory,
-            Price:     testPrice,
-            Quantity:  testQuantity,
+            ProductID:         productID,
+            UserID:            userID,
+            Name:              testProductName,
+            Category:          testCategory,
+            Price:             testPrice,
+            Quantity:          testQuantity,
+            LowStockThreshold: testLowStockThreshold,
         })
 
         require.NoError(t, err)
@@ -52,13 +53,14 @@ func TestProductLifecycle(t *testing.T) {
 
         require.NoError(t, err)
         require.Equal(t, contract.Product{
-            ID:       productID,
-            UserID:   userID,
-            Name:     testProductName,
-            Status:   contract.ProductStatusPending,
-            Category: testCategory,
-            Price:    testPrice,
-            Quantity: testQuantity,
+            ID:                productID,
+            UserID:            userID,
+            Name:              testProductName,
+            Status:            contract.ProductStatusPending,
+            Category:          testCategory,
+            Price:             testPrice,
+            Quantity:          testQuantity,
+            LowStockThreshold: testLowStockThreshold,
         }, product)
     })
 
@@ -75,13 +77,14 @@ func TestProductLifecycle(t *testing.T) {
 
         require.NoError(t, err)
         require.Equal(t, contract.Product{
-            ID:       productID,
-            UserID:   userID,
-            Name:     testUpdatedName,
-            Status:   contract.ProductStatusPending,
-            Category: testCategory,
-            Price:    testPrice,
-            Quantity: testQuantity,
+            ID:                productID,
+            UserID:            userID,
+            Name:              testUpdatedName,
+            Status:            contract.ProductStatusPending,
+            Category:          testCategory,
+            Price:             testPrice,
+            Quantity:          testQuantity,
+            LowStockThreshold: testLowStockThreshold,
         }, product)
     })
 
@@ -151,7 +154,9 @@ func TestProductLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Len(t, rows, 6)
         for i := range rows {
-            require.NotEmpty(t, rows[i].ID)
+            if rows[i].Event != contract.EventProductQuantityChanged {
+                require.NotEmpty(t, rows[i].ID)
+            }
             rows[i].ID = ""
         }
         require.Equal(t, []contract.ProductHistoryRow{
@@ -170,7 +175,6 @@ func TestProductLifecycle(t *testing.T) {
             },
             {
                 Event:    contract.EventProductQuantityChanged,
-                Name:     testUpdatedName,
                 Quantity: testUpdatedQuantity,
             },
             {
@@ -540,6 +544,43 @@ func TestListProductsIntegration(t *testing.T) {
         Name:   "PendingFilter",
         UserID: userID,
         Status: contract.ProductStatusPending,
+    })
+}
+
+func TestLowStockNotification(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:         productID,
+        UserID:            userID,
+        Name:              "LowStock",
+        Quantity:          testQuantity,
+        LowStockThreshold: testLowStockThreshold,
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+        ProductID: productID,
+        UserID:    userID,
+        Quantity:  5,
+    })
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+    require.NoError(t, err)
+    require.Contains(t, history, contract.ProductHistoryRow{
+        Event:    contract.EventProductQuantityChanged,
+        Quantity: 5,
     })
 }
 

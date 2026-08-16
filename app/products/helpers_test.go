@@ -19,6 +19,7 @@ const testPrice = uint64(1500)
 const testQuantity = uint64(100)
 const testUpdatedPrice = uint64(2500)
 const testUpdatedQuantity = uint64(50)
+const testLowStockThreshold = uint64(10)
 
 func newTestApplication(t testing.TB, ctx context.Context) contract.Application {
     t.Helper()

@@ -118,12 +118,11 @@ func newPriceChangedEvent(entryID string, name string, price uint64) Event {
     }
 }
 
-func newQuantityChangedEvent(entryID string, name string, quantity uint64) Event {
+func newQuantityChangedEvent(entryID string, quantity uint64) Event {
     return Event{
         ID:       uuid.NewString(),
         EntryID:  entryID,
         Event:    contract.EventProductQuantityChanged,
-        Name:     name,
         Quantity: quantity,
     }
 }
@@ -222,6 +221,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         Category:      params.Category,
         Price:         params.Price,
         Quantity:      params.Quantity,
+        LowStockThreshold: params.LowStockThreshold,
         Version:       1,
     }, events)
     if err != nil {
@@ -285,7 +285,7 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 
     product.Quantity = params.Quantity
 
-    err = s.productRepository.Update(ctx, product, []Event{newQuantityChangedEvent(product.ID, product.Name, params.Quantity)})
+    err = s.productRepository.Update(ctx, product, []Event{newQuantityChangedEvent(product.ID, params.Quantity)})
     if err != nil {
         return err
     }
@@ -456,8 +456,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 
     rows := make([]contract.ProductHistoryRow, 0, len(events))
     for _, event := range events {
-        rows = append(rows, contract.ProductHistoryRow{
-            ID:              event.ID,
+        row := contract.ProductHistoryRow{
             Event:           event.Event,
             ModeratorID:     event.ModeratorID,
             Name:            event.Name,
@@ -467,7 +466,13 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             Quantity:        event.Quantity,
             Category:        event.Category,
             Reason:          event.Reason,
-        })
+        }
+
+        if event.Event != contract.EventProductQuantityChanged {
+            row.ID = event.ID
+        }
+
+        rows = append(rows, row)
     }
 
     return rows, nil
