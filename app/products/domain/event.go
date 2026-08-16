@@ -56,7 +56,8 @@ type ProductAutoApproved struct {
 }
 
 type ProductDeleted struct {
-    ID ProductID
+    ID     ProductID
+    Reason string
 }
 
 type ProductRestored struct {

@@ -1228,6 +1228,38 @@ func TestProductBlockDeleted(t *testing.T) {
     require.Error(t, err)
 }
 
+func TestProductDeleteWithReason(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "DeleteReason",
+    })
+    require.NoError(t, err)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Reason:    "No longer needed",
+    })
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+    require.NoError(t, err)
+    require.Len(t, history, 2)
+    require.Equal(t, contract.EventProductDeleted, history[1].Event)
+    require.Equal(t, "No longer needed", history[1].Reason)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 
