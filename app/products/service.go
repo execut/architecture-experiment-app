@@ -249,7 +249,9 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     rows := make([]contract.ProductHistoryRow, 0, len(records))
     for _, record := range records {
         row := MapEventToHistoryRow(record.Event)
-        row.ID = record.ID
+        if historyEventHasID(record.Event) {
+            row.ID = record.ID
+        }
         rows = append(rows, row)
     }
 
@@ -266,6 +268,17 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
     }
 
     return rows, nil
+}
+
+// historyEventHasID определяет, имеет ли событие идентификатор в истории.
+// Операционные события (изменение цены/количества) отражаются в истории без идентификатора.
+func historyEventHasID(event events.Event) bool {
+    switch event.Payload().(type) {
+    case domain.EventProductPriceChanged, domain.EventProductQuantityChanged:
+        return false
+    }
+
+    return true
 }
 
 // MapEventToHistoryRow переводит доменное событие в строку истории.

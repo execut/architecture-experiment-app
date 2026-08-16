@@ -137,13 +137,14 @@ func TestProductServiceLifecycle(t *testing.T) {
 
         require.NoError(t, err)
         require.Len(t, history, 6)
-        for i := range history {
-            require.NotEmpty(t, history[i].ID)
-        }
         require.Equal(t, contract.EventProductCreated, history[0].Event)
         require.Equal(t, contract.EventProductRejected, history[5].Event)
         require.Equal(t, "Coffee", history[0].Name)
         require.Equal(t, "Tea", history[5].Name)
+        require.NotEmpty(t, history[0].ID)
+        require.NotEmpty(t, history[5].ID)
+        require.Empty(t, history[2].ID, "изменение цены не имеет идентификатора")
+        require.Empty(t, history[3].ID, "изменение количества не имеет идентификатора")
     })
 
     t.Run("delete", func(t *testing.T) {
