@@ -123,6 +123,17 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 }
 
 func (s *Service) RestoreProduct(ctx context.Context, params contract.RestoreProduct) error {
+    product, err := s.repository.Load(ctx, params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.Restore(params.UserID)
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 
@@ -236,6 +247,10 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
     case domain.EventProductDeleted:
         return contract.ProductHistoryRow{
             Event: contract.EventProductDeleted,
+        }
+    case domain.EventProductRestored:
+        return contract.ProductHistoryRow{
+            Event: contract.EventProductRestored,
         }
     }
 

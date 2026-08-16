@@ -83,4 +83,14 @@ func TestMapEventToHistoryRow(t *testing.T) {
 
         require.Equal(t, contract.EventProductDeleted, row.Event)
     })
+
+    t.Run("when_restored_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(7, domain.EventProductRestored{UserID: "user"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductRestored, row.Event)
+    })
 }

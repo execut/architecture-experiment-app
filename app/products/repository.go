@@ -144,6 +144,8 @@ func eventName(event events.Event) string {
         return domain.EventTypeProductAutoApproved
     case domain.EventProductDeleted:
         return domain.EventTypeProductDeleted
+    case domain.EventProductRestored:
+        return domain.EventTypeProductRestored
     }
 
     return ""

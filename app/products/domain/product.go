@@ -153,6 +153,11 @@ func (p *Product) Delete(userID string) error {
     return nil
 }
 
+// Restore восстанавливает удалённый товар в работу.
+func (p *Product) Restore(userID string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRestored{UserID: userID}))
+}
+
 func (p *Product) EventList() []events.Event {
     return p.events
 }
@@ -179,6 +184,10 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.approveReason = ProductApproveReasonAuto
     case EventProductDeleted:
         p.status = ProductStatusDeleted
+    case EventProductRestored:
+        p.status = ProductStatusPending
+        p.approveReason = ""
+        p.rejectionReason = ""
     }
 
     p.version = event.Version()

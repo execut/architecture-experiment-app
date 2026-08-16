@@ -100,6 +100,20 @@ func TestEventFromStored(t *testing.T) {
         require.Equal(t, "user", deleted.UserID)
     })
 
+    t.Run("when_restored_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductRestored{UserID: "user"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductRestored, 7, payload)
+
+        require.NoError(t, err)
+        restored, ok := event.Payload().(domain.EventProductRestored)
+        require.True(t, ok)
+        require.Equal(t, "user", restored.UserID)
+    })
+
     t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
         t.Parallel()
 
