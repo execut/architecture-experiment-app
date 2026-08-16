@@ -41,6 +41,18 @@ func TestServiceLifecycle(t *testing.T) {
 
 		require.NoError(t, err)
 	})
+
+	t.Run("get", func(t *testing.T) {
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.Equal(t, contract.Product{
+			ID:     productID,
+			Name:   "Coffee",
+			UserID: userID,
+			Status: contract.ProductStatusPending,
+		}, product)
+	})
 }
 
 func TestCreateProduct_when_already_exists_then_storage_error(t *testing.T) {
@@ -76,6 +88,17 @@ func TestCreateProduct_when_already_exists_then_storage_error(t *testing.T) {
 	require.ErrorIs(t, err, contract.ErrProductAlreadyExists)
 }
 
+func TestGetProduct_when_not_found_then_storage_error(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	_, err = application.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+	require.ErrorIs(t, err, contract.ErrProductNotFound)
+}
+
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
 func TestStubMethods(t *testing.T) {
 	ctx := context.Background()
@@ -95,9 +118,6 @@ func TestStubMethods(t *testing.T) {
 	require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{ProductID: id}))
 	require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
 	require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
-
-	_, err = application.GetProduct(ctx, contract.GetProduct{ProductID: id})
-	require.NoError(t, err)
 
 	_, err = application.PendingProducts(ctx, contract.PendingProducts{})
 	require.NoError(t, err)

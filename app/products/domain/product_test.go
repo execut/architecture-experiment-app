@@ -59,3 +59,35 @@ func TestNewProduct_when_whitespace_name_then_error(t *testing.T) {
 
 	require.ErrorIs(t, err, domain.ErrProductNameRequired)
 }
+
+func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.NewString()
+	userID := uuid.NewString()
+
+	product, err := domain.NewExistingProduct(id, userID, "Coffee", "pending", 1)
+
+	require.NoError(t, err)
+	require.Equal(t, id, product.ID())
+	require.Equal(t, userID, product.UserID())
+	require.Equal(t, "Coffee", product.Name())
+	require.Equal(t, "pending", product.Status())
+	require.Equal(t, 1, product.Version())
+}
+
+func TestNewExistingProduct_when_invalid_id_then_error(t *testing.T) {
+	t.Parallel()
+
+	_, err := domain.NewExistingProduct("not-a-uuid", uuid.NewString(), "Coffee", "pending", 1)
+
+	require.ErrorIs(t, err, domain.ErrInvalidProductID)
+}
+
+func TestNewExistingProduct_when_invalid_user_id_then_error(t *testing.T) {
+	t.Parallel()
+
+	_, err := domain.NewExistingProduct(uuid.NewString(), "not-a-uuid", "Coffee", "pending", 1)
+
+	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}

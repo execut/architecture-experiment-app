@@ -20,6 +20,7 @@ func TestMapper_Map_when_domain_errors_then_contract_errors(t *testing.T) {
 	require.Equal(t, contract.ErrInvalidUserID, mapper.Map(domain.ErrInvalidUserID))
 	require.Equal(t, contract.ErrProductNameRequired, mapper.Map(domain.ErrProductNameRequired))
 	require.Equal(t, contract.ErrProductAlreadyExists, mapper.Map(domain.ErrProductAlreadyExists))
+	require.Equal(t, contract.ErrProductNotFound, mapper.Map(domain.ErrProductNotFound))
 }
 
 func TestMapper_Map_when_unknown_error_then_same_error(t *testing.T) {

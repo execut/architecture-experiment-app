@@ -6,6 +6,7 @@ import (
 
 	"architecture-bricks/app/products/domain"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -40,5 +41,30 @@ func (r *ProductRepository) mapError(err error) error {
 		return domain.ErrProductAlreadyExists
 	}
 
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrProductNotFound
+	}
+
 	return err
+}
+
+func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product, error) {
+	var (
+		productID string
+		userID    string
+		name      string
+		status    string
+		version   int
+	)
+
+	err := r.pool.QueryRow(ctx, `
+		SELECT id, user_id, name, status, version
+		FROM product
+		WHERE id = $1`, id,
+	).Scan(&productID, &userID, &name, &status, &version)
+	if err != nil {
+		return nil, r.mapError(err)
+	}
+
+	return domain.NewExistingProduct(productID, userID, name, status, version)
 }

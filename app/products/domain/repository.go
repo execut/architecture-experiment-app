@@ -2,7 +2,8 @@ package domain
 
 import "context"
 
-// ProductRepository — интерфейс для сохранения товара.
+// ProductRepository — интерфейс для сохранения и загрузки товара.
 type ProductRepository interface {
 	Create(ctx context.Context, product *Product) error
+	Get(ctx context.Context, id string) (*Product, error)
 }
