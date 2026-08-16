@@ -10,4 +10,5 @@ type Repository interface {
     RejectedProducts(ctx context.Context) ([]*Product, error)
     ListProducts(ctx context.Context, status ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*Product, error)
     SearchProducts(ctx context.Context, query string) ([]*Product, error)
+    ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (ModerationStats, error)
 }

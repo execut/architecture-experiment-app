@@ -923,6 +923,41 @@ func buildProduct(idStr, name, userID, category string, price, quantity uint64, 
     return product, nil
 }
 
+func (r *Repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo string) (domain.ModerationStats, error) {
+    var fromArg, toArg interface{}
+    fromArg = dateFrom
+    if dateFrom == "" {
+        fromArg = nil
+    }
+    toArg = dateTo
+    if dateTo == "" {
+        toArg = nil
+    }
+
+    var created, approved, rejected uint64
+    err := r.pool.QueryRow(ctx, `
+        SELECT
+            COUNT(*) FILTER (WHERE event = 'product_created'),
+            COUNT(*) FILTER (WHERE event = 'product_approved'),
+            COUNT(*) FILTER (WHERE event = 'product_rejected')
+        FROM event
+        WHERE (created_at >= $1::timestamptz OR $1 IS NULL)
+          AND (created_at <= $2::timestamptz OR $2 IS NULL)`,
+        fromArg, toArg,
+    ).Scan(&created, &approved, &rejected)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+
+    return domain.ModerationStats{
+        PeriodStart:   dateFrom,
+        PeriodEnd:     dateTo,
+        TotalCreated:  created,
+        TotalApproved: approved,
+        TotalRejected: rejected,
+    }, nil
+}
+
 func isAlreadyExists(err error) bool {
     var pgErr *pgconn.PgError
     if errors.As(err, &pgErr) {
