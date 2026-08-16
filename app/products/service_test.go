@@ -349,3 +349,33 @@ func TestProductSearchProducts(t *testing.T) {
     require.NoError(t, err)
     require.Contains(t, products, contract.Product{ID: searchID, Name: "UniqueSearchName", UserID: userID, Status: contract.ProductStatusPending})
 }
+
+// TestProductListProductsCategory — интеграционный тест фильтрации товаров по категории.
+func TestProductListProductsCategory(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    catID := uuid.NewString()
+    otherCatID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProducts(t, ctx, databaseURL, []string{catID, otherCatID})
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: catID, UserID: userID, Name: "Coffee", Category: "Beverages"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: otherCatID, UserID: userID, Name: "Tea", Category: "Snacks"})
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{Category: "Beverages"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: catID, Name: "Coffee", UserID: userID, Status: contract.ProductStatusPending, Category: "Beverages"})
+    require.NotContains(t, products, contract.Product{ID: otherCatID, Name: "Tea", UserID: userID, Status: contract.ProductStatusPending, Category: "Snacks"})
+}

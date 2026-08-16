@@ -4,6 +4,7 @@ import (
     "context"
     "encoding/json"
     "errors"
+    "fmt"
 
     "architecture-bricks/app/products/domain"
 
@@ -253,12 +254,24 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
     return products, nil
 }
 
-func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, version
+func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string) ([]*domain.Product, error) {
+    query := `
+        SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, version
         FROM product
-        WHERE status = $1
-        ORDER BY created_at ASC`, string(status))
+        WHERE 1 = 1`
+    var args []interface{}
+
+    if status != "" {
+        args = append(args, string(status))
+        query += fmt.Sprintf(" AND status = $%d", len(args))
+    }
+    if category != "" {
+        args = append(args, category)
+        query += fmt.Sprintf(" AND category = $%d", len(args))
+    }
+    query += " ORDER BY created_at ASC"
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
@@ -266,37 +279,10 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
 
     products := make([]*domain.Product, 0)
     for rows.Next() {
-        var id, name, userID, category string
-        var price, quantity, lowStockThreshold uint64
-        var version int64
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &lowStockThreshold, &version); err != nil {
-            return nil, err
-        }
-
-        product, err := domain.NewProduct(id)
+        product, err := r.scanAndBuildProduct(rows)
         if err != nil {
             return nil, err
         }
-
-        product.AddAndApplyEvent(events.NewEvent(version, domain.EventProductCreated{
-            UserID:            userID,
-            Name:              name,
-            Category:          category,
-            Price:             price,
-            Quantity:          quantity,
-            LowStockThreshold: lowStockThreshold,
-        }))
-        switch status {
-        case domain.ProductStatusApproved:
-            product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductApproved{Name: name}))
-        case domain.ProductStatusRejected:
-            product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductRejected{Name: name}))
-        case domain.ProductStatusDeleted:
-            product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductDeleted{}))
-        }
-        product.CleanEventList()
-        product.MarkExists()
-
         products = append(products, product)
     }
     if err := rows.Err(); err != nil {

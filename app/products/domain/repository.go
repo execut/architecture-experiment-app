@@ -19,6 +19,6 @@ type ProductRepository interface {
     LoadHistory(ctx context.Context, id string) ([]HistoryRecord, error)
     ListPending(ctx context.Context) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)
-    ListByStatus(ctx context.Context, status ProductStatus) ([]*Product, error)
+    ListFiltered(ctx context.Context, status ProductStatus, category string) ([]*Product, error)
     SearchByName(ctx context.Context, query string) ([]*Product, error)
 }
