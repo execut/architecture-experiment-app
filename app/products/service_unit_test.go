@@ -1152,6 +1152,31 @@ func TestBlockProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("when_block_deleted_product_then_err_product_already_deleted", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusDeleted,
+            Version: 2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.BlockProduct(context.Background(), contract.BlockProduct{
+            ProductID: productID,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+    })
+
     t.Run("when_product_not_found_then_err_product_not_found", func(t *testing.T) {
         t.Parallel()
 
