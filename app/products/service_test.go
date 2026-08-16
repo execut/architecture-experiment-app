@@ -689,6 +689,36 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, newQuantity, product.Quantity)
     })
 
+    t.Run("low_stock_event", func(t *testing.T) {
+        lowStockID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: lowStockID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:         lowStockID,
+            UserID:            userID,
+            Name:              "LowStock",
+            Quantity:          uint64(100),
+            LowStockThreshold: uint64(10),
+        })
+        require.NoError(t, err)
+
+        err = service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
+            ProductID: lowStockID,
+            UserID:    userID,
+            Quantity:  5,
+        })
+        require.NoError(t, err)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: lowStockID})
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event:    contract.EventProductQuantityChanged,
+            Quantity: 5,
+        })
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

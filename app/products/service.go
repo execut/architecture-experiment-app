@@ -63,8 +63,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     createdAt := time.Now()
 
     _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8)`,
-        params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9)`,
+        params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold,
     )
     if err != nil {
         var pgErr *pgconn.PgError
@@ -112,6 +112,7 @@ type productEventPayload struct {
     ModeratorID     string `json:"moderator_id,omitempty"`
     ApproveReason   string `json:"approve_reason,omitempty"`
     RejectionReason string `json:"rejection_reason,omitempty"`
+    Quantity        uint64 `json:"quantity,omitempty"`
 }
 
 func normalizeName(name string) string {
@@ -278,7 +279,7 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
         return contract.ErrProductAlreadyChanged
     }
 
-    payload := productEventPayload{Name: name}
+    payload := productEventPayload{Quantity: params.Quantity}
     if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductQuantityChanged, payload, time.Now()); err != nil {
         return err
     }
@@ -687,12 +688,15 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         }
 
         row := contract.ProductHistoryRow{
-            ID:              params.ProductID,
             Event:           contract.ProductEvent(event),
             Name:            eventPayload.Name,
             ModeratorID:     eventPayload.ModeratorID,
             ApproveReason:   contract.ProductApproveReason(eventPayload.ApproveReason),
             RejectionReason: contract.ProductRejectionReason(eventPayload.RejectionReason),
+            Quantity:        eventPayload.Quantity,
+        }
+        if contract.ProductEvent(event) != contract.EventProductQuantityChanged {
+            row.ID = params.ProductID
         }
 
         history = append(history, row)
