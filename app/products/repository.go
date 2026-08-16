@@ -239,7 +239,7 @@ func (r *productRepository) ListByStatus(ctx context.Context, status contract.Pr
     return scanProducts(rows)
 }
 
-func (r *productRepository) List(ctx context.Context, status contract.ProductStatus, category string) ([]Product, error) {
+func (r *productRepository) List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]Product, error) {
     query := `
         SELECT id, name, user_id, status, approve_reason, rejection_reason,
                category, price, quantity, low_stock_threshold, description, version
@@ -257,6 +257,18 @@ func (r *productRepository) List(ctx context.Context, status contract.ProductSta
     if category != "" {
         conditions = append(conditions, fmt.Sprintf("category = $%d", argNum))
         args = append(args, category)
+        argNum++
+    }
+
+    if priceFrom > 0 {
+        conditions = append(conditions, fmt.Sprintf("price >= $%d", argNum))
+        args = append(args, priceFrom)
+        argNum++
+    }
+
+    if priceTo > 0 {
+        conditions = append(conditions, fmt.Sprintf("price <= $%d", argNum))
+        args = append(args, priceTo)
         argNum++
     }
 

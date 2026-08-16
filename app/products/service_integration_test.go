@@ -830,6 +830,55 @@ func TestListProductsByCategoryIntegration(t *testing.T) {
     })
 }
 
+func TestListProductsByPriceRangeIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    userID := uuid.NewString()
+    cheapID := uuid.NewString()
+    expensiveID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, cheapID)
+        cleanupProduct(t, ctx, expensiveID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: cheapID,
+        UserID:    userID,
+        Name:      "Cheap",
+        Price:     500,
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: expensiveID,
+        UserID:    userID,
+        Name:      "Expensive",
+        Price:     5000,
+    })
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{PriceFrom: 1000, PriceTo: 3000})
+
+    require.NoError(t, err)
+    require.NotContains(t, products, contract.Product{
+        ID:     cheapID,
+        Name:   "Cheap",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+        Price:  500,
+    })
+    require.NotContains(t, products, contract.Product{
+        ID:     expensiveID,
+        Name:   "Expensive",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+        Price:  5000,
+    })
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 
