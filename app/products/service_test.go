@@ -640,3 +640,33 @@ func TestProductModerationStatisticsByModerator(t *testing.T) {
     }
     require.True(t, found)
 }
+
+// TestProductHistoryDateRange — интеграционный тест фильтра истории по диапазону дат.
+func TestProductHistoryDateRange(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProduct(t, ctx, databaseURL, pid)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "DateRange"})
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: pid,
+        DateFrom:  "2020-01-01",
+        DateTo:    "2020-12-31",
+    })
+
+    require.NoError(t, err)
+    require.Empty(t, history)
+}

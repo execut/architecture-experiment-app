@@ -530,12 +530,28 @@ func (r *Repository) statisticsByModerator(ctx context.Context, dateFrom, dateTo
     return result, nil
 }
 
-func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *Repository) LoadHistory(ctx context.Context, id, dateFrom, dateTo string) ([]domain.HistoryRecord, error) {
+    query := `
         SELECT id, event, payload
         FROM event
-        WHERE entry_id = $1
-        ORDER BY created_at ASC`, id)
+        WHERE entry_id = $1`
+    args := []interface{}{id}
+
+    var conds []string
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        conds = append(conds, fmt.Sprintf("created_at >= $%d", len(args)))
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        conds = append(conds, fmt.Sprintf("created_at <= $%d", len(args)))
+    }
+    if len(conds) > 0 {
+        query += " AND " + strings.Join(conds, " AND ")
+    }
+    query += " ORDER BY created_at ASC"
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }
