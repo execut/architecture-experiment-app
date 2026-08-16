@@ -495,6 +495,36 @@ func TestProductCreateWithQuantity(t *testing.T) {
     require.Equal(t, uint64(5), product.Quantity)
 }
 
+func TestProductUpdatePrice(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "PriceUpdate",
+    })
+    require.NoError(t, err)
+
+    err = application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+        ProductID: productID,
+        UserID:    userID,
+        Price:     2500,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, uint64(2500), product.Price)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

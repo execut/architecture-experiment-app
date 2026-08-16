@@ -205,4 +205,12 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, domain.ErrProductNotDeleted)
         require.Len(t, product.EventList(), 5)
     })
+
+    t.Run("update_price", func(t *testing.T) {
+        product.UpdatePrice(domain.NewProductPrice(2500))
+
+        require.Equal(t, uint64(2500), product.Price().Value())
+        require.Equal(t, 7, product.Version().Value())
+        require.Len(t, product.EventList(), 6)
+    })
 }
