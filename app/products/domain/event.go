@@ -16,3 +16,9 @@ type ProductApproved struct {
     ModeratorID   string
     ApproveReason ProductApproveReason
 }
+
+type ProductRejected struct {
+    ID              ProductID
+    ModeratorID     string
+    RejectionReason ProductRejectionReason
+}

@@ -8,13 +8,14 @@ import (
 var _ pkgdomain.Entity = (*Product)(nil)
 
 type Product struct {
-    id            ProductID
-    userID        UserID
-    name          ProductName
-    status        ProductStatus
-    approveReason ProductApproveReason
-    version       pkgversion.Version
-    events        []pkgdomain.Event
+    id              ProductID
+    userID          UserID
+    name            ProductName
+    status          ProductStatus
+    approveReason   ProductApproveReason
+    rejectionReason ProductRejectionReason
+    version         pkgversion.Version
+    events          []pkgdomain.Event
 }
 
 func NewProduct(id ProductID) *Product {
@@ -61,6 +62,20 @@ func (p *Product) Approve(moderatorID string, reason ProductApproveReason) error
     return nil
 }
 
+func (p *Product) Reject(moderatorID string, reason ProductRejectionReason) error {
+    if p.status == ProductStatusRejected {
+        return ErrProductAlreadyRejected
+    }
+
+    p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductRejected{
+        ID:              p.id,
+        ModeratorID:     moderatorID,
+        RejectionReason: reason,
+    }))
+
+    return nil
+}
+
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     p.events = append(p.events, event)
 
@@ -75,6 +90,10 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     case ProductApproved:
         p.status = ProductStatusApproved
         p.approveReason = pl.ApproveReason
+        p.version = event.Version()
+    case ProductRejected:
+        p.status = ProductStatusRejected
+        p.rejectionReason = pl.RejectionReason
         p.version = event.Version()
     }
 }
@@ -109,4 +128,8 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) ApproveReason() ProductApproveReason {
     return p.approveReason
+}
+
+func (p *Product) RejectionReason() ProductRejectionReason {
+    return p.rejectionReason
 }

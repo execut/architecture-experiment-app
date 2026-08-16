@@ -77,4 +77,21 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
         require.Len(t, product.EventList(), 2)
     })
+
+    t.Run("reject", func(t *testing.T) {
+        err := product.Reject("moderator", domain.ProductRejectionReasonModerator)
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
+        require.Equal(t, 4, product.Version().Value())
+        require.Len(t, product.EventList(), 3)
+    })
+
+    t.Run("reject_again", func(t *testing.T) {
+        err := product.Reject("moderator", domain.ProductRejectionReasonModerator)
+
+        require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
+        require.Len(t, product.EventList(), 3)
+    })
 }

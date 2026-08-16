@@ -68,8 +68,9 @@ func (s *Service) toContractProduct(product *domain.Product) contract.Product {
         ID:            product.ID().String(),
         Name:          product.Name().Value(),
         UserID:        product.UserID().String(),
-        Status:        contract.ProductStatus(product.Status()),
-        ApproveReason: contract.ProductApproveReason(product.ApproveReason()),
+        Status:          contract.ProductStatus(product.Status()),
+        ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
+        RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
     }
 }
 
@@ -131,6 +132,24 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    productID, err := domain.NewProductID(params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product, err := s.repository.Load(ctx, productID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := product.Reject(params.ModeratorID, domain.ProductRejectionReasonModerator); err != nil {
+        return s.mapper.Map(err)
+    }
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 

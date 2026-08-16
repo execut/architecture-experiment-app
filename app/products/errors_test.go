@@ -80,6 +80,14 @@ func TestMapper(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductAlreadyApproved)
     })
 
+    t.Run("when_product_already_rejected_then_contract_error", func(t *testing.T) {
+        t.Parallel()
+
+        err := mapper.Map(domain.ErrProductAlreadyRejected)
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyRejected)
+    })
+
     t.Run("when_unknown_error_then_same_error", func(t *testing.T) {
         t.Parallel()
 
