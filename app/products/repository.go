@@ -35,8 +35,8 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product,
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	_, err = tx.Exec(ctx, `
-		INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
 		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.Version(),
 	)
 	if err != nil {
@@ -95,18 +95,20 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 		approveReason    string
 		rejectionReason  string
 		version          int
+		createdAt        time.Time
+		updatedAt        time.Time
 	)
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product
 		WHERE id = $1`, id,
-	).Scan(&productID, &userID, &name, &category, &description, &price, &quantity, &lowStockThreshold, &status, &approveReason, &rejectionReason, &version)
+	).Scan(&productID, &userID, &name, &category, &description, &price, &quantity, &lowStockThreshold, &status, &approveReason, &rejectionReason, &version, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, r.mapError(err)
 	}
 
-	return domain.NewExistingProduct(productID, userID, name, category, description, price, quantity, lowStockThreshold, status, approveReason, rejectionReason, version)
+	return domain.NewExistingProduct(productID, userID, name, category, description, price, quantity, lowStockThreshold, status, approveReason, rejectionReason, version, createdAt.Format(time.RFC3339), updatedAt.Format(time.RFC3339))
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product, events []domain.Event) error {
@@ -118,7 +120,7 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
 
 	tag, err := tx.Exec(ctx, `
 		UPDATE product
-		SET name = $1, category = $2, description = $3, price = $4, quantity = $5, low_stock_threshold = $6, status = $7, approve_reason = $8, rejection_reason = $9, version = version + 1
+		SET name = $1, category = $2, description = $3, price = $4, quantity = $5, low_stock_threshold = $6, status = $7, approve_reason = $8, rejection_reason = $9, version = version + 1, updated_at = NOW()
 		WHERE id = $10 AND version = $11`,
 		product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
 	)
@@ -181,7 +183,7 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 
 func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product
 		WHERE status = $1
 		ORDER BY created_at`, status)
@@ -194,7 +196,7 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 
 func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product
 		ORDER BY created_at`)
 	if err != nil {
@@ -206,7 +208,7 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 
 func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
 	query := `
-		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product`
 
 	conditions := make([]string, 0, 4)
@@ -254,7 +256,7 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
 
 func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product
 		WHERE name ILIKE '%' || $1 || '%'
 		ORDER BY created_at`, query)
@@ -302,13 +304,15 @@ func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
 			approveReason     string
 			rejectionReason   string
 			version           int
+			createdAt         time.Time
+			updatedAt         time.Time
 		)
 
-		if err := rows.Scan(&id, &userID, &name, &category, &description, &price, &quantity, &lowStockThreshold, &status, &approveReason, &rejectionReason, &version); err != nil {
+		if err := rows.Scan(&id, &userID, &name, &category, &description, &price, &quantity, &lowStockThreshold, &status, &approveReason, &rejectionReason, &version, &createdAt, &updatedAt); err != nil {
 			return nil, err
 		}
 
-		product, err := domain.NewExistingProduct(id, userID, name, category, description, price, quantity, lowStockThreshold, status, approveReason, rejectionReason, version)
+		product, err := domain.NewExistingProduct(id, userID, name, category, description, price, quantity, lowStockThreshold, status, approveReason, rejectionReason, version, createdAt.Format(time.RFC3339), updatedAt.Format(time.RFC3339))
 		if err != nil {
 			return nil, err
 		}

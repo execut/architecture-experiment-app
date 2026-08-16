@@ -404,7 +404,7 @@ func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) 
 	id := uuid.NewString()
 	userID := uuid.NewString()
 
-	product, err := domain.NewExistingProduct(id, userID, "Coffee", "", "", 0, 0, 0, "pending", "", "", 1)
+	product, err := domain.NewExistingProduct(id, userID, "Coffee", "", "", 0, 0, 0, "pending", "", "", 1, "", "")
 
 	require.NoError(t, err)
 	require.Equal(t, id, product.ID())
@@ -414,10 +414,20 @@ func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) 
 	require.Equal(t, 1, product.Version())
 }
 
+func TestNewExistingProduct_when_timestamps_then_returned(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewExistingProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", "", 0, 0, 0, "pending", "", "", 1, "2024-01-01", "2024-01-02")
+
+	require.NoError(t, err)
+	require.Equal(t, "2024-01-01", product.CreatedAt())
+	require.Equal(t, "2024-01-02", product.UpdatedAt())
+}
+
 func TestNewExistingProduct_when_invalid_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewExistingProduct("not-a-uuid", uuid.NewString(), "Coffee", "", "", 0, 0, 0, "pending", "", "", 1)
+	_, err := domain.NewExistingProduct("not-a-uuid", uuid.NewString(), "Coffee", "", "", 0, 0, 0, "pending", "", "", 1, "", "")
 
 	require.ErrorIs(t, err, domain.ErrInvalidProductID)
 }
@@ -425,7 +435,7 @@ func TestNewExistingProduct_when_invalid_id_then_error(t *testing.T) {
 func TestNewExistingProduct_when_invalid_user_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewExistingProduct(uuid.NewString(), "not-a-uuid", "Coffee", "", "", 0, 0, 0, "pending", "", "", 1)
+	_, err := domain.NewExistingProduct(uuid.NewString(), "not-a-uuid", "Coffee", "", "", 0, 0, 0, "pending", "", "", 1, "", "")
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
