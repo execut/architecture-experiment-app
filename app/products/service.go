@@ -231,15 +231,24 @@ func mapProduct(product *domain.Product) contract.Product {
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-	return s.listByStatus(ctx, "pending")
+	return s.listByStatus(ctx, "pending", params.Page, params.Limit)
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-	return s.listByStatus(ctx, "rejected")
+	return s.listByStatus(ctx, "rejected", params.Page, params.Limit)
 }
 
-func (s *Service) listByStatus(ctx context.Context, status string) ([]contract.Product, error) {
-	products, err := s.productRepository.ListByStatus(ctx, status)
+func (s *Service) listByStatus(ctx context.Context, status string, page uint64, limit uint64) ([]contract.Product, error) {
+	offset := uint64(0)
+	if limit > 0 {
+		if page < 1 {
+			page = 1
+		}
+
+		offset = (page - 1) * limit
+	}
+
+	products, err := s.productRepository.ListByStatus(ctx, status, limit, offset)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

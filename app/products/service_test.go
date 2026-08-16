@@ -715,3 +715,33 @@ func TestModerationStatistics_then_counts_returned(t *testing.T) {
 	require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
 	require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 }
+
+func TestPendingProducts_when_paginated_then_limit_applied(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pid1 := uuid.NewString()
+	pid2 := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = ANY($1::uuid[])`,
+			[]string{pid1, pid2})
+		pool.Close()
+	})
+
+	for _, p := range []string{pid1, pid2} {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: p, UserID: userID, Name: "Paginated"})
+		require.NoError(t, err)
+	}
+
+	products, err := application.PendingProducts(ctx, contract.PendingProducts{Page: 1, Limit: 1})
+	require.NoError(t, err)
+
+	require.Len(t, products, 1)
+}

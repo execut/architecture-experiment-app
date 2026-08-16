@@ -181,12 +181,21 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 	return events, rows.Err()
 }
 
-func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) ListByStatus(ctx context.Context, status string, limit uint64, offset uint64) ([]*domain.Product, error) {
+	query := `
 		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product
-		WHERE status = $1
-		ORDER BY created_at`, status)
+		WHERE status = $1`
+
+	args := []interface{}{status}
+	if limit > 0 {
+		args = append(args, limit, offset)
+		query += fmt.Sprintf(" ORDER BY created_at LIMIT $%d OFFSET $%d", len(args)-1, len(args))
+	} else {
+		query += " ORDER BY created_at"
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
