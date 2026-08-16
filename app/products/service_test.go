@@ -133,6 +133,37 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
     })
 
+    t.Run("create_auto_approved", func(t *testing.T) {
+        autoProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: autoProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: autoProductID,
+            UserID:    userID,
+            Name:      "Кот",
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: autoProductID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: autoProductID})
+
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductCreated, history[0].Event)
+        require.Equal(t, "Кот", history[0].Name)
+        require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+        require.Equal(t, "Кот", history[1].Name)
+        require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+    })
+
     t.Run("create_duplicate", func(t *testing.T) {
         err := service.CreateProduct(ctx, contract.CreateProduct{
             ProductID: productID,
@@ -243,10 +274,6 @@ func TestStubMethods(t *testing.T) {
     products, err = service.SearchProducts(ctx, contract.SearchProducts{})
     require.NoError(t, err)
     require.Nil(t, products)
-
-    history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
-    require.NoError(t, err)
-    require.Nil(t, history)
 
     stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)

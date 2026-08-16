@@ -2,7 +2,9 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
+    "time"
 
     "architecture-bricks/contract"
 
@@ -40,9 +42,26 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
-    _, err := s.db.Exec(ctx,
-        `INSERT INTO product (id, name, user_id) VALUES ($1, $2, $3)`,
-        params.ProductID, params.Name, params.UserID,
+    autoApprove := params.Name == "Кот" || params.Name == "Собака"
+
+    status := contract.ProductStatusPending
+    approveReason := ""
+    if autoApprove {
+        status = contract.ProductStatusApproved
+        approveReason = string(contract.ProductApproveReasonAuto)
+    }
+
+    tx, err := s.db.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    createdAt := time.Now()
+
+    _, err = tx.Exec(ctx,
+        `INSERT INTO product (id, name, user_id, status, approve_reason) VALUES ($1, $2, $3, $4, NULLIF($5, ''))`,
+        params.ProductID, params.Name, params.UserID, status, approveReason,
     )
     if err != nil {
         var pgErr *pgconn.PgError
@@ -53,7 +72,41 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return err
     }
 
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductCreated, params.Name, createdAt); err != nil {
+        return err
+    }
+
+    if autoApprove {
+        if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductAutoApproved, params.Name, createdAt.Add(time.Second)); err != nil {
+            return err
+        }
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
     return nil
+}
+
+func (s *Service) writeEvent(ctx context.Context, tx pgx.Tx, productID string, event contract.ProductEvent, name string, createdAt time.Time) error {
+    payload := productEventPayload{Name: name}
+
+    data, err := json.Marshal(payload)
+    if err != nil {
+        return err
+    }
+
+    _, err = tx.Exec(ctx,
+        `INSERT INTO event (id, entry_id, event, payload, created_at) VALUES ($1, $2, $3, $4, $5)`,
+        uuid.NewString(), productID, event, data, createdAt,
+    )
+
+    return err
+}
+
+type productEventPayload struct {
+    Name string `json:"name"`
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
@@ -239,7 +292,48 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    return nil, nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
+    rows, err := s.db.Query(ctx,
+        `SELECT event, payload FROM event WHERE entry_id = $1 ORDER BY created_at, id`,
+        params.ProductID,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    history := make([]contract.ProductHistoryRow, 0)
+    for rows.Next() {
+        var event string
+        var payload []byte
+        if err := rows.Scan(&event, &payload); err != nil {
+            return nil, err
+        }
+
+        var eventPayload productEventPayload
+        if err := json.Unmarshal(payload, &eventPayload); err != nil {
+            return nil, err
+        }
+
+        row := contract.ProductHistoryRow{
+            ID:   params.ProductID,
+            Event: contract.ProductEvent(event),
+            Name: eventPayload.Name,
+        }
+        if contract.ProductEvent(event) == contract.EventProductAutoApproved {
+            row.ApproveReason = contract.ProductApproveReasonAuto
+        }
+
+        history = append(history, row)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return history, nil
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
