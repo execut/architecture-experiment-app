@@ -767,6 +767,13 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
         }
         query += ` ORDER BY price ` + order
     }
+    if params.SortBy == "created_at" {
+        order := "ASC"
+        if params.SortOrder == "desc" {
+            order = "DESC"
+        }
+        query += ` ORDER BY created_at ` + order
+    }
 
     rows, err := s.db.Query(ctx, query, args...)
     if err != nil {
