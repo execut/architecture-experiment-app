@@ -452,6 +452,40 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusPending, product.Status)
     })
 
+    t.Run("rejected_products", func(t *testing.T) {
+        rejectedListID := uuid.NewString()
+        approvedListID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: rejectedListID, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: approvedListID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: rejectedListID,
+            UserID:    userID,
+            Name:      "RejectedList",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: approvedListID,
+            UserID:    userID,
+            Name:      "ApprovedList",
+        })
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedListID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedListID, ModeratorID: moderatorID})
+        require.NoError(t, err)
+
+        products, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
+        require.NoError(t, err)
+        require.Contains(t, products, contract.Product{ID: rejectedListID, Name: "RejectedList", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
+        require.NotContains(t, products, contract.Product{ID: approvedListID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
@@ -574,11 +608,7 @@ func TestStubMethods(t *testing.T) {
         ModeratorID: moderatorID,
     }))
 
-    products, err := service.RejectedProducts(ctx, contract.RejectedProducts{})
-    require.NoError(t, err)
-    require.Nil(t, products)
-
-    products, err = service.ListProducts(ctx, contract.ListProducts{})
+    products, err := service.ListProducts(ctx, contract.ListProducts{})
     require.NoError(t, err)
     require.Nil(t, products)
 
