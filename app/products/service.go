@@ -29,6 +29,7 @@ type Product struct {
 type ProductRepository interface {
     Create(ctx context.Context, product Product) error
     Get(ctx context.Context, productID string) (Product, error)
+    Update(ctx context.Context, product Product) error
 }
 
 type Service struct {
@@ -91,6 +92,22 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    if params.Name == product.Name {
+        return contract.ErrProductNameNotChanged
+    }
+
+    product.Name = params.Name
+
+    err = s.productRepository.Update(ctx, product)
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 

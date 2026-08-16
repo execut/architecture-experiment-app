@@ -13,6 +13,7 @@ import (
 )
 
 const testProductName = "Coffee"
+const testUpdatedName = "Tea"
 
 func newTestApplication(t testing.TB, ctx context.Context) contract.Application {
     t.Helper()

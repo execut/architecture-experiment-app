@@ -83,3 +83,19 @@ func (r *productRepository) Get(ctx context.Context, productID string) (Product,
 
     return product, nil
 }
+
+func (r *productRepository) Update(ctx context.Context, product Product) error {
+    tag, err := r.pool.Exec(ctx, `
+        UPDATE product SET name = $2, version = version + 1
+        WHERE id = $1 AND version = $3`,
+        product.ID, product.Name, product.Version)
+    if err != nil {
+        return err
+    }
+
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    return nil
+}

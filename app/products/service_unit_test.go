@@ -172,3 +172,111 @@ func TestGetProduct(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 }
+
+func TestUpdateProduct(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_name_changed_then_product_updated", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        updatedName := "Tea"
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p products.Product) error {
+            require.Equal(t, updatedName, p.Name)
+            require.Equal(t, 1, p.Version)
+            return nil
+        })
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            Name:      updatedName,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_name_not_changed_then_err_name_not_changed", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            Name:      testProductName,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+    })
+
+    t.Run("when_product_not_found_then_err_product_not_found", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{}, contract.ErrProductNotFound)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            Name:      "NewName",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
+    t.Run("when_update_conflict_then_err_product_already_changed", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            Name:      "NewName",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyChanged)
+    })
+}
