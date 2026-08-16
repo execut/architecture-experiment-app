@@ -904,6 +904,36 @@ func TestProductLifecycle(t *testing.T) {
         require.NotContains(t, products, contract.Product{ID: otherCatID, Name: "OtherCategory", UserID: userID, Status: contract.ProductStatusPending, Category: "Food"})
     })
 
+    t.Run("list_filter_by_price_range", func(t *testing.T) {
+        cheapID := uuid.NewString()
+        expensiveID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: cheapID, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: expensiveID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: cheapID,
+            UserID:    userID,
+            Name:      "Cheap",
+            Price:     500,
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: expensiveID,
+            UserID:    userID,
+            Name:      "Expensive",
+            Price:     5000,
+        })
+        require.NoError(t, err)
+
+        products, err := service.ListProducts(ctx, contract.ListProducts{PriceFrom: 1000, PriceTo: 3000})
+        require.NoError(t, err)
+        require.NotContains(t, products, contract.Product{ID: cheapID, Name: "Cheap", UserID: userID, Status: contract.ProductStatusPending, Price: 500})
+        require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
