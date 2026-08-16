@@ -20,6 +20,7 @@ func TestProductLifecycle(t *testing.T) {
     application := newTestApplication(t, ctx)
     productID := uuid.NewString()
     userID := uuid.NewString()
+    moderatorID := uuid.NewString()
     t.Cleanup(func() {
         cleanupProduct(t, ctx, productID)
     })
@@ -78,7 +79,7 @@ func TestProductLifecycle(t *testing.T) {
     t.Run("approve", func(t *testing.T) {
         err := application.ApproveProduct(ctx, contract.ApproveProduct{
             ProductID:   productID,
-            ModeratorID: uuid.NewString(),
+            ModeratorID: moderatorID,
         })
 
         require.NoError(t, err)
@@ -93,7 +94,7 @@ func TestProductLifecycle(t *testing.T) {
     t.Run("reject", func(t *testing.T) {
         err := application.RejectProduct(ctx, contract.RejectProduct{
             ProductID:   productID,
-            ModeratorID: uuid.NewString(),
+            ModeratorID: moderatorID,
         })
 
         require.NoError(t, err)
@@ -104,6 +105,51 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusRejected, product.Status)
         require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
     })
+
+    t.Run("history_after_reject", func(t *testing.T) {
+        rows, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Len(t, rows, 4)
+        for i := range rows {
+            require.NotEmpty(t, rows[i].ID)
+            rows[i].ID = ""
+        }
+        require.Equal(t, []contract.ProductHistoryRow{
+            {
+                Event: contract.EventProductCreated,
+                Name:  testProductName,
+            },
+            {
+                Event: contract.EventProductUpdated,
+                Name:  testUpdatedName,
+            },
+            {
+                Event:         contract.EventProductApproved,
+                ModeratorID:   moderatorID,
+                Name:          testUpdatedName,
+                ApproveReason: contract.ProductApproveReasonModerator,
+            },
+            {
+                Event:           contract.EventProductRejected,
+                ModeratorID:     moderatorID,
+                Name:            testUpdatedName,
+                RejectionReason: contract.ProductRejectionReasonModerator,
+            },
+        }, rows)
+    })
+}
+
+func TestProductHistoryInvalidID(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+
+    _, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
+
+    require.ErrorIs(t, err, contract.ErrInvalidProductID)
 }
 
 func TestGetProductNotFound(t *testing.T) {

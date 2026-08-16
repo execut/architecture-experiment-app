@@ -58,11 +58,42 @@ func newAutoApprovedEvent(entryID string, name string) Event {
     }
 }
 
+func newUpdatedEvent(entryID string, name string) Event {
+    return Event{
+        ID:      uuid.NewString(),
+        EntryID: entryID,
+        Event:   contract.EventProductUpdated,
+        Name:    name,
+    }
+}
+
+func newApprovedEvent(entryID string, moderatorID string, name string) Event {
+    return Event{
+        ID:            uuid.NewString(),
+        EntryID:       entryID,
+        Event:         contract.EventProductApproved,
+        ModeratorID:   moderatorID,
+        Name:          name,
+        ApproveReason: contract.ProductApproveReasonModerator,
+    }
+}
+
+func newRejectedEvent(entryID string, moderatorID string, name string) Event {
+    return Event{
+        ID:              uuid.NewString(),
+        EntryID:         entryID,
+        Event:           contract.EventProductRejected,
+        ModeratorID:     moderatorID,
+        Name:            name,
+        RejectionReason: contract.ProductRejectionReasonModerator,
+    }
+}
+
 // ProductRepository инкапсулирует работу с хранилищем товаров.
 type ProductRepository interface {
     Create(ctx context.Context, product Product, events []Event) error
     Get(ctx context.Context, productID string) (Product, error)
-    Update(ctx context.Context, product Product) error
+    Update(ctx context.Context, product Product, events []Event) error
     GetHistory(ctx context.Context, productID string) ([]Event, error)
 }
 
@@ -148,7 +179,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     product.Name = params.Name
 
-    err = s.productRepository.Update(ctx, product)
+    err = s.productRepository.Update(ctx, product, []Event{newUpdatedEvent(product.ID, product.Name)})
     if err != nil {
         return err
     }
@@ -173,7 +204,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
     product.Status = contract.ProductStatusApproved
     product.ApproveReason = contract.ProductApproveReasonModerator
 
-    err = s.productRepository.Update(ctx, product)
+    err = s.productRepository.Update(ctx, product, []Event{newApprovedEvent(product.ID, params.ModeratorID, product.Name)})
     if err != nil {
         return err
     }
@@ -190,7 +221,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     product.Status = contract.ProductStatusRejected
     product.RejectionReason = contract.ProductRejectionReasonModerator
 
-    err = s.productRepository.Update(ctx, product)
+    err = s.productRepository.Update(ctx, product, []Event{newRejectedEvent(product.ID, params.ModeratorID, product.Name)})
     if err != nil {
         return err
     }
@@ -252,6 +283,10 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return nil, contract.ErrInvalidProductID
+    }
+
     events, err := s.productRepository.GetHistory(ctx, params.ProductID)
     if err != nil {
         return nil, err

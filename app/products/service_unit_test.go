@@ -264,7 +264,7 @@ func TestUpdateProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p products.Product) error {
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p products.Product, _ []products.Event) error {
             require.Equal(t, updatedName, p.Name)
             require.Equal(t, 1, p.Version)
             return nil
@@ -294,7 +294,7 @@ func TestUpdateProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Times(0)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)
@@ -315,7 +315,7 @@ func TestUpdateProduct(t *testing.T) {
         productID := uuid.NewString()
 
         repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{}, contract.ErrProductNotFound)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Times(0)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)
@@ -341,7 +341,7 @@ func TestUpdateProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)
@@ -371,7 +371,7 @@ func TestApproveProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p products.Product) error {
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p products.Product, _ []products.Event) error {
             require.Equal(t, contract.ProductStatusApproved, p.Status)
             require.Equal(t, contract.ProductApproveReasonModerator, p.ApproveReason)
             return nil
@@ -395,7 +395,7 @@ func TestApproveProduct(t *testing.T) {
         productID := uuid.NewString()
 
         repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{}, contract.ErrProductNotFound)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Times(0)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)
@@ -420,7 +420,7 @@ func TestApproveProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)
@@ -449,7 +449,7 @@ func TestRejectProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p products.Product) error {
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p products.Product, _ []products.Event) error {
             require.Equal(t, contract.ProductStatusRejected, p.Status)
             require.Equal(t, contract.ProductRejectionReasonModerator, p.RejectionReason)
             return nil
@@ -473,7 +473,7 @@ func TestRejectProduct(t *testing.T) {
         productID := uuid.NewString()
 
         repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{}, contract.ErrProductNotFound)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Times(0)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)
@@ -498,7 +498,7 @@ func TestRejectProduct(t *testing.T) {
             Status:  contract.ProductStatusPending,
             Version: 1,
         }, nil)
-        repository.EXPECT().Update(gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Return(contract.ErrProductAlreadyChanged)
 
         service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
         require.NoError(t, err)

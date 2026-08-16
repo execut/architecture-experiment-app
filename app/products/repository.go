@@ -58,6 +58,18 @@ func (r *productRepository) Create(ctx context.Context, product Product, events 
         return err
     }
 
+    if err := insertEvents(ctx, tx, events); err != nil {
+        return err
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
+    return nil
+}
+
+func insertEvents(ctx context.Context, tx pgx.Tx, events []Event) error {
     for _, event := range events {
         payload, err := json.Marshal(eventPayload{
             ModeratorID:     event.ModeratorID,
@@ -80,10 +92,6 @@ func (r *productRepository) Create(ctx context.Context, product Product, events 
         if err != nil {
             return err
         }
-    }
-
-    if err := tx.Commit(ctx); err != nil {
-        return err
     }
 
     return nil
@@ -132,8 +140,16 @@ func (r *productRepository) Get(ctx context.Context, productID string) (Product,
     return product, nil
 }
 
-func (r *productRepository) Update(ctx context.Context, product Product) error {
-    tag, err := r.pool.Exec(ctx, `
+func (r *productRepository) Update(ctx context.Context, product Product, events []Event) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() {
+        _ = tx.Rollback(ctx)
+    }()
+
+    tag, err := tx.Exec(ctx, `
         UPDATE product
         SET name = $2, status = $3, approve_reason = $4, rejection_reason = $5,
             category = $6, price = $7, quantity = $8, low_stock_threshold = $9,
@@ -148,6 +164,14 @@ func (r *productRepository) Update(ctx context.Context, product Product) error {
 
     if tag.RowsAffected() == 0 {
         return contract.ErrProductAlreadyChanged
+    }
+
+    if err := insertEvents(ctx, tx, events); err != nil {
+        return err
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
     }
 
     return nil

@@ -86,15 +86,15 @@ func (mr *MockProductRepositoryMockRecorder) GetHistory(ctx, productID any) *gom
 }
 
 // Update mocks base method.
-func (m *MockProductRepository) Update(ctx context.Context, product products.Product) error {
+func (m *MockProductRepository) Update(ctx context.Context, product products.Product, events []products.Event) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Update", ctx, product)
+	ret := m.ctrl.Call(m, "Update", ctx, product, events)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Update indicates an expected call of Update.
-func (mr *MockProductRepositoryMockRecorder) Update(ctx, product any) *gomock.Call {
+func (mr *MockProductRepositoryMockRecorder) Update(ctx, product, events any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockProductRepository)(nil).Update), ctx, product)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockProductRepository)(nil).Update), ctx, product, events)
 }
