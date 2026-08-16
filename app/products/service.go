@@ -248,10 +248,11 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
     var version int
     var name string
     var status contract.ProductStatus
+    var currentPrice uint64
     err := s.db.QueryRow(ctx,
-        `SELECT version, name, status FROM product WHERE id = $1`,
+        `SELECT version, name, status, price FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&version, &name, &status)
+    ).Scan(&version, &name, &status, &currentPrice)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
@@ -263,6 +264,14 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrProductAlreadyDeleted
     }
 
+    newStatus := status
+    if currentPrice > 0 {
+        delta := float64(params.Price) / float64(currentPrice)
+        if delta > 1.3 || delta < 0.7 {
+            newStatus = contract.ProductStatusPending
+        }
+    }
+
     tx, err := s.db.Begin(ctx)
     if err != nil {
         return err
@@ -270,8 +279,8 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
     defer func() { _ = tx.Rollback(ctx) }()
 
     tag, err := tx.Exec(ctx,
-        `UPDATE product SET price = $1, version = version + 1 WHERE id = $2 AND version = $3`,
-        params.Price, params.ProductID, version,
+        `UPDATE product SET price = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $3 AND version = $4`,
+        params.Price, newStatus, params.ProductID, version,
     )
     if err != nil {
         return err

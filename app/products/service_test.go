@@ -1590,6 +1590,39 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
     })
 
+    t.Run("price_change_over_30_percent_to_moderation", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "PriceJumpUp",
+            Price:     1000,
+        })
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(ctx, contract.ApproveProduct{
+            ProductID:   pid,
+            ModeratorID: moderatorID,
+        })
+        require.NoError(t, err)
+
+        err = service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: pid,
+            UserID:    userID,
+            Price:     1310,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+        require.Empty(t, product.ApproveReason)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
