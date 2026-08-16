@@ -8,7 +8,6 @@ import (
     "architecture-bricks/app/products/tests_common/mocks"
     "architecture-bricks/contract"
 
-    "github.com/google/uuid"
     "github.com/stretchr/testify/require"
     "go.uber.org/mock/gomock"
 )
@@ -23,9 +22,6 @@ func TestStubMethods(t *testing.T) {
     require.NoError(t, err)
 
     ctx := context.Background()
-    id := uuid.NewString()
-
-    require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
 
     search, err := service.SearchProducts(ctx, contract.SearchProducts{})
     require.NoError(t, err)

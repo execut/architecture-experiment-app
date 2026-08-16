@@ -136,6 +136,16 @@ func newBlockedEvent(entryID string, moderatorID string, name string) Event {
     }
 }
 
+func newUnblockedEvent(entryID string, moderatorID string, name string) Event {
+    return Event{
+        ID:          uuid.NewString(),
+        EntryID:     entryID,
+        Event:       contract.EventProductUnblocked,
+        ModeratorID: moderatorID,
+        Name:        name,
+    }
+}
+
 // ProductRepository инкапсулирует работу с хранилищем товаров.
 type ProductRepository interface {
     Create(ctx context.Context, product Product, events []Event) error
@@ -407,6 +417,18 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 }
 
 func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockProduct) error {
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    product.Status = contract.ProductStatusPending
+
+    err = s.productRepository.Update(ctx, product, []Event{newUnblockedEvent(product.ID, params.ModeratorID, product.Name)})
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 
