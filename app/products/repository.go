@@ -10,6 +10,7 @@ import (
     events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
     "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -66,6 +67,37 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
     product.CleanEventList()
 
     return nil
+}
+
+func (r *Repository) Load(ctx context.Context, id string) (*domain.Product, error) {
+    product, err := domain.NewProduct(id)
+    if err != nil {
+        return nil, err
+    }
+
+    var name, userID string
+    var status string
+    var version int64
+
+    err = r.pool.QueryRow(ctx, `
+        SELECT name, user_id, status, version
+        FROM product
+        WHERE id = $1`, id).Scan(&name, &userID, &status, &version)
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return nil, domain.ErrProductNotFound
+        }
+
+        return nil, err
+    }
+
+    product.AddAndApplyEvent(events.NewEvent(version, domain.EventProductCreated{
+        UserID: userID,
+        Name:   name,
+    }))
+    product.CleanEventList()
+
+    return product, nil
 }
 
 func eventName(event events.Event) string {

@@ -48,6 +48,14 @@ func TestMapper(t *testing.T) {
         require.ErrorIs(t, mapped, contract.ErrProductAlreadyExists)
     })
 
+    t.Run("when_product_not_found_then_mapped", func(t *testing.T) {
+        t.Parallel()
+
+        mapped := mapper.Map(domain.ErrProductNotFound)
+
+        require.ErrorIs(t, mapped, contract.ErrProductNotFound)
+    })
+
     t.Run("when_unknown_error_then_returned_as_is", func(t *testing.T) {
         t.Parallel()
 
