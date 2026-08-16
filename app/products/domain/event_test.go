@@ -45,7 +45,7 @@ func TestEventFromStored(t *testing.T) {
     t.Run("when_approved_event_then_reconstructed", func(t *testing.T) {
         t.Parallel()
 
-        payload, err := json.Marshal(domain.EventProductApproved{ModeratorID: "mod", Name: "Tea"})
+        payload, err := json.Marshal(domain.EventProductApproved{ModeratorID: "mod", Name: "Tea", Reason: "ok"})
         require.NoError(t, err)
 
         event, err := domain.EventFromStored(domain.EventTypeProductApproved, 3, payload)
@@ -55,6 +55,7 @@ func TestEventFromStored(t *testing.T) {
         require.True(t, ok)
         require.Equal(t, "mod", approved.ModeratorID)
         require.Equal(t, "Tea", approved.Name)
+        require.Equal(t, "ok", approved.Reason)
     })
 
     t.Run("when_rejected_event_then_reconstructed", func(t *testing.T) {

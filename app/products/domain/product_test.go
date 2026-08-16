@@ -37,7 +37,7 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("approve", func(t *testing.T) {
-        err := product.Approve(uuid.NewString())
+        err := product.Approve(uuid.NewString(), "")
         require.NoError(t, err)
 
         require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -162,7 +162,7 @@ func TestProductUpdateApprovedName(t *testing.T) {
     err = product.Create(uuid.NewString(), "Old approved")
     require.NoError(t, err)
 
-    err = product.Approve(uuid.NewString())
+    err = product.Approve(uuid.NewString(), "")
     require.NoError(t, err)
     require.Equal(t, domain.ProductStatusApproved, product.Status())
 
@@ -204,7 +204,7 @@ func TestProductApprove(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee")
     require.NoError(t, err)
 
-    err = product.Approve(uuid.NewString())
+    err = product.Approve(uuid.NewString(), "")
     require.NoError(t, err)
 
     require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -221,15 +221,31 @@ func TestProductApproveAgain(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee")
     require.NoError(t, err)
 
-    err = product.Approve(uuid.NewString())
+    err = product.Approve(uuid.NewString(), "")
     require.NoError(t, err)
     eventCount := len(product.EventList())
 
-    err = product.Approve(uuid.NewString())
+    err = product.Approve(uuid.NewString(), "")
 
     require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
     require.Equal(t, eventCount, len(product.EventList()), "событие не должно быть добавлено")
     require.Equal(t, domain.ProductStatusApproved, product.Status())
+}
+
+func TestProductApproveCustomReason(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee")
+    require.NoError(t, err)
+
+    err = product.Approve(uuid.NewString(), "All looks good")
+    require.NoError(t, err)
+
+    require.Equal(t, domain.ProductStatusApproved, product.Status())
+    require.Equal(t, domain.ProductApproveReason("All looks good"), product.ApproveReason())
 }
 
 func TestProductReject(t *testing.T) {

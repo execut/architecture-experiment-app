@@ -32,6 +32,7 @@ type EventProductUpdated struct {
 type EventProductApproved struct {
     ModeratorID string
     Name        string
+    Reason      string
 }
 
 // EventProductRejected — событие отклонения товара модератором.

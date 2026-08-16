@@ -77,7 +77,7 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return s.mapper.Map(err)
     }
 
-    if err := product.Approve(params.ModeratorID); err != nil {
+    if err := product.Approve(params.ModeratorID, params.Reason); err != nil {
         return s.mapper.Map(err)
     }
 
@@ -245,11 +245,15 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
             Name:  payload.Name,
         }
     case domain.EventProductApproved:
+        reason := contract.ProductApproveReasonModerator
+        if payload.Reason != "" {
+            reason = contract.ProductApproveReason(payload.Reason)
+        }
         return contract.ProductHistoryRow{
             Event:         contract.EventProductApproved,
             ModeratorID:   payload.ModeratorID,
             Name:          payload.Name,
-            ApproveReason: contract.ProductApproveReasonModerator,
+            ApproveReason: reason,
         }
     case domain.EventProductRejected:
         return contract.ProductHistoryRow{

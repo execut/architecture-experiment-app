@@ -121,12 +121,17 @@ func normalizeName(name string) string {
 }
 
 // Approve одобряет товар модератором. Повторное одобрение уже одобренного товара запрещено.
-func (p *Product) Approve(moderatorID string) error {
+// Если причина не указана, используется значение по умолчанию "Moderator".
+func (p *Product) Approve(moderatorID, reason string) error {
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
     }
 
-    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{ModeratorID: moderatorID, Name: p.name}))
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{
+        ModeratorID: moderatorID,
+        Name:        p.name,
+        Reason:      reason,
+    }))
 
     return nil
 }
@@ -175,7 +180,11 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.rejectionReason = ""
     case EventProductApproved:
         p.status = ProductStatusApproved
-        p.approveReason = ProductApproveReasonModerator
+        if payload.Reason == "" {
+            p.approveReason = ProductApproveReasonModerator
+        } else {
+            p.approveReason = ProductApproveReason(payload.Reason)
+        }
     case EventProductRejected:
         p.status = ProductStatusRejected
         p.rejectionReason = ProductRejectionReasonModerator
