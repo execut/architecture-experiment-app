@@ -178,6 +178,23 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 	if err != nil {
 		return nil, err
 	}
+
+	return scanProducts(rows)
+}
+
+func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id, user_id, name, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		FROM product
+		ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+
+	return scanProducts(rows)
+}
+
+func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
 	defer rows.Close()
 
 	var products []*domain.Product

@@ -9,4 +9,5 @@ type ProductRepository interface {
 	Update(ctx context.Context, product *Product, events []Event) error
 	ListEvents(ctx context.Context, productID string) ([]Event, error)
 	ListByStatus(ctx context.Context, status string) ([]*Product, error)
+	ListAll(ctx context.Context) ([]*Product, error)
 }

@@ -190,7 +190,26 @@ func (s *Service) listByStatus(ctx context.Context, status string) ([]contract.P
 
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+	var (
+		products []*domain.Product
+		err      error
+	)
+
+	if params.Status != "" {
+		products, err = s.productRepository.ListByStatus(ctx, string(params.Status))
+	} else {
+		products, err = s.productRepository.ListAll(ctx)
+	}
+	if err != nil {
+		return nil, s.mapper.Map(err)
+	}
+
+	rows := make([]contract.Product, 0, len(products))
+	for _, product := range products {
+		rows = append(rows, mapProduct(product))
+	}
+
+	return rows, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {

@@ -413,6 +413,50 @@ func TestRejectedProducts_when_returns_only_rejected(t *testing.T) {
 	require.NotContains(t, products, contract.Product{ID: approvedID, Name: "ApprovedList", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
 }
 
+func TestListProducts_when_filter_by_status_then_filtered(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pendingID := uuid.NewString()
+	approvedID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = ANY($1::uuid[])`,
+			[]string{pendingID, approvedID})
+		pool.Close()
+	})
+
+	for _, p := range []struct {
+		id   string
+		name string
+	}{
+		{pendingID, "PendingFilter"},
+		{approvedID, "ApprovedFilter"},
+	} {
+		err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: p.id, UserID: userID, Name: p.name})
+		require.NoError(t, err)
+	}
+
+	err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+	require.NoError(t, err)
+
+	pending, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+	require.NoError(t, err)
+	require.Contains(t, pending, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+	require.NotContains(t, pending, contract.Product{ID: approvedID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+
+	approved, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+	require.NoError(t, err)
+	require.Contains(t, approved, contract.Product{ID: approvedID, Name: "ApprovedFilter", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+	require.NotContains(t, approved, contract.Product{ID: pendingID, Name: "PendingFilter", UserID: userID, Status: contract.ProductStatusPending})
+}
+
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
 func TestStubMethods(t *testing.T) {
 	ctx := context.Background()
@@ -427,9 +471,6 @@ func TestStubMethods(t *testing.T) {
 	require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID}))
 	require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
 	require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
-
-	_, err = application.ListProducts(ctx, contract.ListProducts{})
-	require.NoError(t, err)
 
 	_, err = application.SearchProducts(ctx, contract.SearchProducts{})
 	require.NoError(t, err)
