@@ -18,18 +18,22 @@ var (
 )
 
 const (
-	statusPending = "pending"
+	statusPending  = "pending"
+	statusApproved = "approved"
+
+	approveReasonModerator = "Moderator"
 
 	initialVersion = 1
 )
 
 // Product — агрегат товара.
 type Product struct {
-	id      string
-	userID  string
-	name    string
-	status  string
-	version int
+	id            string
+	userID        string
+	name          string
+	status        string
+	approveReason string
+	version       int
 }
 
 func NewProduct(id string, userID string, name string) (*Product, error) {
@@ -71,6 +75,10 @@ func (p *Product) Status() string {
 	return p.status
 }
 
+func (p *Product) ApproveReason() string {
+	return p.approveReason
+}
+
 func (p *Product) Version() int {
 	return p.version
 }
@@ -88,8 +96,21 @@ func (p *Product) ChangeName(newName string) error {
 	return nil
 }
 
+// Approve — одобряет товар модератором с причиной "Moderator".
+func (p *Product) Approve(moderatorID string) error {
+	if err := validateID(moderatorID); err != nil {
+		return ErrInvalidUserID
+	}
+
+	p.status = statusApproved
+	p.approveReason = approveReasonModerator
+	p.version++
+
+	return nil
+}
+
 // NewExistingProduct — восстановление агрегата из данных хранилища.
-func NewExistingProduct(id string, userID string, name string, status string, version int) (*Product, error) {
+func NewExistingProduct(id string, userID string, name string, status string, approveReason string, version int) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -99,11 +120,12 @@ func NewExistingProduct(id string, userID string, name string, status string, ve
 	}
 
 	return &Product{
-		id:      id,
-		userID:  userID,
-		name:    name,
-		status:  status,
-		version: version,
+		id:            id,
+		userID:        userID,
+		name:          name,
+		status:        status,
+		approveReason: approveReason,
+		version:       version,
 	}, nil
 }
 

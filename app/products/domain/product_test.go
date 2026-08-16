@@ -34,6 +34,15 @@ func TestProductLifecycle(t *testing.T) {
 		require.Equal(t, "Tea", product.Name())
 		require.Equal(t, 2, product.Version())
 	})
+
+	t.Run("approve", func(t *testing.T) {
+		err := product.Approve(uuid.NewString())
+
+		require.NoError(t, err)
+		require.Equal(t, "approved", product.Status())
+		require.Equal(t, "Moderator", product.ApproveReason())
+		require.Equal(t, 3, product.Version())
+	})
 }
 
 func TestNewProduct_when_invalid_id_then_error(t *testing.T) {
@@ -74,7 +83,7 @@ func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) 
 	id := uuid.NewString()
 	userID := uuid.NewString()
 
-	product, err := domain.NewExistingProduct(id, userID, "Coffee", "pending", 1)
+	product, err := domain.NewExistingProduct(id, userID, "Coffee", "pending", "", 1)
 
 	require.NoError(t, err)
 	require.Equal(t, id, product.ID())
@@ -87,7 +96,7 @@ func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) 
 func TestNewExistingProduct_when_invalid_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewExistingProduct("not-a-uuid", uuid.NewString(), "Coffee", "pending", 1)
+	_, err := domain.NewExistingProduct("not-a-uuid", uuid.NewString(), "Coffee", "pending", "", 1)
 
 	require.ErrorIs(t, err, domain.ErrInvalidProductID)
 }
@@ -95,7 +104,7 @@ func TestNewExistingProduct_when_invalid_id_then_error(t *testing.T) {
 func TestNewExistingProduct_when_invalid_user_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewExistingProduct(uuid.NewString(), "not-a-uuid", "Coffee", "pending", 1)
+	_, err := domain.NewExistingProduct(uuid.NewString(), "not-a-uuid", "Coffee", "pending", "", 1)
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
@@ -111,4 +120,15 @@ func TestChangeName_when_name_unchanged_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
 	require.Equal(t, "Coffee", product.Name())
 	require.Equal(t, 1, product.Version())
+}
+
+func TestApprove_when_invalid_moderator_id_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	err = product.Approve("not-a-uuid")
+
+	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }

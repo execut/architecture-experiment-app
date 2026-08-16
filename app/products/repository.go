@@ -50,31 +50,32 @@ func (r *ProductRepository) mapError(err error) error {
 
 func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product, error) {
 	var (
-		productID string
-		userID    string
-		name      string
-		status    string
-		version   int
+		productID    string
+		userID       string
+		name         string
+		status       string
+		approveReason string
+		version      int
 	)
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, user_id, name, status, version
+		SELECT id, user_id, name, status, COALESCE(approve_reason, ''), version
 		FROM product
 		WHERE id = $1`, id,
-	).Scan(&productID, &userID, &name, &status, &version)
+	).Scan(&productID, &userID, &name, &status, &approveReason, &version)
 	if err != nil {
 		return nil, r.mapError(err)
 	}
 
-	return domain.NewExistingProduct(productID, userID, name, status, version)
+	return domain.NewExistingProduct(productID, userID, name, status, approveReason, version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product) error {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE product
-		SET name = $1, version = version + 1
-		WHERE id = $2 AND version = $3`,
-		product.Name(), product.ID(), product.Version()-1,
+		SET name = $1, status = $2, approve_reason = $3, version = version + 1
+		WHERE id = $4 AND version = $5`,
+		product.Name(), product.Status(), product.ApproveReason(), product.ID(), product.Version()-1,
 	)
 	if err != nil {
 		return r.mapError(err)
