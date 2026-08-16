@@ -993,6 +993,38 @@ func TestRejectProduct(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 
+    t.Run("when_custom_reason_then_reason_saved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        customReason := "Wrong category"
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductRejectionReason(customReason), p.RejectionReason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.RejectProduct(context.Background(), contract.RejectProduct{
+            ProductID: productID,
+            Reason:    customReason,
+        })
+
+        require.NoError(t, err)
+    })
+
     t.Run("when_already_rejected_then_err_product_already_rejected", func(t *testing.T) {
         t.Parallel()
 

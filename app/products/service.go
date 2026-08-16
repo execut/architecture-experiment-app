@@ -79,14 +79,14 @@ func newApprovedEvent(entryID string, moderatorID string, name string, reason co
     }
 }
 
-func newRejectedEvent(entryID string, moderatorID string, name string) Event {
+func newRejectedEvent(entryID string, moderatorID string, name string, reason contract.ProductRejectionReason) Event {
     return Event{
         ID:              uuid.NewString(),
         EntryID:         entryID,
         Event:           contract.EventProductRejected,
         ModeratorID:     moderatorID,
         Name:            name,
-        RejectionReason: contract.ProductRejectionReasonModerator,
+        RejectionReason: reason,
     }
 }
 
@@ -282,10 +282,15 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
-    product.Status = contract.ProductStatusRejected
-    product.RejectionReason = contract.ProductRejectionReasonModerator
+    rejectionReason := contract.ProductRejectionReason(params.Reason)
+    if rejectionReason == "" {
+        rejectionReason = contract.ProductRejectionReasonModerator
+    }
 
-    err = s.productRepository.Update(ctx, product, []Event{newRejectedEvent(product.ID, params.ModeratorID, product.Name)})
+    product.Status = contract.ProductStatusRejected
+    product.RejectionReason = rejectionReason
+
+    err = s.productRepository.Update(ctx, product, []Event{newRejectedEvent(product.ID, params.ModeratorID, product.Name, rejectionReason)})
     if err != nil {
         return err
     }
