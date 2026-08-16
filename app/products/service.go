@@ -128,6 +128,7 @@ type productEventPayload struct {
     RejectionReason string `json:"rejection_reason,omitempty"`
     Quantity        uint64 `json:"quantity,omitempty"`
     Price           uint64 `json:"price,omitempty"`
+    Reason          string `json:"reason,omitempty"`
 }
 
 func normalizeName(name string) string {
@@ -637,7 +638,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
         return contract.ErrProductAlreadyChanged
     }
 
-    payload := productEventPayload{Name: name, ModeratorID: params.ModeratorID}
+    payload := productEventPayload{Name: name, ModeratorID: params.ModeratorID, Reason: params.Reason}
     if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductBlocked, payload, time.Now()); err != nil {
         return err
     }
@@ -951,6 +952,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
             RejectionReason: contract.ProductRejectionReason(eventPayload.RejectionReason),
             Quantity:        eventPayload.Quantity,
             Price:           eventPayload.Price,
+            Reason:          eventPayload.Reason,
         }
         if contract.ProductEvent(event) != contract.EventProductQuantityChanged && contract.ProductEvent(event) != contract.EventProductPriceChanged {
             row.ID = params.ProductID

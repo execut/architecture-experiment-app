@@ -1340,6 +1340,37 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.EventProductCreated, history[0].Event)
     })
 
+    t.Run("block_with_reason", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "BlockWithReason",
+        })
+        require.NoError(t, err)
+
+        err = service.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   pid,
+            ModeratorID: moderatorID,
+            Reason:      "Violates policy",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusBlocked, product.Status)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: pid})
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductBlocked, history[1].Event)
+        require.Equal(t, "Violates policy", history[1].Reason)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
