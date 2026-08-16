@@ -751,6 +751,36 @@ func TestFullProductHistory(t *testing.T) {
     require.Equal(t, contract.EventProductUpdated, history[1].Event)
 }
 
+func TestSearchProductsIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "UniqueSearchName",
+    })
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{
+        ID:     productID,
+        Name:   "UniqueSearchName",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+    })
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 

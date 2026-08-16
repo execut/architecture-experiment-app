@@ -154,6 +154,7 @@ type ProductRepository interface {
     GetHistory(ctx context.Context, productID string) ([]Event, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]Product, error)
     List(ctx context.Context, status contract.ProductStatus) ([]Product, error)
+    SearchByName(ctx context.Context, query string) ([]Product, error)
 }
 
 func normalizeName(name string) string {
@@ -484,7 +485,17 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.productRepository.SearchByName(ctx, params.Query)
+    if err != nil {
+        return nil, err
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, toContractProduct(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {

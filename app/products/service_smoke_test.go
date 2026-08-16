@@ -23,10 +23,6 @@ func TestStubMethods(t *testing.T) {
 
     ctx := context.Background()
 
-    search, err := service.SearchProducts(ctx, contract.SearchProducts{})
-    require.NoError(t, err)
-    require.Empty(t, search)
-
     stats, err := service.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)
     require.Equal(t, contract.ModerationStats{}, stats)

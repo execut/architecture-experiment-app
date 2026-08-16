@@ -980,6 +980,43 @@ func TestUnblockProduct(t *testing.T) {
     })
 }
 
+func TestSearchProducts(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_search_by_name_then_matching_products_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().SearchByName(gomock.Any(), "UniqueSearch").Return([]products.Product{
+            {
+                ID:     productID,
+                UserID: userID,
+                Name:   "UniqueSearchName",
+                Status: contract.ProductStatusPending,
+            },
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.SearchProducts(context.Background(), contract.SearchProducts{Query: "UniqueSearch"})
+
+        require.NoError(t, err)
+        require.Equal(t, []contract.Product{
+            {
+                ID:     productID,
+                UserID: userID,
+                Name:   "UniqueSearchName",
+                Status: contract.ProductStatusPending,
+            },
+        }, result)
+    })
+}
+
 func TestGetProduct(t *testing.T) {
     t.Parallel()
 

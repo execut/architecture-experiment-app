@@ -116,6 +116,21 @@ func (mr *MockProductRepositoryMockRecorder) ListByStatus(ctx, status any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByStatus", reflect.TypeOf((*MockProductRepository)(nil).ListByStatus), ctx, status)
 }
 
+// SearchByName mocks base method.
+func (m *MockProductRepository) SearchByName(ctx context.Context, query string) ([]products.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchByName", ctx, query)
+	ret0, _ := ret[0].([]products.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchByName indicates an expected call of SearchByName.
+func (mr *MockProductRepositoryMockRecorder) SearchByName(ctx, query any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchByName", reflect.TypeOf((*MockProductRepository)(nil).SearchByName), ctx, query)
+}
+
 // Update mocks base method.
 func (m *MockProductRepository) Update(ctx context.Context, product products.Product, events []products.Event) error {
 	m.ctrl.T.Helper()
