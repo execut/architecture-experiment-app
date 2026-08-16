@@ -201,6 +201,10 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
         return err
     }
 
+    if product.Status == contract.ProductStatusApproved {
+        return contract.ErrProductAlreadyApproved
+    }
+
     product.Status = contract.ProductStatusApproved
     product.ApproveReason = contract.ProductApproveReasonModerator
 

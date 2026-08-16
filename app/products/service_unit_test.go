@@ -407,6 +407,32 @@ func TestApproveProduct(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 
+    t.Run("when_already_approved_then_err_product_already_approved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:            productID,
+            Name:          testProductName,
+            Status:        contract.ProductStatusApproved,
+            ApproveReason: contract.ProductApproveReasonModerator,
+            Version:       2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.ApproveProduct(context.Background(), contract.ApproveProduct{
+            ProductID: productID,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyApproved)
+    })
+
     t.Run("when_update_conflict_then_err_product_already_changed", func(t *testing.T) {
         t.Parallel()
 
