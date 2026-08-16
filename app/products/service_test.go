@@ -422,6 +422,36 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
     })
 
+    t.Run("restore", func(t *testing.T) {
+        restoreProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: restoreProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: restoreProductID,
+            UserID:    userID,
+            Name:      "ToRestore",
+        })
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: restoreProductID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        err = service.RestoreProduct(ctx, contract.RestoreProduct{
+            ProductID: restoreProductID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: restoreProductID})
+        require.NoError(t, err)
+        require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
@@ -533,10 +563,6 @@ func TestStubMethods(t *testing.T) {
         ProductID: productID,
         UserID:    userID,
         Quantity:  5,
-    }))
-    require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{
-        ProductID: productID,
-        UserID:    userID,
     }))
     require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{
         ProductID:   productID,
