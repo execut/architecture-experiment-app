@@ -849,14 +849,21 @@ func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStat
 
     return products, nil
 }
-func (r *Repository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *Repository) SearchProducts(ctx context.Context, query, searchIn string) ([]*domain.Product, error) {
+    whereClause := "name ILIKE '%' || $1 || '%'"
+    if searchIn == "description" {
+        whereClause = "description ILIKE '%' || $1 || '%'"
+    } else if searchIn == "all" {
+        whereClause = "(name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')"
+    }
+
+    sqlQuery := fmt.Sprintf(`
         SELECT id, name, user_id, category, price, quantity, description, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
-        WHERE name ILIKE '%' || $1 || '%'
-        ORDER BY created_at`,
-        query,
-    )
+        WHERE %s
+        ORDER BY created_at`, whereClause)
+
+    rows, err := r.pool.Query(ctx, sqlQuery, query)
     if err != nil {
         return nil, err
     }

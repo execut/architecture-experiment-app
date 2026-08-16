@@ -1093,6 +1093,45 @@ func TestListProductsByCreatedDate(t *testing.T) {
     require.Empty(t, products)
 }
 
+func TestSearchProductsInDescription(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    otherID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{productID, otherID} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "SearchDesc",
+        Description: "zzz exclusive search term zzz",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   otherID,
+        UserID:      userID,
+        Name:        "OtherProduct",
+        Description: "some different content",
+    })
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{
+        Query:    "exclusive",
+        SearchIn: "description",
+    })
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, productID, products[0].ID)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 
