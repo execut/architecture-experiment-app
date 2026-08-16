@@ -623,6 +623,49 @@ func TestListProducts_when_filter_by_price_range_then_filtered(t *testing.T) {
 	require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
 }
 
+func TestListProducts_when_sort_by_price_then_sorted(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	lowID := uuid.NewString()
+	highID := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = ANY($1::uuid[])`,
+			[]string{lowID, highID})
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: highID, UserID: userID, Name: "HighPrice", Price: 9999})
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: lowID, UserID: userID, Name: "LowPrice", Price: 100})
+	require.NoError(t, err)
+
+	products, err := application.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+	require.NoError(t, err)
+
+	require.Contains(t, products, contract.Product{ID: lowID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
+	require.Contains(t, products, contract.Product{ID: highID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
+
+	var lowIndex, highIndex int = -1, -1
+	for i, p := range products {
+		if p.ID == lowID {
+			lowIndex = i
+		}
+		if p.ID == highID {
+			highIndex = i
+		}
+	}
+	require.Equal(t, true, lowIndex >= 0 && highIndex >= 0 && lowIndex < highIndex)
+}
+
 // TestStubMethods — smoke-тест не реализованных (stub) методов.
 func TestStubMethods(t *testing.T) {
 	ctx := context.Background()
