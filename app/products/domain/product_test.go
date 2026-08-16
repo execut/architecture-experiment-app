@@ -149,6 +149,22 @@ func TestMarkDeleted_when_already_deleted_then_error_and_history_not_changed(t *
 	require.Equal(t, "deleted", product.Status())
 }
 
+func TestRestore_then_status_pending(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+	require.NoError(t, product.MarkDeleted())
+
+	err = product.Restore()
+
+	require.NoError(t, err)
+	require.Equal(t, "pending", product.Status())
+	require.Equal(t, 3, product.Version())
+	require.Len(t, product.EventList(), 3)
+	require.Equal(t, "product_restored", product.EventList()[2].Type)
+}
+
 func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
 	t.Parallel()
 

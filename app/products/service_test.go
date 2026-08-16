@@ -138,6 +138,20 @@ func TestServiceLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, contract.ProductStatusDeleted, product.Status)
 	})
+
+	t.Run("restore", func(t *testing.T) {
+		err := application.RestoreProduct(ctx, contract.RestoreProduct{
+			ProductID: productID,
+			UserID:    userID,
+		})
+
+		require.NoError(t, err)
+
+		product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+		require.NoError(t, err)
+		require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
+	})
 }
 
 func TestCreateProduct_when_already_exists_then_storage_error(t *testing.T) {
@@ -368,7 +382,6 @@ func TestStubMethods(t *testing.T) {
 
 	require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, UserID: userID}))
 	require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID}))
-	require.NoError(t, application.RestoreProduct(ctx, contract.RestoreProduct{ProductID: id}))
 	require.NoError(t, application.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
 	require.NoError(t, application.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
 

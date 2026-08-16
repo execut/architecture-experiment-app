@@ -137,6 +137,17 @@ func (p *Product) MarkDeleted() error {
 	return nil
 }
 
+// Restore — восстанавливает удалённый товар в статус ожидания модерации.
+func (p *Product) Restore() error {
+	p.status = statusPending
+	p.approveReason = ""
+	p.rejectionReason = ""
+	p.version++
+	p.recordEvent(Event{Type: EventProductRestored, Name: p.name})
+
+	return nil
+}
+
 func (p *Product) Version() int {
 	return p.version
 }

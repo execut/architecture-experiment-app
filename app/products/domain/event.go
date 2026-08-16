@@ -7,6 +7,7 @@ const (
 	EventProductRejected     = "product_rejected"
 	EventProductAutoApproved = "product_auto_approved"
 	EventProductDeleted      = "product_deleted"
+	EventProductRestored     = "product_restored"
 )
 
 // Event — бизнес-событие товара для истории.
