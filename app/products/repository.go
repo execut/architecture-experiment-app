@@ -33,9 +33,9 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product,
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	_, err = tx.Exec(ctx, `
-		INSERT INTO product (id, name, user_id, category, status, approve_reason, version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		product.ID(), product.Name(), product.UserID(), product.Category(), product.Status(), product.ApproveReason(), product.Version(),
+		INSERT INTO product (id, name, user_id, category, price, status, approve_reason, version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Status(), product.ApproveReason(), product.Version(),
 	)
 	if err != nil {
 		return r.mapError(err)
@@ -85,6 +85,7 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 		userID          string
 		name            string
 		category        string
+		price           uint64
 		status          string
 		approveReason   string
 		rejectionReason string
@@ -92,15 +93,15 @@ func (r *ProductRepository) Get(ctx context.Context, id string) (*domain.Product
 	)
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, user_id, name, category, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, price, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product
 		WHERE id = $1`, id,
-	).Scan(&productID, &userID, &name, &category, &status, &approveReason, &rejectionReason, &version)
+	).Scan(&productID, &userID, &name, &category, &price, &status, &approveReason, &rejectionReason, &version)
 	if err != nil {
 		return nil, r.mapError(err)
 	}
 
-	return domain.NewExistingProduct(productID, userID, name, category, status, approveReason, rejectionReason, version)
+	return domain.NewExistingProduct(productID, userID, name, category, price, status, approveReason, rejectionReason, version)
 }
 
 func (r *ProductRepository) Update(ctx context.Context, product *domain.Product, events []domain.Event) error {
@@ -112,9 +113,9 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
 
 	tag, err := tx.Exec(ctx, `
 		UPDATE product
-		SET name = $1, category = $2, status = $3, approve_reason = $4, rejection_reason = $5, version = version + 1
-		WHERE id = $6 AND version = $7`,
-		product.Name(), product.Category(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
+		SET name = $1, category = $2, price = $3, status = $4, approve_reason = $5, rejection_reason = $6, version = version + 1
+		WHERE id = $7 AND version = $8`,
+		product.Name(), product.Category(), product.Price(), product.Status(), product.ApproveReason(), product.RejectionReason(), product.ID(), product.Version()-1,
 	)
 	if err != nil {
 		return r.mapError(err)
@@ -172,7 +173,7 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([
 
 func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, user_id, name, category, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, price, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product
 		WHERE status = $1
 		ORDER BY created_at`, status)
@@ -185,7 +186,7 @@ func (r *ProductRepository) ListByStatus(ctx context.Context, status string) ([]
 
 func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, user_id, name, category, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
+		SELECT id, user_id, name, category, price, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version
 		FROM product
 		ORDER BY created_at`)
 	if err != nil {
@@ -205,17 +206,18 @@ func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
 			userID          string
 			name            string
 			category        string
+			price           uint64
 			status          string
 			approveReason   string
 			rejectionReason string
 			version         int
 		)
 
-		if err := rows.Scan(&id, &userID, &name, &category, &status, &approveReason, &rejectionReason, &version); err != nil {
+		if err := rows.Scan(&id, &userID, &name, &category, &price, &status, &approveReason, &rejectionReason, &version); err != nil {
 			return nil, err
 		}
 
-		product, err := domain.NewExistingProduct(id, userID, name, category, status, approveReason, rejectionReason, version)
+		product, err := domain.NewExistingProduct(id, userID, name, category, price, status, approveReason, rejectionReason, version)
 		if err != nil {
 			return nil, err
 		}
