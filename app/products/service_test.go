@@ -118,6 +118,21 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
     })
 
+    t.Run("reject", func(t *testing.T) {
+        err := service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+    })
+
     t.Run("create_duplicate", func(t *testing.T) {
         err := service.CreateProduct(ctx, contract.CreateProduct{
             ProductID: productID,
@@ -198,11 +213,6 @@ func TestStubMethods(t *testing.T) {
         ProductID: productID,
         UserID:    userID,
         Quantity:  5,
-    }))
-    require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{
-        ProductID:   productID,
-        ModeratorID: moderatorID,
-        Reason:      "rejection reason text",
     }))
     require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{
         ProductID: productID,

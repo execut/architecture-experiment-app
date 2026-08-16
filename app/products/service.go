@@ -144,6 +144,37 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.ModeratorID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    var version int
+    err := s.db.QueryRow(ctx,
+        `SELECT version FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    tag, err := s.db.Exec(ctx,
+        `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
+        contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, params.ProductID, version,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
     return nil
 }
 
@@ -170,10 +201,11 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
     var product contract.Product
     var approveReason *string
+    var rejectionReason *string
     err := s.db.QueryRow(ctx,
-        `SELECT id, name, user_id, status, approve_reason FROM product WHERE id = $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason)
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.Product{}, contract.ErrProductNotFound
     }
@@ -182,6 +214,9 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
     if approveReason != nil {
         product.ApproveReason = contract.ProductApproveReason(*approveReason)
+    }
+    if rejectionReason != nil {
+        product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
     }
 
     return product, nil
