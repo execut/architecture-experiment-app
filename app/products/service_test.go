@@ -154,6 +154,18 @@ func TestProductLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, contract.ProductStatusDeleted, product.Status)
     })
+
+    t.Run("restore", func(t *testing.T) {
+        err := application.RestoreProduct(ctx, contract.RestoreProduct{
+            ProductID: productID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
+    })
 }
 
 func TestProductAutoApproveLifecycle(t *testing.T) {

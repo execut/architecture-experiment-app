@@ -9,6 +9,7 @@ const (
     ProductEventRejected     ProductEvent = "product_rejected"
     ProductEventAutoApproved ProductEvent = "product_auto_approved"
     ProductEventDeleted      ProductEvent = "product_deleted"
+    ProductEventRestored     ProductEvent = "product_restored"
 )
 
 type ProductCreated struct {
@@ -43,5 +44,9 @@ type ProductAutoApproved struct {
 }
 
 type ProductDeleted struct {
+    ID ProductID
+}
+
+type ProductRestored struct {
     ID ProductID
 }

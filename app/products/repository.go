@@ -55,6 +55,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
             if err := r.saveDeleted(ctx, pl, event.Version().Value()); err != nil {
                 return err
             }
+        case domain.ProductRestored:
+            if err := r.saveRestored(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
         }
     }
 
@@ -232,6 +236,40 @@ func (r *Repository) saveDeleted(ctx context.Context, event domain.ProductDelete
         INSERT INTO event (id, entry_id, event, payload)
         VALUES ($1, $2, $3, $4)`,
         uuid.New(), event.ID.Value(), "product_deleted",
+        map[string]interface{}{
+            "id": event.ID.Value(),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
+func (r *Repository) saveRestored(ctx context.Context, event domain.ProductRestored, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET version = version + 1, status = 'pending', deleted_at = NULL
+        WHERE id = $1 AND version = $2`,
+        event.ID.Value(), version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_restored",
         map[string]interface{}{
             "id": event.ID.Value(),
         },

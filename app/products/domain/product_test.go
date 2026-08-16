@@ -189,4 +189,20 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
         require.Len(t, product.EventList(), 4)
     })
+
+    t.Run("restore", func(t *testing.T) {
+        err := product.Restore()
+
+        require.NoError(t, err)
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+        require.Equal(t, 6, product.Version().Value())
+        require.Len(t, product.EventList(), 5)
+    })
+
+    t.Run("restore_non_deleted", func(t *testing.T) {
+        err := product.Restore()
+
+        require.ErrorIs(t, err, domain.ErrProductNotDeleted)
+        require.Len(t, product.EventList(), 5)
+    })
 }
