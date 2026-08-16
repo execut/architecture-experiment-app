@@ -25,6 +25,8 @@ var (
     ErrProductAlreadyApproved = errors.New("product already approved")
     ErrProductAlreadyRejected = errors.New("product already rejected")
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
+    ErrProductPriceRequired   = errors.New("product price is required")
+    ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -79,8 +81,9 @@ func NewProduct(id string) (*Product, error) {
 }
 
 // Create создаёт товар с указанием пользователя, названия, категории, цены, количества и порога остатков.
+// При requirePriceQuantity=true цена и количество обязаны быть больше нуля.
 // Товары с названием «Кот» или «Собака» автоматически одобряются с причиной "Auto".
-func (p *Product) Create(userID, name, category string, price, quantity, lowStockThreshold uint64) error {
+func (p *Product) Create(userID, name, category string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool) error {
     if _, err := uuid.Parse(userID); err != nil {
         return ErrInvalidUserID
     }
@@ -89,6 +92,13 @@ func (p *Product) Create(userID, name, category string, price, quantity, lowStoc
 
     if name == "" {
         return ErrProductNameRequired
+    }
+
+    if requirePriceQuantity && price == 0 {
+        return ErrProductPriceRequired
+    }
+    if requirePriceQuantity && quantity == 0 {
+        return ErrProductQuantityRequired
     }
 
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductCreated{

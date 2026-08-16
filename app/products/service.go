@@ -35,7 +35,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return s.mapper.Map(err)
     }
 
-    if err := product.Create(params.UserID, params.Name, params.Category, params.Price, params.Quantity, params.LowStockThreshold); err != nil {
+    if err := product.Create(params.UserID, params.Name, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity); err != nil {
         return s.mapper.Map(err)
     }
 
