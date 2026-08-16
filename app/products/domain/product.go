@@ -18,6 +18,8 @@ var (
 	ErrProductAlreadyApproved = errors.New("product already approved")
 	ErrProductAlreadyRejected = errors.New("product already rejected")
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
+	ErrProductPriceRequired   = errors.New("product price is required")
+	ErrProductQuantityRequired = errors.New("product quantity is required")
 )
 
 const (
@@ -54,7 +56,7 @@ type Product struct {
 	events            []Event
 }
 
-func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64) (*Product, error) {
+func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64, requirePriceQuantity bool) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -66,6 +68,16 @@ func NewProduct(id string, userID string, name string, category string, price ui
 	name = normalizeName(name)
 	if name == "" {
 		return nil, ErrProductNameRequired
+	}
+
+	if requirePriceQuantity {
+		if price == 0 {
+			return nil, ErrProductPriceRequired
+		}
+
+		if quantity == 0 {
+			return nil, ErrProductQuantityRequired
+		}
 	}
 
 	p := &Product{
