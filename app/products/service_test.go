@@ -449,7 +449,7 @@ func TestProductLifecycle(t *testing.T) {
 
         product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: restoreProductID})
         require.NoError(t, err)
-        require.NotEqual(t, contract.ProductStatusDeleted, product.Status)
+        require.Equal(t, contract.ProductStatusPending, product.Status)
     })
 
     t.Run("create_auto_approved", func(t *testing.T) {
