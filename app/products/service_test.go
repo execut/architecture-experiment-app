@@ -1508,6 +1508,33 @@ func TestProductLifecycle(t *testing.T) {
         require.Empty(t, history)
     })
 
+    t.Run("idempotent_create", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:      pid,
+            UserID:         userID,
+            Name:           "Idempotent",
+            IdempotencyKey: "products-test-key",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:      pid,
+            UserID:         userID,
+            Name:           "Idempotent",
+            IdempotencyKey: "products-test-key",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, "Idempotent", product.Name)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

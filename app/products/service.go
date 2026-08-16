@@ -12,7 +12,6 @@ import (
 
     "github.com/google/uuid"
     "github.com/jackc/pgx/v5"
-    "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -76,17 +75,20 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 
     createdAt := time.Now()
 
-    _, err = tx.Exec(ctx,
-        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, updated_at) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9, $10, NOW())`,
-        params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description,
+    tag, err := tx.Exec(ctx,
+        `INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, updated_at, idempotency_key) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9, $10, NOW(), NULLIF($11, ''))
+         ON CONFLICT DO NOTHING`,
+        params.ProductID, params.Name, params.UserID, status, approveReason, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.IdempotencyKey,
     )
     if err != nil {
-        var pgErr *pgconn.PgError
-        if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-            return contract.ErrProductAlreadyExists
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        if params.IdempotencyKey != "" {
+            return nil
         }
 
-        return err
+        return contract.ErrProductAlreadyExists
     }
 
     if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductCreated, productEventPayload{Name: params.Name}, createdAt); err != nil {
