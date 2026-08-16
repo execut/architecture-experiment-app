@@ -328,6 +328,16 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         })
     }
 
+    if params.EventType != "" {
+        filtered := make([]contract.ProductHistoryRow, 0, len(rows))
+        for _, row := range rows {
+            if row.Event == params.EventType {
+                filtered = append(filtered, row)
+            }
+        }
+        rows = filtered
+    }
+
     return rows, nil
 }
 

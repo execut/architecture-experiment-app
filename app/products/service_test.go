@@ -568,3 +568,35 @@ func TestProductSearchInDescription(t *testing.T) {
     require.Len(t, products, 1)
     require.Equal(t, pid, products[0].ID)
 }
+
+// TestProductHistoryFilterByEventType — интеграционный тест фильтра истории по типу события.
+func TestProductHistoryFilterByEventType(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProduct(t, ctx, databaseURL, pid)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "EventFilter"})
+    require.NoError(t, err)
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: pid,
+        EventType: contract.EventProductCreated,
+    })
+
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+}
