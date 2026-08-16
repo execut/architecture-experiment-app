@@ -7,6 +7,7 @@ import (
     "architecture-bricks/contract"
 
     "github.com/google/uuid"
+    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -92,7 +93,23 @@ func (s *Service) UnblockProduct(ctx context.Context, params contract.UnblockPro
 }
 
 func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (contract.Product, error) {
-    return contract.Product{}, nil
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.Product{}, contract.ErrInvalidProductID
+    }
+
+    var product contract.Product
+    err := s.db.QueryRow(ctx,
+        `SELECT id, name, user_id, status FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&product.ID, &product.Name, &product.UserID, &product.Status)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.Product{}, contract.ErrProductNotFound
+    }
+    if err != nil {
+        return contract.Product{}, err
+    }
+
+    return product, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

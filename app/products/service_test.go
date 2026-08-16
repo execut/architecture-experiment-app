@@ -54,6 +54,24 @@ func TestProductLifecycle(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("get", func(t *testing.T) {
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   "Coffee",
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("get_not_found", func(t *testing.T) {
+        _, err := service.GetProduct(ctx, contract.GetProduct{ProductID: uuid.NewString()})
+
+        require.ErrorIs(t, err, contract.ErrProductNotFound)
+    })
+
     t.Run("create_duplicate", func(t *testing.T) {
         err := service.CreateProduct(ctx, contract.CreateProduct{
             ProductID: productID,
@@ -163,9 +181,6 @@ func TestStubMethods(t *testing.T) {
         ProductID:   productID,
         ModeratorID: moderatorID,
     }))
-
-    _, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
-    require.NoError(t, err)
 
     products, err := service.PendingProducts(ctx, contract.PendingProducts{})
     require.NoError(t, err)
