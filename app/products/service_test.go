@@ -538,3 +538,33 @@ func TestProductListProductsCreatedDate(t *testing.T) {
     require.NoError(t, err)
     require.Empty(t, products)
 }
+
+// TestProductSearchInDescription — интеграционный тест поиска по описанию.
+func TestProductSearchInDescription(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pid := uuid.NewString()
+    otherPid := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProducts(t, ctx, databaseURL, []string{pid, otherPid})
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "zzqtokenabc match"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description"})
+    require.NoError(t, err)
+
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "zzqtokenabc", SearchIn: "description"})
+
+    require.NoError(t, err)
+    require.Len(t, products, 1)
+    require.Equal(t, pid, products[0].ID)
+}
