@@ -134,6 +134,10 @@ func (p *Product) ChangeName(newName string) error {
 	}
 
 	p.name = newName
+	if p.status == statusApproved {
+		p.status = statusPending
+		p.approveReason = ""
+	}
 	p.version++
 	p.recordEvent(Event{Type: EventProductUpdated, Name: newName})
 
