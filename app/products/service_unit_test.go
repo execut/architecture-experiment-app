@@ -1028,6 +1028,75 @@ func TestUpdateProductPrice(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
     })
 
+    t.Run("when_price_increase_over_30_percent_then_returns_to_moderation", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:            productID,
+            UserID:        uuid.NewString(),
+            Name:          testProductName,
+            Status:        contract.ProductStatusApproved,
+            ApproveReason: contract.ProductApproveReasonModerator,
+            Price:         1000,
+            Version:       2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductStatusPending, p.Status)
+                require.Empty(t, p.ApproveReason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
+            ProductID: productID,
+            Price:     1310,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_price_change_exactly_30_percent_then_stays_approved", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:            productID,
+            UserID:        uuid.NewString(),
+            Name:          testProductName,
+            Status:        contract.ProductStatusApproved,
+            ApproveReason: contract.ProductApproveReasonModerator,
+            Price:         1000,
+            Version:       2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, contract.ProductStatusApproved, p.Status)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProductPrice(context.Background(), contract.UpdateProductPrice{
+            ProductID: productID,
+            Price:     1300,
+        })
+
+        require.NoError(t, err)
+    })
+
     t.Run("when_update_price_then_price_updated", func(t *testing.T) {
         t.Parallel()
 

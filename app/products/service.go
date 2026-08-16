@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "math"
     "strings"
     "time"
     "unicode"
@@ -185,6 +186,16 @@ func validateProductPrice(price uint64) error {
     }
 
     return nil
+}
+
+func priceChangeExceeds30Percent(oldPrice uint64, newPrice uint64) bool {
+    if oldPrice == 0 {
+        return false
+    }
+
+    change := math.Abs(float64(newPrice)-float64(oldPrice)) / float64(oldPrice)
+
+    return change > 0.30
 }
 
 func validateProductName(name string) error {    if utf8.RuneCountInString(name) > 200 {
@@ -377,7 +388,14 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return err
     }
 
+    oldPrice := product.Price
     product.Price = params.Price
+
+    if priceChangeExceeds30Percent(oldPrice, params.Price) {
+        product.Status = contract.ProductStatusPending
+        product.ApproveReason = contract.ProductApproveReason("")
+        product.RejectionReason = contract.ProductRejectionReason("")
+    }
 
     err = s.productRepository.Update(ctx, product, []Event{newPriceChangedEvent(product.ID, params.Price)})
     if err != nil {
