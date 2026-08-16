@@ -182,13 +182,23 @@ func (r *productRepository) Update(ctx context.Context, product Product, events 
     return nil
 }
 
-func (r *productRepository) GetHistory(ctx context.Context, productID string) ([]Event, error) {
-    rows, err := r.pool.Query(ctx, `
+func (r *productRepository) GetHistory(ctx context.Context, productID string, eventType contract.ProductEvent) ([]Event, error) {
+    query := `
         SELECT id, entry_id, event, payload
         FROM event
-        WHERE entry_id = $1
-        ORDER BY created_at`,
-        productID)
+        WHERE entry_id = $1`
+    args := []any{productID}
+
+    if eventType != "" {
+        query += `
+        AND event = $2`
+        args = append(args, eventType)
+    }
+
+    query += `
+        ORDER BY created_at`
+
+    rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }

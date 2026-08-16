@@ -156,7 +156,7 @@ type ProductRepository interface {
     Create(ctx context.Context, product Product, events []Event) error
     Get(ctx context.Context, productID string) (Product, error)
     Update(ctx context.Context, product Product, events []Event) error
-    GetHistory(ctx context.Context, productID string) ([]Event, error)
+    GetHistory(ctx context.Context, productID string, eventType contract.ProductEvent) ([]Event, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus, page uint64, limit uint64) ([]Product, error)
     List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]Product, error)
     Search(ctx context.Context, query string, searchIn string) ([]Product, error)
@@ -598,7 +598,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         return nil, contract.ErrInvalidProductID
     }
 
-    events, err := s.productRepository.GetHistory(ctx, params.ProductID)
+    events, err := s.productRepository.GetHistory(ctx, params.ProductID, params.EventType)
     if err != nil {
         return nil, err
     }

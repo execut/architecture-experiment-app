@@ -1262,6 +1262,41 @@ func TestSearchProductsCaseInsensitiveIntegration(t *testing.T) {
     require.Contains(t, products[0].ID, pid1)
 }
 
+func TestProductHistoryByEventTypeIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "EventFilter",
+    })
+    require.NoError(t, err)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    userID,
+    })
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: productID,
+        EventType: contract.EventProductCreated,
+    })
+
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 
