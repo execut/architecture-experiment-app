@@ -23,6 +23,7 @@ type EventProductCreated struct {
     Name     string
     Category string
     Price    uint64
+    Quantity uint64
 }
 
 // EventProductUpdated — событие обновления названия товара.

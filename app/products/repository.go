@@ -33,9 +33,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 
     if product.Exists() {
         result, err := tx.Exec(ctx, `
-            UPDATE product SET name = $1, category = $2, price = $3, status = $4, approve_reason = $5, rejection_reason = $6, version = version + 1
-            WHERE id = $7 AND version = $8`,
-            product.Name(), product.Category(), product.Price(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), product.Version()-1)
+            UPDATE product SET name = $1, category = $2, price = $3, quantity = $4, status = $5, approve_reason = $6, rejection_reason = $7, version = version + 1
+            WHERE id = $8 AND version = $9`,
+            product.Name(), product.Category(), product.Price(), product.Quantity(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), product.Version()-1)
         if err != nil {
             return err
         }
@@ -45,9 +45,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
         }
     } else {
         _, err = tx.Exec(ctx, `
-            INSERT INTO product (id, name, user_id, category, price, status, version)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), string(product.Status()), product.Version())
+            INSERT INTO product (id, name, user_id, category, price, quantity, status, version)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            product.ID(), product.Name(), product.UserID(), product.Category(), product.Price(), product.Quantity(), string(product.Status()), product.Version())
         if err != nil {
             var pgErr *pgconn.PgError
             if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -153,7 +153,7 @@ func eventName(event events.Event) string {
 
 func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, version
+        SELECT id, name, user_id, category, price, quantity, version
         FROM product
         WHERE status = 'pending'
         ORDER BY created_at ASC`)
@@ -165,9 +165,9 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
     products := make([]*domain.Product, 0)
     for rows.Next() {
         var id, name, userID, category string
-        var price uint64
+        var price, quantity uint64
         var version int64
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &version); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &version); err != nil {
             return nil, err
         }
 
@@ -181,6 +181,7 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
             Name:     name,
             Category: category,
             Price:    price,
+            Quantity: quantity,
         }))
         product.CleanEventList()
         product.MarkExists()
@@ -196,7 +197,7 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
 
 func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, version
+        SELECT id, name, user_id, category, price, quantity, version
         FROM product
         WHERE status = 'rejected'
         ORDER BY created_at ASC`)
@@ -208,9 +209,9 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
     products := make([]*domain.Product, 0)
     for rows.Next() {
         var id, name, userID, category string
-        var price uint64
+        var price, quantity uint64
         var version int64
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &version); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &version); err != nil {
             return nil, err
         }
 
@@ -224,6 +225,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
             Name:     name,
             Category: category,
             Price:    price,
+            Quantity: quantity,
         }))
         product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductRejected{
             Name: name,
@@ -242,7 +244,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
 
 func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, version
+        SELECT id, name, user_id, category, price, quantity, version
         FROM product
         WHERE status = $1
         ORDER BY created_at ASC`, string(status))
@@ -254,9 +256,9 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
     products := make([]*domain.Product, 0)
     for rows.Next() {
         var id, name, userID, category string
-        var price uint64
+        var price, quantity uint64
         var version int64
-        if err := rows.Scan(&id, &name, &userID, &category, &price, &version); err != nil {
+        if err := rows.Scan(&id, &name, &userID, &category, &price, &quantity, &version); err != nil {
             return nil, err
         }
 
@@ -270,6 +272,7 @@ func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStat
             Name:     name,
             Category: category,
             Price:    price,
+            Quantity: quantity,
         }))
         switch status {
         case domain.ProductStatusApproved:
