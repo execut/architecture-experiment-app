@@ -1228,6 +1228,27 @@ func TestProductLifecycle(t *testing.T) {
         require.Len(t, products, 1)
     })
 
+    t.Run("list_filter_by_created_date", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "DateFilter",
+        })
+        require.NoError(t, err)
+
+        products, err := service.ListProducts(ctx, contract.ListProducts{
+            CreatedFrom: "2099-01-01",
+            CreatedTo:   "2099-12-31",
+        })
+        require.NoError(t, err)
+        require.Empty(t, products)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
