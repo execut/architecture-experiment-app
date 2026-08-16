@@ -22,6 +22,7 @@ var (
     ErrProductNameNotChanged  = errors.New("product name has not changed")
     ErrProductAlreadyChanged  = errors.New("product already changed by other request")
     ErrProductAlreadyApproved = errors.New("product already approved")
+    ErrProductAlreadyRejected = errors.New("product already rejected")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -114,9 +115,15 @@ func (p *Product) Approve(moderatorID string) error {
     return nil
 }
 
-// Reject отклоняет товар модератором.
-func (p *Product) Reject(moderatorID string) {
+// Reject отклоняет товар модератором. Повторное отклонение уже отклонённого товара запрещено.
+func (p *Product) Reject(moderatorID string) error {
+    if p.status == ProductStatusRejected {
+        return ErrProductAlreadyRejected
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{ModeratorID: moderatorID, Name: p.name}))
+
+    return nil
 }
 
 func (p *Product) EventList() []events.Event {

@@ -46,7 +46,8 @@ func TestProductLifecycle(t *testing.T) {
     })
 
     t.Run("reject", func(t *testing.T) {
-        product.Reject(uuid.NewString())
+        err := product.Reject(uuid.NewString())
+        require.NoError(t, err)
 
         require.Equal(t, domain.ProductStatusRejected, product.Status())
         require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
@@ -183,11 +184,32 @@ func TestProductReject(t *testing.T) {
     err = product.Create(uuid.NewString(), "Coffee")
     require.NoError(t, err)
 
-    product.Reject(uuid.NewString())
+    err = product.Reject(uuid.NewString())
+    require.NoError(t, err)
 
     require.Equal(t, domain.ProductStatusRejected, product.Status())
     require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
     require.Len(t, product.EventList(), 2)
+}
+
+func TestProductRejectAgain(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee")
+    require.NoError(t, err)
+
+    err = product.Reject(uuid.NewString())
+    require.NoError(t, err)
+    eventCount := len(product.EventList())
+
+    err = product.Reject(uuid.NewString())
+
+    require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
+    require.Equal(t, eventCount, len(product.EventList()), "событие не должно быть добавлено")
+    require.Equal(t, domain.ProductStatusRejected, product.Status())
 }
 
 func TestProductCreateAutoApprove(t *testing.T) {
