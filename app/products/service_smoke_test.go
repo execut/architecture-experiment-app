@@ -25,7 +25,6 @@ func TestStubMethods(t *testing.T) {
     ctx := context.Background()
     id := uuid.NewString()
 
-    require.NoError(t, service.BlockProduct(ctx, contract.BlockProduct{ProductID: id}))
     require.NoError(t, service.UnblockProduct(ctx, contract.UnblockProduct{ProductID: id}))
 
     search, err := service.SearchProducts(ctx, contract.SearchProducts{})

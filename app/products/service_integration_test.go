@@ -218,6 +218,20 @@ func TestProductLifecycle(t *testing.T) {
         require.NoError(t, err)
         require.Equal(t, contract.ProductStatusPending, product.Status)
     })
+
+    t.Run("block", func(t *testing.T) {
+        err := application.BlockProduct(ctx, contract.BlockProduct{
+            ProductID:   productID,
+            ModeratorID: moderatorID,
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusBlocked, product.Status)
+    })
 }
 
 func TestProductHistoryInvalidID(t *testing.T) {
@@ -230,6 +244,24 @@ func TestProductHistoryInvalidID(t *testing.T) {
     _, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: "not-a-uuid"})
 
     require.ErrorIs(t, err, contract.ErrInvalidProductID)
+}
+
+func TestBlockProductNotFound(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.BlockProduct(ctx, contract.BlockProduct{
+        ProductID: productID,
+    })
+
+    require.ErrorIs(t, err, contract.ErrProductNotFound)
 }
 
 func TestRestoreProductNotFound(t *testing.T) {
