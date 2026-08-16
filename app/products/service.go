@@ -155,6 +155,7 @@ type ProductRepository interface {
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]Product, error)
     List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error)
     SearchByName(ctx context.Context, query string) ([]Product, error)
+    CountEventsByType(ctx context.Context, dateFrom string, dateTo string) (map[contract.ProductEvent]uint64, error)
 }
 
 func normalizeName(name string) string {
@@ -533,5 +534,16 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+    counts, err := s.productRepository.CountEventsByType(ctx, params.DateFrom, params.DateTo)
+    if err != nil {
+        return contract.ModerationStats{}, err
+    }
+
+    return contract.ModerationStats{
+        PeriodStart:   params.DateFrom,
+        PeriodEnd:     params.DateTo,
+        TotalCreated:  counts[contract.EventProductCreated],
+        TotalApproved: counts[contract.EventProductApproved] + counts[contract.EventProductAutoApproved],
+        TotalRejected: counts[contract.EventProductRejected],
+    }, nil
 }

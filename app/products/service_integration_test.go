@@ -973,6 +973,54 @@ func TestListProductsSortByCreatedAtIntegration(t *testing.T) {
     })
 }
 
+func TestModerationStatisticsIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+    approvedID := uuid.NewString()
+    rejectedID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, approvedID)
+        cleanupProduct(t, ctx, rejectedID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: approvedID,
+        UserID:    userID,
+        Name:      "StatsApproved",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: rejectedID,
+        UserID:    userID,
+        Name:      "StatsRejected",
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    err = application.RejectProduct(ctx, contract.RejectProduct{ProductID: rejectedID, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    stats, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.PeriodStart)
+    require.NotEmpty(t, stats.PeriodEnd)
+    require.GreaterOrEqual(t, stats.TotalCreated, uint64(2))
+    require.GreaterOrEqual(t, stats.TotalApproved, uint64(1))
+    require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 

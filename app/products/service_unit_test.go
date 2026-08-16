@@ -1139,6 +1139,39 @@ func TestSearchProducts(t *testing.T) {
     })
 }
 
+func TestModerationStatistics(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_stats_exist_then_stats_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+
+        repository.EXPECT().CountEventsByType(gomock.Any(), "2024-01-01", "2030-12-31").Return(map[contract.ProductEvent]uint64{
+            contract.EventProductCreated:       2,
+            contract.EventProductApproved:      1,
+            contract.EventProductAutoApproved:  1,
+            contract.EventProductRejected:      1,
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        stats, err := service.ModerationStatistics(context.Background(), contract.ModerationStatistics{
+            DateFrom: "2024-01-01",
+            DateTo:   "2030-12-31",
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, "2024-01-01", stats.PeriodStart)
+        require.Equal(t, "2030-12-31", stats.PeriodEnd)
+        require.Equal(t, uint64(2), stats.TotalCreated)
+        require.Equal(t, uint64(2), stats.TotalApproved)
+        require.Equal(t, uint64(1), stats.TotalRejected)
+    })
+}
+
 func TestGetProduct(t *testing.T) {
     t.Parallel()
 

@@ -314,6 +314,36 @@ func (r *productRepository) SearchByName(ctx context.Context, query string) ([]P
     return scanProducts(rows)
 }
 
+func (r *productRepository) CountEventsByType(ctx context.Context, dateFrom string, dateTo string) (map[contract.ProductEvent]uint64, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, COUNT(*)
+        FROM event
+        WHERE created_at >= $1 AND created_at <= $2
+        GROUP BY event`,
+        dateFrom, dateTo)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    counts := map[contract.ProductEvent]uint64{}
+    for rows.Next() {
+        var event contract.ProductEvent
+        var count uint64
+        if err := rows.Scan(&event, &count); err != nil {
+            return nil, err
+        }
+
+        counts[event] = count
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return counts, nil
+}
+
 func scanProducts(rows pgx.Rows) ([]Product, error) {
     products := []Product{}
     for rows.Next() {

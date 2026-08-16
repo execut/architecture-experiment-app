@@ -42,6 +42,21 @@ func (m *MockProductRepository) EXPECT() *MockProductRepositoryMockRecorder {
 	return m.recorder
 }
 
+// CountEventsByType mocks base method.
+func (m *MockProductRepository) CountEventsByType(ctx context.Context, dateFrom, dateTo string) (map[contract.ProductEvent]uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountEventsByType", ctx, dateFrom, dateTo)
+	ret0, _ := ret[0].(map[contract.ProductEvent]uint64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountEventsByType indicates an expected call of CountEventsByType.
+func (mr *MockProductRepositoryMockRecorder) CountEventsByType(ctx, dateFrom, dateTo any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventsByType", reflect.TypeOf((*MockProductRepository)(nil).CountEventsByType), ctx, dateFrom, dateTo)
+}
+
 // Create mocks base method.
 func (m *MockProductRepository) Create(ctx context.Context, product products.Product, events []products.Event) error {
 	m.ctrl.T.Helper()
