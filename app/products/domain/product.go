@@ -171,8 +171,8 @@ func (p *Product) ChangeName(newName string) error {
 	return nil
 }
 
-// Approve — одобряет товар модератором с причиной "Moderator".
-func (p *Product) Approve(moderatorID string) error {
+// Approve — одобряет товар модератором с указанной причиной (по умолчанию "Moderator").
+func (p *Product) Approve(moderatorID string, reason string) error {
 	if p.status == statusApproved {
 		return ErrProductAlreadyApproved
 	}
@@ -181,8 +181,12 @@ func (p *Product) Approve(moderatorID string) error {
 		return ErrInvalidUserID
 	}
 
+	if reason == "" {
+		reason = approveReasonModerator
+	}
+
 	p.status = statusApproved
-	p.approveReason = approveReasonModerator
+	p.approveReason = reason
 	p.version++
 	p.recordEvent(Event{
 		Type:          EventProductApproved,

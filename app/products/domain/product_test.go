@@ -42,7 +42,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("approve", func(t *testing.T) {
-		err := product.Approve(uuid.NewString())
+		err := product.Approve(uuid.NewString(), "")
 
 		require.NoError(t, err)
 		require.Equal(t, "approved", product.Status())
@@ -215,7 +215,7 @@ func TestChangeName_when_approved_then_returns_to_pending(t *testing.T) {
 
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
 	require.NoError(t, err)
-	require.NoError(t, product.Approve(uuid.NewString()))
+	require.NoError(t, product.Approve(uuid.NewString(), ""))
 
 	err = product.ChangeName("Tea")
 
@@ -246,9 +246,23 @@ func TestApprove_when_invalid_moderator_id_then_error(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
 	require.NoError(t, err)
 
-	err = product.Approve("not-a-uuid")
+	err = product.Approve("not-a-uuid", "")
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}
+
+func TestApprove_when_custom_reason_then_reason_saved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	err = product.Approve(uuid.NewString(), "All looks good")
+
+	require.NoError(t, err)
+	require.Equal(t, "approved", product.Status())
+	require.Equal(t, "All looks good", product.ApproveReason())
+	require.Equal(t, "All looks good", product.EventList()[1].ApproveReason)
 }
 
 func TestApprove_when_already_approved_then_error_and_history_not_changed(t *testing.T) {
@@ -257,11 +271,11 @@ func TestApprove_when_already_approved_then_error_and_history_not_changed(t *tes
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
 	require.NoError(t, err)
 
-	err = product.Approve(uuid.NewString())
+	err = product.Approve(uuid.NewString(), "")
 	require.NoError(t, err)
 	historyBefore := len(product.EventList())
 
-	err = product.Approve(uuid.NewString())
+	err = product.Approve(uuid.NewString(), "")
 
 	require.ErrorIs(t, err, domain.ErrProductAlreadyApproved)
 	require.Len(t, product.EventList(), historyBefore)

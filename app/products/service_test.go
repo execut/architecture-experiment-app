@@ -81,6 +81,7 @@ func TestServiceLifecycle(t *testing.T) {
 		err := application.ApproveProduct(ctx, contract.ApproveProduct{
 			ProductID:   productID,
 			ModeratorID: uuid.NewString(),
+			Reason:      "Looks good",
 		})
 
 		require.NoError(t, err)
@@ -89,7 +90,7 @@ func TestServiceLifecycle(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, contract.ProductStatusApproved, product.Status)
-		require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
+		require.Equal(t, contract.ProductApproveReason("Looks good"), product.ApproveReason)
 	})
 
 	t.Run("reject", func(t *testing.T) {
@@ -120,7 +121,7 @@ func TestServiceLifecycle(t *testing.T) {
 		require.Equal(t, []contract.ProductHistoryRow{
 			{Event: contract.EventProductCreated, Name: "Coffee"},
 			{Event: contract.EventProductUpdated, Name: "Tea"},
-			{Event: contract.EventProductApproved, Name: "Tea", ApproveReason: contract.ProductApproveReasonModerator},
+			{Event: contract.EventProductApproved, Name: "Tea", ApproveReason: contract.ProductApproveReason("Looks good")},
 			{Event: contract.EventProductRejected, Name: "Tea", RejectionReason: contract.ProductRejectionReasonModerator},
 		}, history)
 	})
