@@ -229,4 +229,12 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, 9, product.Version().Value())
         require.Len(t, product.EventList(), 8)
     })
+
+    t.Run("unblock", func(t *testing.T) {
+        product.Unblock()
+
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+        require.Equal(t, 10, product.Version().Value())
+        require.Len(t, product.EventList(), 9)
+    })
 }

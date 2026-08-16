@@ -145,6 +145,12 @@ func (p *Product) Block() {
     }))
 }
 
+func (p *Product) Unblock() {
+    p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductUnblocked{
+        ID: p.id,
+    }))
+}
+
 func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
     p.events = append(p.events, event)
 
@@ -188,6 +194,9 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.version = event.Version()
     case ProductBlocked:
         p.status = ProductStatusBlocked
+        p.version = event.Version()
+    case ProductUnblocked:
+        p.status = ProductStatusPending
         p.version = event.Version()
     }
 }
