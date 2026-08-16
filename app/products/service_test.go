@@ -745,3 +745,29 @@ func TestPendingProducts_when_paginated_then_limit_applied(t *testing.T) {
 
 	require.Len(t, products, 1)
 }
+
+func TestListProducts_when_filter_by_created_date_then_filtered(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, pid)
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "DateFilter"})
+	require.NoError(t, err)
+
+	products, err := application.ListProducts(ctx, contract.ListProducts{CreatedFrom: "2099-01-01", CreatedTo: "2099-12-31"})
+	require.NoError(t, err)
+
+	require.Empty(t, products)
+}

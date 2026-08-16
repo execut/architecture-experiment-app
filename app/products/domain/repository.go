@@ -20,7 +20,7 @@ type ProductRepository interface {
 	ListEvents(ctx context.Context, productID string) ([]Event, error)
 	ListByStatus(ctx context.Context, status string, limit uint64, offset uint64) ([]*Product, error)
 	ListAll(ctx context.Context) ([]*Product, error)
-	List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
+	List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*Product, error)
 	Search(ctx context.Context, query string) ([]*Product, error)
 	ModerationStats(ctx context.Context, dateFrom time.Time, dateTo time.Time) (ModerationStats, error)
 }

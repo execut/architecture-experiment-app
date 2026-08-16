@@ -215,13 +215,13 @@ func (r *ProductRepository) ListAll(ctx context.Context) ([]*domain.Product, err
 	return scanProducts(rows)
 }
 
-func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*domain.Product, error) {
+func (r *ProductRepository) List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*domain.Product, error) {
 	query := `
 		SELECT id, user_id, name, category, description, price, quantity, low_stock_threshold, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), version, created_at, COALESCE(updated_at, created_at)
 		FROM product`
 
-	conditions := make([]string, 0, 4)
-	args := make([]interface{}, 0, 4)
+	conditions := make([]string, 0, 6)
+	args := make([]interface{}, 0, 6)
 	if status != "" {
 		args = append(args, status)
 		conditions = append(conditions, fmt.Sprintf("status = $%d", len(args)))
@@ -237,6 +237,14 @@ func (r *ProductRepository) List(ctx context.Context, status string, category st
 	if priceTo > 0 {
 		args = append(args, priceTo)
 		conditions = append(conditions, fmt.Sprintf("price <= $%d", len(args)))
+	}
+	if createdFrom != "" {
+		args = append(args, createdFrom)
+		conditions = append(conditions, fmt.Sprintf("created_at >= $%d::date", len(args)))
+	}
+	if createdTo != "" {
+		args = append(args, createdTo)
+		conditions = append(conditions, fmt.Sprintf("created_at <= $%d::date", len(args)))
 	}
 
 	if len(conditions) > 0 {
