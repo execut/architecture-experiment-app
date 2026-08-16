@@ -158,6 +158,21 @@ func TestChangeName_when_approved_then_returns_to_pending(t *testing.T) {
 	require.Empty(t, product.ApproveReason())
 }
 
+func TestChangeName_when_rejected_then_returns_to_pending(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+	require.NoError(t, product.Reject(uuid.NewString()))
+
+	err = product.ChangeName("Tea")
+
+	require.NoError(t, err)
+	require.Equal(t, "Tea", product.Name())
+	require.Equal(t, "pending", product.Status())
+	require.Empty(t, product.RejectionReason())
+}
+
 func TestApprove_when_invalid_moderator_id_then_error(t *testing.T) {
 	t.Parallel()
 
