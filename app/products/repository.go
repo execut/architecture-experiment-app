@@ -460,13 +460,74 @@ func (r *Repository) Statistics(ctx context.Context, dateFrom, dateTo string) (d
         return domain.Stats{}, err
     }
 
-    return domain.Stats{
+    stats := domain.Stats{
         PeriodStart:   dateFrom,
         PeriodEnd:     dateTo,
         TotalCreated:  created,
         TotalApproved: approved,
         TotalRejected: rejected,
-    }, nil
+    }
+
+    byModerator, err := r.statisticsByModerator(ctx, dateFrom, dateTo)
+    if err != nil {
+        return domain.Stats{}, err
+    }
+    stats.ByModerator = byModerator
+
+    return stats, nil
+}
+
+func (r *Repository) statisticsByModerator(ctx context.Context, dateFrom, dateTo string) ([]domain.ModeratorStat, error) {
+    query := `
+        SELECT
+            payload->>'ModeratorID',
+            COUNT(*) FILTER (WHERE event = $1),
+            COUNT(*) FILTER (WHERE event = $2)
+        FROM event
+        WHERE event = $1 OR event = $2`
+    args := []interface{}{
+        domain.EventTypeProductApproved,
+        domain.EventTypeProductRejected,
+    }
+
+    var conds []string
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        conds = append(conds, fmt.Sprintf("created_at >= $%d", len(args)))
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        conds = append(conds, fmt.Sprintf("created_at <= $%d", len(args)))
+    }
+    if len(conds) > 0 {
+        query += " AND " + strings.Join(conds, " AND ")
+    }
+    query += " GROUP BY payload->>'ModeratorID'"
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    var result []domain.ModeratorStat
+    for rows.Next() {
+        var moderatorID string
+        var approved, rejected uint64
+        if err := rows.Scan(&moderatorID, &approved, &rejected); err != nil {
+            return nil, err
+        }
+        result = append(result, domain.ModeratorStat{
+            ModeratorID:   moderatorID,
+            TotalApproved: approved,
+            TotalRejected: rejected,
+        })
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return result, nil
 }
 
 func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {

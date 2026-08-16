@@ -600,3 +600,43 @@ func TestProductHistoryFilterByEventType(t *testing.T) {
     require.Len(t, history, 1)
     require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
+
+// TestProductModerationStatisticsByModerator — интеграционный тест разбивки статистики по модераторам.
+func TestProductModerationStatisticsByModerator(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProduct(t, ctx, databaseURL, pid)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "StatsByMod"})
+    require.NoError(t, err)
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: pid, ModeratorID: moderatorID})
+    require.NoError(t, err)
+
+    stats, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+
+    require.NoError(t, err)
+    require.NotEmpty(t, stats.ByModerator)
+    found := false
+    for _, m := range stats.ByModerator {
+        if m.ModeratorID == moderatorID {
+            require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+            found = true
+        }
+    }
+    require.True(t, found)
+}

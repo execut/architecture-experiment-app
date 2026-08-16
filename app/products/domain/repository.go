@@ -12,6 +12,14 @@ type HistoryRecord struct {
     Event events.Event
 }
 
+// ModeratorStat — статистика по одному модератору.
+type ModeratorStat struct {
+    ModeratorID    string
+    TotalApproved  uint64
+    TotalRejected  uint64
+    AvgTimeSeconds float64
+}
+
 // Stats — статистика модерации за период.
 type Stats struct {
     PeriodStart   string
@@ -19,6 +27,7 @@ type Stats struct {
     TotalCreated  uint64
     TotalApproved uint64
     TotalRejected uint64
+    ByModerator   []ModeratorStat
 }
 
 // ProductRepository — интерфейс хранилища агрегата Product.
