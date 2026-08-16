@@ -198,8 +198,8 @@ func (p *Product) Approve(moderatorID string, reason string) error {
 	return nil
 }
 
-// Reject — отклоняет товар модератором с причиной "Moderator".
-func (p *Product) Reject(moderatorID string) error {
+// Reject — отклоняет товар модератором с указанной причиной (по умолчанию "Moderator").
+func (p *Product) Reject(moderatorID string, reason string) error {
 	if p.status == statusRejected {
 		return ErrProductAlreadyRejected
 	}
@@ -208,8 +208,12 @@ func (p *Product) Reject(moderatorID string) error {
 		return ErrInvalidUserID
 	}
 
+	if reason == "" {
+		reason = rejectionReasonModerator
+	}
+
 	p.status = statusRejected
-	p.rejectionReason = rejectionReasonModerator
+	p.rejectionReason = reason
 	p.version++
 	p.recordEvent(Event{
 		Type:            EventProductRejected,

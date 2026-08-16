@@ -54,7 +54,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("reject", func(t *testing.T) {
-		err := product.Reject(uuid.NewString())
+		err := product.Reject(uuid.NewString(), "")
 
 		require.NoError(t, err)
 		require.Equal(t, "rejected", product.Status())
@@ -230,7 +230,7 @@ func TestChangeName_when_rejected_then_returns_to_pending(t *testing.T) {
 
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
 	require.NoError(t, err)
-	require.NoError(t, product.Reject(uuid.NewString()))
+	require.NoError(t, product.Reject(uuid.NewString(), ""))
 
 	err = product.ChangeName("Tea")
 
@@ -288,9 +288,23 @@ func TestReject_when_invalid_moderator_id_then_error(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
 	require.NoError(t, err)
 
-	err = product.Reject("not-a-uuid")
+	err = product.Reject("not-a-uuid", "")
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}
+
+func TestReject_when_custom_reason_then_reason_saved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	err = product.Reject(uuid.NewString(), "Wrong category")
+
+	require.NoError(t, err)
+	require.Equal(t, "rejected", product.Status())
+	require.Equal(t, "Wrong category", product.RejectionReason())
+	require.Equal(t, "Wrong category", product.EventList()[1].RejectionReason)
 }
 
 func TestReject_when_already_rejected_then_error_and_history_not_changed(t *testing.T) {
@@ -299,11 +313,11 @@ func TestReject_when_already_rejected_then_error_and_history_not_changed(t *test
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
 	require.NoError(t, err)
 
-	err = product.Reject(uuid.NewString())
+	err = product.Reject(uuid.NewString(), "")
 	require.NoError(t, err)
 	historyBefore := len(product.EventList())
 
-	err = product.Reject(uuid.NewString())
+	err = product.Reject(uuid.NewString(), "")
 
 	require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
 	require.Len(t, product.EventList(), historyBefore)
