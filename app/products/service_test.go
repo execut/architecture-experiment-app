@@ -42,6 +42,7 @@ func TestServiceLifecycle(t *testing.T) {
 			Name:      "Coffee",
 			Category:  "Drinks",
 			Price:     1500,
+			Quantity:  10,
 		})
 
 		require.NoError(t, err)
@@ -57,6 +58,7 @@ func TestServiceLifecycle(t *testing.T) {
 			UserID:   userID,
 			Category: "Drinks",
 			Price:    1500,
+			Quantity: 10,
 			Status:   contract.ProductStatusPending,
 		}, product)
 	})
@@ -79,6 +81,7 @@ func TestServiceLifecycle(t *testing.T) {
 			UserID:   userID,
 			Category: "Drinks",
 			Price:    1500,
+			Quantity: 10,
 			Status:   contract.ProductStatusPending,
 		}, product)
 	})

@@ -44,6 +44,7 @@ type Product struct {
 	name            string
 	category        string
 	price           uint64
+	quantity        uint64
 	status          string
 	approveReason   string
 	rejectionReason string
@@ -51,7 +52,7 @@ type Product struct {
 	events          []Event
 }
 
-func NewProduct(id string, userID string, name string, category string, price uint64) (*Product, error) {
+func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -71,6 +72,7 @@ func NewProduct(id string, userID string, name string, category string, price ui
 		name:     name,
 		category: category,
 		price:    price,
+		quantity: quantity,
 		status:   statusPending,
 		version:  initialVersion,
 	}
@@ -98,6 +100,10 @@ func (p *Product) Category() string {
 
 func (p *Product) Price() uint64 {
 	return p.price
+}
+
+func (p *Product) Quantity() uint64 {
+	return p.quantity
 }
 
 func (p *Product) Status() string {
@@ -238,7 +244,7 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 }
 
 // NewExistingProduct — восстановление агрегата из данных хранилища.
-func NewExistingProduct(id string, userID string, name string, category string, price uint64, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
+func NewExistingProduct(id string, userID string, name string, category string, price uint64, quantity uint64, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -253,6 +259,7 @@ func NewExistingProduct(id string, userID string, name string, category string, 
 		name:            name,
 		category:        category,
 		price:           price,
+		quantity:        quantity,
 		status:          status,
 		approveReason:   approveReason,
 		rejectionReason: rejectionReason,
