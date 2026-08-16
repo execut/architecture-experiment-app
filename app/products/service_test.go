@@ -1292,6 +1292,48 @@ func TestProductDeleteBlocked(t *testing.T) {
     require.Error(t, err)
 }
 
+func TestModerationStatisticsByModerator(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    moderatorID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "StatsByMod",
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   productID,
+        ModeratorID: moderatorID,
+    })
+    require.NoError(t, err)
+
+    stats, err := application.ModerationStatistics(ctx, contract.ModerationStatistics{
+        DateFrom: "2024-01-01",
+        DateTo:   "2030-12-31",
+    })
+    require.NoError(t, err)
+
+    require.NotEmpty(t, stats.ByModerator)
+    found := false
+    for _, m := range stats.ByModerator {
+        if m.ModeratorID == moderatorID {
+            require.GreaterOrEqual(t, m.TotalApproved, uint64(1))
+            found = true
+        }
+    }
+    require.True(t, found)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

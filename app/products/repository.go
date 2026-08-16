@@ -1006,13 +1006,59 @@ func (r *Repository) ModerationStatistics(ctx context.Context, dateFrom, dateTo 
         return domain.ModerationStats{}, err
     }
 
+    byModerator, err := r.moderatorStats(ctx, fromArg, toArg)
+    if err != nil {
+        return domain.ModerationStats{}, err
+    }
+
     return domain.ModerationStats{
         PeriodStart:   dateFrom,
         PeriodEnd:     dateTo,
         TotalCreated:  created,
         TotalApproved: approved,
         TotalRejected: rejected,
+        ByModerator:   byModerator,
     }, nil
+}
+
+func (r *Repository) moderatorStats(ctx context.Context, fromArg, toArg interface{}) ([]domain.ModeratorStat, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT payload->>'moderator_id' AS moderator_id,
+               COUNT(*) FILTER (WHERE event = 'product_approved') AS approved,
+               COUNT(*) FILTER (WHERE event = 'product_rejected') AS rejected
+        FROM event
+        WHERE (created_at >= $1::timestamptz OR $1 IS NULL)
+          AND (created_at <= $2::timestamptz OR $2 IS NULL)
+          AND event IN ('product_approved', 'product_rejected')
+          AND payload->>'moderator_id' IS NOT NULL
+        GROUP BY payload->>'moderator_id'`,
+        fromArg, toArg,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    stats := []domain.ModeratorStat{}
+    for rows.Next() {
+        var moderatorID string
+        var approved, rejected uint64
+        if err := rows.Scan(&moderatorID, &approved, &rejected); err != nil {
+            return nil, err
+        }
+
+        stats = append(stats, domain.ModeratorStat{
+            ModeratorID:   moderatorID,
+            TotalApproved: approved,
+            TotalRejected: rejected,
+        })
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return stats, nil
 }
 
 func isAlreadyExists(err error) bool {
