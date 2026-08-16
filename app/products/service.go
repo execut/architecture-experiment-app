@@ -307,6 +307,52 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    var version int
+    var name string
+    err := s.db.QueryRow(ctx,
+        `SELECT version, name FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&version, &name)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    tx, err := s.db.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx,
+        `UPDATE product SET status = $1, deleted_at = NOW(), version = version + 1 WHERE id = $2 AND version = $3`,
+        contract.ProductStatusDeleted, params.ProductID, version,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductDeleted, productEventPayload{Name: name}, time.Now()); err != nil {
+        return err
+    }
+
+    if err := tx.Commit(ctx); err != nil {
+        return err
+    }
+
     return nil
 }
 
