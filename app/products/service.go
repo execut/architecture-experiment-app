@@ -223,6 +223,16 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrProductNameRequired
     }
 
+    if params.RequirePriceQuantity {
+        if params.Price == 0 {
+            return contract.ErrProductPriceRequired
+        }
+
+        if params.Quantity == 0 {
+            return contract.ErrProductQuantityRequired
+        }
+    }
+
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
     events := []Event{newCreatedEvent(params.ProductID, name)}

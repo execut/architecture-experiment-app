@@ -1172,6 +1172,76 @@ func TestModerationStatistics(t *testing.T) {
     })
 }
 
+func TestCreateProductRequirePriceQuantity(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_require_price_and_zero_price_then_err_price_required", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               uuid.NewString(),
+            Name:                 "NoPrice",
+            RequirePriceQuantity: true,
+            Price:                0,
+            Quantity:             100,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductPriceRequired)
+    })
+
+    t.Run("when_require_quantity_and_zero_quantity_then_err_quantity_required", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               uuid.NewString(),
+            Name:                 "NoQuantity",
+            RequirePriceQuantity: true,
+            Price:                100,
+            Quantity:             0,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductQuantityRequired)
+    })
+
+    t.Run("when_require_price_quantity_satisfied_then_product_created", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID:            uuid.NewString(),
+            UserID:               uuid.NewString(),
+            Name:                 "Valid",
+            RequirePriceQuantity: true,
+            Price:                100,
+            Quantity:             10,
+        })
+
+        require.NoError(t, err)
+    })
+}
+
 func TestGetProduct(t *testing.T) {
     t.Parallel()
 
