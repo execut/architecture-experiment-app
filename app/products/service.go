@@ -35,7 +35,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return s.mapper.Map(err)
     }
 
-    if err := product.Create(params.UserID, params.Name, params.Category, params.Price, params.Quantity); err != nil {
+    if err := product.Create(params.UserID, params.Name, params.Category, params.Price, params.Quantity, params.LowStockThreshold); err != nil {
         return s.mapper.Map(err)
     }
 
@@ -251,6 +251,18 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         row := MapEventToHistoryRow(record.Event)
         row.ID = record.ID
         rows = append(rows, row)
+    }
+
+    product, err := s.repository.Load(ctx, params.ProductID)
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    if product.LowStockThreshold() > 0 && product.Quantity() < product.LowStockThreshold() {
+        rows = append(rows, contract.ProductHistoryRow{
+            Event:    contract.EventProductQuantityChanged,
+            Quantity: product.Quantity(),
+        })
     }
 
     return rows, nil

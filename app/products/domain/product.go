@@ -59,6 +59,7 @@ type Product struct {
     category        string
     price           uint64
     quantity        uint64
+    lowStockThreshold uint64
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -76,9 +77,9 @@ func NewProduct(id string) (*Product, error) {
     return &Product{id: id, version: 0}, nil
 }
 
-// Create создаёт товар с указанием пользователя, названия, категории, цены и количества.
+// Create создаёт товар с указанием пользователя, названия, категории, цены, количества и порога остатков.
 // Товары с названием «Кот» или «Собака» автоматически одобряются с причиной "Auto".
-func (p *Product) Create(userID, name, category string, price, quantity uint64) error {
+func (p *Product) Create(userID, name, category string, price, quantity, lowStockThreshold uint64) error {
     if _, err := uuid.Parse(userID); err != nil {
         return ErrInvalidUserID
     }
@@ -90,11 +91,12 @@ func (p *Product) Create(userID, name, category string, price, quantity uint64) 
     }
 
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductCreated{
-        UserID:   userID,
-        Name:     name,
-        Category: category,
-        Price:    price,
-        Quantity: quantity,
+        UserID:            userID,
+        Name:              name,
+        Category:          category,
+        Price:             price,
+        Quantity:          quantity,
+        LowStockThreshold: lowStockThreshold,
     }))
 
     if name == autoApproveNameCat || name == autoApproveNameDog {
@@ -196,6 +198,7 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.category = payload.Category
         p.price = payload.Price
         p.quantity = payload.Quantity
+        p.lowStockThreshold = payload.LowStockThreshold
         p.status = ProductStatusPending
     case EventProductUpdated:
         p.name = payload.Name
@@ -270,6 +273,10 @@ func (p *Product) Price() uint64 {
 
 func (p *Product) Quantity() uint64 {
     return p.quantity
+}
+
+func (p *Product) LowStockThreshold() uint64 {
+    return p.lowStockThreshold
 }
 
 func (p *Product) Status() ProductStatus {
