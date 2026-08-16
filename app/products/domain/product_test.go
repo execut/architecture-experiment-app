@@ -54,7 +54,7 @@ func TestProductLifecycle(t *testing.T) {
 	})
 
 	t.Run("reject", func(t *testing.T) {
-		err := product.Reject(uuid.NewString(), "")
+		err := product.Reject(uuid.NewString(), "", false)
 
 		require.NoError(t, err)
 		require.Equal(t, "rejected", product.Status())
@@ -191,7 +191,7 @@ func TestReject_when_moderator_owns_product_then_error(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), ownerID, "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
-	err = product.Reject(ownerID, "")
+	err = product.Reject(ownerID, "", false)
 
 	require.ErrorIs(t, err, domain.ErrSelfModeration)
 }
@@ -202,9 +202,20 @@ func TestReject_when_reason_too_short_then_error(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
-	err = product.Reject(uuid.NewString(), "Short")
+	err = product.Reject(uuid.NewString(), "Short", false)
 
 	require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+}
+
+func TestReject_when_repeat_and_reason_too_short_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
+	require.NoError(t, err)
+
+	err = product.Reject(uuid.NewString(), "Короткая причина", true)
+
+	require.ErrorIs(t, err, domain.ErrSecondRejectReasonTooShort)
 }
 
 func TestNewProduct_when_idempotency_key_then_key_saved(t *testing.T) {
@@ -527,7 +538,7 @@ func TestChangeName_when_rejected_then_returns_to_pending(t *testing.T) {
 
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
-	require.NoError(t, product.Reject(uuid.NewString(), ""))
+	require.NoError(t, product.Reject(uuid.NewString(), "", false))
 
 	err = product.ChangeName("Tea")
 
@@ -585,7 +596,7 @@ func TestReject_when_invalid_moderator_id_then_error(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
-	err = product.Reject("not-a-uuid", "")
+	err = product.Reject("not-a-uuid", "", false)
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
@@ -596,7 +607,7 @@ func TestReject_when_custom_reason_then_reason_saved(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
-	err = product.Reject(uuid.NewString(), "Wrong category")
+	err = product.Reject(uuid.NewString(), "Wrong category", false)
 
 	require.NoError(t, err)
 	require.Equal(t, "rejected", product.Status())
@@ -610,11 +621,11 @@ func TestReject_when_already_rejected_then_error_and_history_not_changed(t *test
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
-	err = product.Reject(uuid.NewString(), "")
+	err = product.Reject(uuid.NewString(), "", false)
 	require.NoError(t, err)
 	historyBefore := len(product.EventList())
 
-	err = product.Reject(uuid.NewString(), "")
+	err = product.Reject(uuid.NewString(), "", false)
 
 	require.ErrorIs(t, err, domain.ErrProductAlreadyRejected)
 	require.Len(t, product.EventList(), historyBefore)

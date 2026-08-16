@@ -120,7 +120,12 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 		return s.mapper.Map(err)
 	}
 
-	if err := product.Reject(params.ModeratorID, params.Reason); err != nil {
+	isRepeat, err := s.hasRejection(ctx, params.ProductID)
+	if err != nil {
+		return s.mapper.Map(err)
+	}
+
+	if err := product.Reject(params.ModeratorID, params.Reason, isRepeat); err != nil {
 		return s.mapper.Map(err)
 	}
 
@@ -129,6 +134,21 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 	}
 
 	return nil
+}
+
+func (s *Service) hasRejection(ctx context.Context, productID string) (bool, error) {
+	events, err := s.productRepository.ListEvents(ctx, productID, "", "", "")
+	if err != nil {
+		return false, err
+	}
+
+	for _, event := range events {
+		if event.Type == domain.EventProductRejected {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProduct) error {

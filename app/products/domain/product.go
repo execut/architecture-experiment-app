@@ -26,6 +26,7 @@ var (
 	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 	ErrSelfModeration          = errors.New("cannot moderate own product")
 	ErrRejectReasonTooShort    = errors.New("reject reason must be at least 10 characters")
+	ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
 	ErrProductBlocked          = errors.New("product blocked")
 )
 
@@ -46,6 +47,7 @@ const (
 
 	maxPrice           = 10_000_000
 	minRejectReasonLen = 10
+	minSecondRejectReasonLen = 50
 	maxAutoApprovePrice = 5000
 
 	initialVersion = 1
@@ -381,7 +383,7 @@ func (p *Product) Approve(moderatorID string, reason string) error {
 }
 
 // Reject — отклоняет товар модератором с указанной причиной (по умолчанию "Moderator").
-func (p *Product) Reject(moderatorID string, reason string) error {
+func (p *Product) Reject(moderatorID string, reason string, isRepeat bool) error {
 	if p.status == statusRejected {
 		return ErrProductAlreadyRejected
 	}
@@ -396,8 +398,19 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 
 	if reason == "" {
 		reason = rejectionReasonModerator
-	} else if len([]rune(reason)) < minRejectReasonLen {
-		return ErrRejectReasonTooShort
+	} else {
+		minLen := minRejectReasonLen
+		if isRepeat {
+			minLen = minSecondRejectReasonLen
+		}
+
+		if len([]rune(reason)) < minLen {
+			if isRepeat {
+				return ErrSecondRejectReasonTooShort
+			}
+
+			return ErrRejectReasonTooShort
+		}
 	}
 
 	p.status = statusRejected
