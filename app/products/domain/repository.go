@@ -1,6 +1,16 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
+
+// ModerationStats — статистика модерации за период.
+type ModerationStats struct {
+	TotalCreated  uint64
+	TotalApproved uint64
+	TotalRejected uint64
+}
 
 // ProductRepository — интерфейс для сохранения и загрузки товара.
 type ProductRepository interface {
@@ -12,4 +22,5 @@ type ProductRepository interface {
 	ListAll(ctx context.Context) ([]*Product, error)
 	List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]*Product, error)
 	Search(ctx context.Context, query string) ([]*Product, error)
+	ModerationStats(ctx context.Context, dateFrom time.Time, dateTo time.Time) (ModerationStats, error)
 }

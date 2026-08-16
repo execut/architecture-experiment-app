@@ -9,25 +9,26 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"time"
 )
 
 var _ contract.Application = (*Service)(nil)
 
 type Service struct {
-    productRepository domain.ProductRepository
-    mapper            *Mapper
+	productRepository domain.ProductRepository
+	mapper            *Mapper
 }
 
 func NewService(ctx context.Context, databaseURL string) (*Service, error) {
-    pool, err := pgxpool.New(ctx, databaseURL)
-    if err != nil {
-        return nil, err
-    }
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, err
+	}
 
-    return &Service{
-        productRepository: NewProductRepository(pool),
-        mapper:            NewMapper(),
-    }, nil
+	return &Service{
+		productRepository: NewProductRepository(pool),
+		mapper:            NewMapper(),
+	}, nil
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
@@ -209,16 +210,16 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 
 func mapProduct(product *domain.Product) contract.Product {
 	return contract.Product{
-		ID:              product.ID(),
-		Name:            product.Name(),
-		UserID:          product.UserID(),
-		Category:        product.Category(),
+		ID:                product.ID(),
+		Name:              product.Name(),
+		UserID:            product.UserID(),
+		Category:          product.Category(),
 		Price:             product.Price(),
 		Quantity:          product.Quantity(),
 		LowStockThreshold: product.LowStockThreshold(),
 		Status:            contract.ProductStatus(product.Status()),
-		ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
-		RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
+		ApproveReason:     contract.ProductApproveReason(product.ApproveReason()),
+		RejectionReason:   contract.ProductRejectionReason(product.RejectionReason()),
 	}
 }
 
@@ -243,7 +244,6 @@ func (s *Service) listByStatus(ctx context.Context, status string) ([]contract.P
 
 	return rows, nil
 }
-
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
 	products, err := s.productRepository.List(ctx, string(params.Status), params.Category, params.PriceFrom, params.PriceTo, params.SortBy, params.SortOrder)
@@ -307,5 +307,26 @@ func mapHistoryRow(event domain.Event) contract.ProductHistoryRow {
 }
 
 func (s *Service) ModerationStatistics(ctx context.Context, params contract.ModerationStatistics) (contract.ModerationStats, error) {
-    return contract.ModerationStats{}, nil
+	dateFrom, err := time.Parse("2006-01-02", params.DateFrom)
+	if err != nil {
+		return contract.ModerationStats{}, err
+	}
+
+	dateTo, err := time.Parse("2006-01-02", params.DateTo)
+	if err != nil {
+		return contract.ModerationStats{}, err
+	}
+
+	stats, err := s.productRepository.ModerationStats(ctx, dateFrom, dateTo)
+	if err != nil {
+		return contract.ModerationStats{}, s.mapper.Map(err)
+	}
+
+	return contract.ModerationStats{
+		PeriodStart:   params.DateFrom,
+		PeriodEnd:     params.DateTo,
+		TotalCreated:  stats.TotalCreated,
+		TotalApproved: stats.TotalApproved,
+		TotalRejected: stats.TotalRejected,
+	}, nil
 }

@@ -264,6 +264,25 @@ func (r *ProductRepository) Search(ctx context.Context, query string) ([]*domain
 	return scanProducts(rows)
 }
 
+func (r *ProductRepository) ModerationStats(ctx context.Context, dateFrom time.Time, dateTo time.Time) (domain.ModerationStats, error) {
+	var stats domain.ModerationStats
+
+	err := r.pool.QueryRow(ctx, `
+		SELECT
+			COUNT(*) FILTER (WHERE event = 'product_created'),
+			COUNT(*) FILTER (WHERE event = 'product_approved'),
+			COUNT(*) FILTER (WHERE event = 'product_rejected')
+		FROM event
+		WHERE created_at >= $1 AND created_at <= $2`,
+		dateFrom, dateTo,
+	).Scan(&stats.TotalCreated, &stats.TotalApproved, &stats.TotalRejected)
+	if err != nil {
+		return domain.ModerationStats{}, err
+	}
+
+	return stats, nil
+}
+
 func scanProducts(rows pgx.Rows) ([]*domain.Product, error) {
 	defer rows.Close()
 
