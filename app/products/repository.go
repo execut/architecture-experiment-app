@@ -1,0 +1,84 @@
+package products
+
+import (
+    "context"
+    "errors"
+
+    "architecture-bricks/app/products/domain"
+
+    "github.com/google/uuid"
+    "github.com/jackc/pgx/v5/pgconn"
+    "github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Repository struct {
+    pool *pgxpool.Pool
+}
+
+func NewRepository(ctx context.Context, databaseURL string) (*Repository, error) {
+    pool, err := pgxpool.New(ctx, databaseURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &Repository{pool: pool}, nil
+}
+
+func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
+    for _, event := range product.EventList() {
+        switch pl := event.Payload().(type) {
+        case domain.ProductCreated:
+            if err := r.saveCreated(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
+        }
+    }
+
+    product.CleanEventList()
+
+    return nil
+}
+
+func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreated, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO product (id, name, user_id, version)
+        VALUES ($1, $2, $3, $4)`,
+        event.ID.Value(), event.Name.Value(), event.UserID.Value(), version,
+    ); err != nil {
+        if isAlreadyExists(err) {
+            return domain.ErrProductAlreadyExists
+        }
+
+        return err
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_created",
+        map[string]interface{}{
+            "id":      event.ID.Value(),
+            "user_id": event.UserID.Value(),
+            "name":    event.Name.Value(),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
+func isAlreadyExists(err error) bool {
+    var pgErr *pgconn.PgError
+    if errors.As(err, &pgErr) {
+        return pgErr.Code == "23505"
+    }
+
+    return false
+}
