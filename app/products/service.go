@@ -120,6 +120,19 @@ func (s *Service) UpdateProductQuantity(ctx context.Context, params contract.Upd
 }
 
 func (s *Service) ApproveProduct(ctx context.Context, params contract.ApproveProduct) error {
+    product, err := s.productRepository.Get(ctx, params.ProductID)
+    if err != nil {
+        return err
+    }
+
+    product.Status = contract.ProductStatusApproved
+    product.ApproveReason = contract.ProductApproveReasonModerator
+
+    err = s.productRepository.Update(ctx, product)
+    if err != nil {
+        return err
+    }
+
     return nil
 }
 

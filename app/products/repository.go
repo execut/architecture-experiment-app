@@ -86,9 +86,14 @@ func (r *productRepository) Get(ctx context.Context, productID string) (Product,
 
 func (r *productRepository) Update(ctx context.Context, product Product) error {
     tag, err := r.pool.Exec(ctx, `
-        UPDATE product SET name = $2, version = version + 1
-        WHERE id = $1 AND version = $3`,
-        product.ID, product.Name, product.Version)
+        UPDATE product
+        SET name = $2, status = $3, approve_reason = $4, rejection_reason = $5,
+            category = $6, price = $7, quantity = $8, low_stock_threshold = $9,
+            description = $10, version = version + 1
+        WHERE id = $1 AND version = $11`,
+        product.ID, product.Name, product.Status, product.ApproveReason, product.RejectionReason,
+        product.Category, product.Price, product.Quantity, product.LowStockThreshold,
+        product.Description, product.Version)
     if err != nil {
         return err
     }

@@ -28,7 +28,6 @@ func TestStubMethods(t *testing.T) {
 
     require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{ProductID: id, UserID: userID}))
     require.NoError(t, service.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{ProductID: id, UserID: userID}))
-    require.NoError(t, service.ApproveProduct(ctx, contract.ApproveProduct{ProductID: id}))
     require.NoError(t, service.RejectProduct(ctx, contract.RejectProduct{ProductID: id}))
     require.NoError(t, service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: id, UserID: userID}))
     require.NoError(t, service.RestoreProduct(ctx, contract.RestoreProduct{ProductID: id, UserID: userID}))
