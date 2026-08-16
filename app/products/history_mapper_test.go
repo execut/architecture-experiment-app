@@ -137,4 +137,25 @@ func TestMapEventToHistoryRow(t *testing.T) {
         require.Equal(t, contract.EventProductUnblocked, row.Event)
         require.Equal(t, "mod", row.ModeratorID)
     })
+
+    t.Run("when_category_changed_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(12, domain.EventProductCategoryChanged{Category: "Food"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.ProductEvent(domain.EventTypeProductCategoryChanged), row.Event)
+        require.Equal(t, "Food", row.Category)
+    })
+
+    t.Run("when_description_changed_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(13, domain.EventProductDescriptionChanged{Description: "desc"})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.ProductEvent(domain.EventTypeProductDescriptionChanged), row.Event)
+    })
 }

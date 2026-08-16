@@ -36,9 +36,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 
     if product.Exists() {
         result, err := tx.Exec(ctx, `
-            UPDATE product SET name = $1, category = $2, description = $3, price = $4, quantity = $5, low_stock_threshold = $6, status = $7, approve_reason = $8, rejection_reason = $9, version = version + 1
-            WHERE id = $10 AND version = $11`,
-            product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), product.Version()-1)
+            UPDATE product SET name = $1, category = $2, description = $3, price = $4, quantity = $5, low_stock_threshold = $6, status = $7, approve_reason = $8, rejection_reason = $9, version = $10
+            WHERE id = $11 AND version = $12`,
+            product.Name(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.Version(), product.ID(), product.LoadedVersion())
         if err != nil {
             return err
         }
@@ -157,6 +157,10 @@ func eventName(event events.Event) string {
         return domain.EventTypeProductBlocked
     case domain.EventProductUnblocked:
         return domain.EventTypeProductUnblocked
+    case domain.EventProductCategoryChanged:
+        return domain.EventTypeProductCategoryChanged
+    case domain.EventProductDescriptionChanged:
+        return domain.EventTypeProductDescriptionChanged
     }
 
     return ""

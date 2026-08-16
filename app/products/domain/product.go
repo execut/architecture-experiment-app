@@ -71,6 +71,7 @@ type Product struct {
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
     version         int64
+    loadedVersion   int64
     events          []events.Event
     exists          bool
 }
@@ -155,6 +156,16 @@ func (p *Product) UpdatePrice(price uint64) {
 // UpdateQuantity обновляет количество товара на складе.
 func (p *Product) UpdateQuantity(quantity uint64) {
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductQuantityChanged{Quantity: quantity}))
+}
+
+// UpdateCategory обновляет категорию товара.
+func (p *Product) UpdateCategory(category string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductCategoryChanged{Category: category}))
+}
+
+// UpdateDescription обновляет описание товара.
+func (p *Product) UpdateDescription(description string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductDescriptionChanged{Description: description}))
 }
 
 // normalizeName убирает лишние пробелы: обрезает по краям и схлопывает внутренние.
@@ -244,6 +255,10 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.price = payload.Price
     case EventProductQuantityChanged:
         p.quantity = payload.Quantity
+    case EventProductCategoryChanged:
+        p.category = payload.Category
+    case EventProductDescriptionChanged:
+        p.description = payload.Description
     case EventProductApproved:
         p.status = ProductStatusApproved
         if payload.Reason == "" {
@@ -286,6 +301,7 @@ func (p *Product) CleanEventList() {
 // MarkExists отмечает, что агрегат уже сохранён в хранилище (загружен из него).
 func (p *Product) MarkExists() {
     p.exists = true
+    p.loadedVersion = p.version
 }
 
 func (p *Product) Exists() bool {
@@ -338,4 +354,8 @@ func (p *Product) RejectionReason() ProductRejectionReason {
 
 func (p *Product) Version() int64 {
     return p.version
+}
+
+func (p *Product) LoadedVersion() int64 {
+    return p.loadedVersion
 }

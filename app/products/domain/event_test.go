@@ -177,6 +177,34 @@ func TestEventFromStored(t *testing.T) {
         require.Equal(t, "mod", unblocked.ModeratorID)
     })
 
+    t.Run("when_category_changed_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductCategoryChanged{Category: "Food"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductCategoryChanged, 12, payload)
+
+        require.NoError(t, err)
+        catChanged, ok := event.Payload().(domain.EventProductCategoryChanged)
+        require.True(t, ok)
+        require.Equal(t, "Food", catChanged.Category)
+    })
+
+    t.Run("when_description_changed_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductDescriptionChanged{Description: "desc"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductDescriptionChanged, 13, payload)
+
+        require.NoError(t, err)
+        descChanged, ok := event.Payload().(domain.EventProductDescriptionChanged)
+        require.True(t, ok)
+        require.Equal(t, "desc", descChanged.Description)
+    })
+
     t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
         t.Parallel()
 
