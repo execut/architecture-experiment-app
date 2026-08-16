@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "strings"
 
     "architecture-bricks/contract"
 
@@ -98,8 +99,11 @@ type ProductRepository interface {
     ListPending(ctx context.Context) ([]Product, error)
 }
 
-func toContractProduct(product Product) contract.Product {
-    return contract.Product{
+func normalizeName(name string) string {
+    return strings.Join(strings.Fields(name), " ")
+}
+
+func toContractProduct(product Product) contract.Product {    return contract.Product{
         ID:                product.ID,
         Name:              product.Name,
         UserID:            product.UserID,
@@ -155,24 +159,25 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         return contract.ErrInvalidUserID
     }
 
-    if params.Name == "" {
+    name := normalizeName(params.Name)
+    if name == "" {
         return contract.ErrProductNameRequired
     }
 
     status := contract.ProductStatusPending
     approveReason := contract.ProductApproveReason("")
-    events := []Event{newCreatedEvent(params.ProductID, params.Name)}
+    events := []Event{newCreatedEvent(params.ProductID, name)}
 
-    if params.Name == "Кот" || params.Name == "Собака" {
+    if name == "Кот" || name == "Собака" {
         status = contract.ProductStatusApproved
         approveReason = contract.ProductApproveReasonAuto
-        events = append(events, newAutoApprovedEvent(params.ProductID, params.Name))
+        events = append(events, newAutoApprovedEvent(params.ProductID, name))
     }
 
     err := s.productRepository.Create(ctx, Product{
         ID:            params.ProductID,
         UserID:        params.UserID,
-        Name:          params.Name,
+        Name:          name,
         Status:        status,
         ApproveReason: approveReason,
         Version:       1,
@@ -190,11 +195,12 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if params.Name == product.Name {
+    name := normalizeName(params.Name)
+    if name == product.Name {
         return contract.ErrProductNameNotChanged
     }
 
-    product.Name = params.Name
+    product.Name = name
 
     switch product.Status {
     case contract.ProductStatusApproved:

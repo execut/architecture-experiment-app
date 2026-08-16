@@ -234,6 +234,55 @@ func TestPendingProducts(t *testing.T) {
     })
 }
 
+func TestCreateProductNormalizeName(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_name_has_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, "Coffee", p.Name)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: productID,
+            UserID:    uuid.NewString(),
+            Name:      "  Coffee  ",
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_name_only_spaces_then_err_product_name_required", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        repository.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.CreateProduct(context.Background(), contract.CreateProduct{
+            ProductID: uuid.NewString(),
+            UserID:    uuid.NewString(),
+            Name:      "    ",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameRequired)
+    })
+}
+
 func TestGetProduct(t *testing.T) {
     t.Parallel()
 
@@ -313,6 +362,37 @@ func TestUpdateProduct(t *testing.T) {
         err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
             ProductID: productID,
             Name:      updatedName,
+        })
+
+        require.NoError(t, err)
+    })
+
+    t.Run("when_name_with_extra_spaces_then_name_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, "Green Tea", p.Name)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID: productID,
+            Name:      "  Green   Tea  ",
         })
 
         require.NoError(t, err)
