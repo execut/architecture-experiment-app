@@ -444,9 +444,9 @@ func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreate
     defer func() { _ = tx.Rollback(ctx) }()
 
     if _, err := tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, category, price, quantity, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        event.ID.Value(), event.Name.Value(), event.UserID.Value(), event.Category.Value(), event.Price.Value(), event.Quantity.Value(), version,
+        INSERT INTO product (id, name, user_id, category, price, quantity, description, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        event.ID.Value(), event.Name.Value(), event.UserID.Value(), event.Category.Value(), event.Price.Value(), event.Quantity.Value(), event.Description.Value(), version,
     ); err != nil {
         if isAlreadyExists(err) {
             return domain.ErrProductAlreadyExists
@@ -460,12 +460,13 @@ func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreate
         VALUES ($1, $2, $3, $4)`,
         uuid.New(), event.ID.Value(), "product_created",
         map[string]interface{}{
-            "id":       event.ID.Value(),
-            "user_id":  event.UserID.Value(),
-            "name":     event.Name.Value(),
-            "category": event.Category.Value(),
-            "price":    event.Price.Value(),
-            "quantity": event.Quantity.Value(),
+            "id":          event.ID.Value(),
+            "user_id":     event.UserID.Value(),
+            "name":        event.Name.Value(),
+            "category":    event.Category.Value(),
+            "price":       event.Price.Value(),
+            "quantity":    event.Quantity.Value(),
+            "description": event.Description.Value(),
         },
     ); err != nil {
         return err
@@ -475,16 +476,16 @@ func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreate
 }
 
 func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Product, error) {
-    var name, userID, category, status, approveReason, rejectionReason string
+    var name, userID, category, description, status, approveReason, rejectionReason string
     var price, quantity uint64
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, category, price, quantity, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        SELECT name, user_id, category, price, quantity, description, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
         WHERE id = $1`,
         id.Value(),
-    ).Scan(&name, &userID, &category, &price, &quantity, &version, &status, &approveReason, &rejectionReason)
+    ).Scan(&name, &userID, &category, &price, &quantity, &description, &version, &status, &approveReason, &rejectionReason)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -509,12 +510,13 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
 
     product := domain.NewProduct(id)
     product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductCreated{
-        ID:       id,
-        UserID:   userIDVO,
-        Name:     nameVO,
-        Category: domain.NewProductCategory(category),
-        Price:    domain.NewProductPrice(price),
-        Quantity: domain.NewProductQuantity(quantity),
+        ID:          id,
+        UserID:      userIDVO,
+        Name:        nameVO,
+        Category:    domain.NewProductCategory(category),
+        Price:       domain.NewProductPrice(price),
+        Quantity:    domain.NewProductQuantity(quantity),
+        Description: domain.NewProductDescription(description),
     }))
     if domain.ProductStatus(status) == domain.ProductStatusApproved {
         product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductApproved{
@@ -669,7 +671,7 @@ func (r *Repository) History(ctx context.Context, id domain.ProductID) ([]domain
 
 func (r *Repository) PendingProducts(ctx context.Context) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, quantity, version
+        SELECT id, name, user_id, category, price, quantity, description, version
         FROM product
         WHERE status = 'pending'
         ORDER BY created_at`,
@@ -681,14 +683,14 @@ func (r *Repository) PendingProducts(ctx context.Context) ([]*domain.Product, er
 
     products := []*domain.Product{}
     for rows.Next() {
-        var idStr, name, userID, category string
+        var idStr, name, userID, category, description string
         var price, quantity uint64
         var version int
-        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &version); err != nil {
+        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &description, &version); err != nil {
             return nil, err
         }
 
-        product, err := buildProduct(idStr, name, userID, category, price, quantity, version)
+        product, err := buildProduct(idStr, name, userID, category, price, quantity, version, description)
         if err != nil {
             return nil, err
         }
@@ -705,7 +707,7 @@ func (r *Repository) PendingProducts(ctx context.Context) ([]*domain.Product, er
 
 func (r *Repository) RejectedProducts(ctx context.Context) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, quantity, version, COALESCE(rejection_reason, '')
+        SELECT id, name, user_id, category, price, quantity, description, version, COALESCE(rejection_reason, '')
         FROM product
         WHERE status = 'rejected'
         ORDER BY created_at`,
@@ -717,14 +719,14 @@ func (r *Repository) RejectedProducts(ctx context.Context) ([]*domain.Product, e
 
     products := []*domain.Product{}
     for rows.Next() {
-        var idStr, name, userID, category, rejectionReason string
+        var idStr, name, userID, category, description, rejectionReason string
         var price, quantity uint64
         var version int
-        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &version, &rejectionReason); err != nil {
+        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &description, &version, &rejectionReason); err != nil {
             return nil, err
         }
 
-        product, err := buildProduct(idStr, name, userID, category, price, quantity, version)
+        product, err := buildProduct(idStr, name, userID, category, price, quantity, version, description)
         if err != nil {
             return nil, err
         }
@@ -762,7 +764,7 @@ func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStat
     }
 
     query := fmt.Sprintf(`
-        SELECT id, name, user_id, category, price, quantity, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        SELECT id, name, user_id, category, price, quantity, description, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
         WHERE ($1 = '' OR status = $1) AND ($2 = '' OR category = $2)
           AND ($3 = 0 OR price >= $3) AND ($4 = 0 OR price <= $4)
@@ -776,14 +778,14 @@ func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStat
 
     products := []*domain.Product{}
     for rows.Next() {
-        var idStr, name, userID, category, dbStatus, approveReason, rejectionReason string
+        var idStr, name, userID, category, description, dbStatus, approveReason, rejectionReason string
         var price, quantity uint64
         var version int
-        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &version, &dbStatus, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &description, &version, &dbStatus, &approveReason, &rejectionReason); err != nil {
             return nil, err
         }
 
-        product, err := buildProduct(idStr, name, userID, category, price, quantity, version)
+        product, err := buildProduct(idStr, name, userID, category, price, quantity, version, description)
         if err != nil {
             return nil, err
         }
@@ -826,7 +828,7 @@ func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStat
 }
 func (r *Repository) SearchProducts(ctx context.Context, query string) ([]*domain.Product, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT id, name, user_id, category, price, quantity, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        SELECT id, name, user_id, category, price, quantity, description, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
         FROM product
         WHERE name ILIKE '%' || $1 || '%'
         ORDER BY created_at`,
@@ -839,14 +841,14 @@ func (r *Repository) SearchProducts(ctx context.Context, query string) ([]*domai
 
     products := []*domain.Product{}
     for rows.Next() {
-        var idStr, name, userID, category, dbStatus, approveReason, rejectionReason string
+        var idStr, name, userID, category, description, dbStatus, approveReason, rejectionReason string
         var price, quantity uint64
         var version int
-        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &version, &dbStatus, &approveReason, &rejectionReason); err != nil {
+        if err := rows.Scan(&idStr, &name, &userID, &category, &price, &quantity, &description, &version, &dbStatus, &approveReason, &rejectionReason); err != nil {
             return nil, err
         }
 
-        product, err := buildProduct(idStr, name, userID, category, price, quantity, version)
+        product, err := buildProduct(idStr, name, userID, category, price, quantity, version, description)
         if err != nil {
             return nil, err
         }
@@ -888,7 +890,7 @@ func (r *Repository) SearchProducts(ctx context.Context, query string) ([]*domai
     return products, nil
 }
 
-func buildProduct(idStr, name, userID, category string, price, quantity uint64, version int) (*domain.Product, error) {
+func buildProduct(idStr, name, userID, category string, price, quantity uint64, version int, description string) (*domain.Product, error) {
     id, err := domain.NewProductID(idStr)
     if err != nil {
         return nil, err
@@ -911,12 +913,13 @@ func buildProduct(idStr, name, userID, category string, price, quantity uint64, 
 
     product := domain.NewProduct(id)
     product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductCreated{
-        ID:       id,
-        UserID:   userIDVO,
-        Name:     nameVO,
-        Category: domain.NewProductCategory(category),
-        Price:    domain.NewProductPrice(price),
-        Quantity: domain.NewProductQuantity(quantity),
+        ID:          id,
+        UserID:      userIDVO,
+        Name:        nameVO,
+        Category:    domain.NewProductCategory(category),
+        Price:       domain.NewProductPrice(price),
+        Quantity:    domain.NewProductQuantity(quantity),
+        Description: domain.NewProductDescription(description),
     }))
     product.CleanEventList()
 

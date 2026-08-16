@@ -14,6 +14,7 @@ type Product struct {
     category        ProductCategory
     price           ProductPrice
     quantity        ProductQuantity
+    description     ProductDescription
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -30,7 +31,7 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price ProductPrice, quantity ProductQuantity, requirePriceQuantity bool) error {
+func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price ProductPrice, quantity ProductQuantity, description ProductDescription, requirePriceQuantity bool) error {
     if requirePriceQuantity {
         if price.Value() == 0 {
             return ErrProductPriceRequired
@@ -41,12 +42,13 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
     }
 
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductCreated{
-        ID:       p.id,
-        UserID:   userID,
-        Name:     name,
-        Category: category,
-        Price:    price,
-        Quantity: quantity,
+        ID:          p.id,
+        UserID:      userID,
+        Name:        name,
+        Category:    category,
+        Price:       price,
+        Quantity:    quantity,
+        Description: description,
     }))
 
     if isAutoApprovable(name) {
@@ -172,6 +174,7 @@ func (p *Product) AddAndApplyEvent(event pkgdomain.Event) {
         p.category = pl.Category
         p.price = pl.Price
         p.quantity = pl.Quantity
+        p.description = pl.Description
         p.version = event.Version()
     case ProductUpdated:
         p.name = pl.Name
@@ -242,6 +245,10 @@ func (p *Product) Price() ProductPrice {
 
 func (p *Product) Quantity() ProductQuantity {
     return p.quantity
+}
+
+func (p *Product) Description() ProductDescription {
+    return p.description
 }
 
 func (p *Product) Version() pkgversion.Version {

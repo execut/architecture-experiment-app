@@ -40,7 +40,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
     }
 
     product := domain.NewProduct(productID)
-    if err := product.Create(userID, name, domain.NewProductCategory(params.Category), domain.NewProductPrice(params.Price), domain.NewProductQuantity(params.Quantity), params.RequirePriceQuantity); err != nil {
+    if err := product.Create(userID, name, domain.NewProductCategory(params.Category), domain.NewProductPrice(params.Price), domain.NewProductQuantity(params.Quantity), domain.NewProductDescription(params.Description), params.RequirePriceQuantity); err != nil {
         return s.mapper.Map(err)
     }
 
@@ -73,6 +73,7 @@ func (s *Service) toContractProduct(product *domain.Product) contract.Product {
         Category:        product.Category().Value(),
         Price:           product.Price().Value(),
         Quantity:        product.Quantity().Value(),
+        Description:     product.Description().Value(),
         Status:          contract.ProductStatus(product.Status()),
         ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
         RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),

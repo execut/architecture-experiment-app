@@ -931,6 +931,32 @@ func TestModerationStatistics(t *testing.T) {
     require.GreaterOrEqual(t, stats.TotalRejected, uint64(1))
 }
 
+func TestProductCreateWithDescription(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    desc := "Freshly brewed coffee beans"
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:   productID,
+        UserID:      userID,
+        Name:        "Described",
+        Description: desc,
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, desc, product.Description)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 
