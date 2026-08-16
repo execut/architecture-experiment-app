@@ -887,8 +887,15 @@ func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {
+    where := `name ILIKE $1 AND status <> 'deleted'`
+    if params.SearchIn == "description" {
+        where = `description ILIKE $1 AND status <> 'deleted'`
+    } else if params.SearchIn == "all" {
+        where = `(name ILIKE $1 OR description ILIKE $1) AND status <> 'deleted'`
+    }
+
     rows, err := s.db.Query(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price FROM product WHERE name ILIKE $1`,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price FROM product WHERE `+where,
         "%"+params.Query+"%",
     )
     if err != nil {

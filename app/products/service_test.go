@@ -1249,6 +1249,39 @@ func TestProductLifecycle(t *testing.T) {
         require.Empty(t, products)
     })
 
+    t.Run("search_in_description", func(t *testing.T) {
+        pid := uuid.NewString()
+        otherPid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: otherPid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   pid,
+            UserID:      userID,
+            Name:        "SearchDesc",
+            Description: "This is a unique description",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID:   otherPid,
+            UserID:      userID,
+            Name:        "OtherProduct",
+            Description: "Some other description",
+        })
+        require.NoError(t, err)
+
+        products, err := service.SearchProducts(ctx, contract.SearchProducts{
+            Query:    "unique",
+            SearchIn: "description",
+        })
+        require.NoError(t, err)
+        require.Len(t, products, 1)
+        require.Equal(t, pid, products[0].ID)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
