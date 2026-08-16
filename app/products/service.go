@@ -317,15 +317,20 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 
     var version int
     var name string
+    var status contract.ProductStatus
     err := s.db.QueryRow(ctx,
-        `SELECT version, name FROM product WHERE id = $1`,
+        `SELECT version, name, status FROM product WHERE id = $1`,
         params.ProductID,
-    ).Scan(&version, &name)
+    ).Scan(&version, &name, &status)
     if errors.Is(err, pgx.ErrNoRows) {
         return contract.ErrProductNotFound
     }
     if err != nil {
         return err
+    }
+
+    if status == contract.ProductStatusDeleted {
+        return contract.ErrProductAlreadyDeleted
     }
 
     tx, err := s.db.Begin(ctx)

@@ -396,6 +396,32 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusDeleted, product.Status)
     })
 
+    t.Run("delete_already_deleted", func(t *testing.T) {
+        deletedProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: deletedProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: deletedProductID,
+            UserID:    userID,
+            Name:      "DoubleDelete",
+        })
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: deletedProductID,
+            UserID:    userID,
+        })
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: deletedProductID,
+            UserID:    userID,
+        })
+        require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
