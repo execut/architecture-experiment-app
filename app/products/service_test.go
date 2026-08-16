@@ -107,9 +107,13 @@ func TestProductServiceLifecycle(t *testing.T) {
 
         require.NoError(t, err)
         require.Len(t, history, 4)
+        for i := range history {
+            require.NotEmpty(t, history[i].ID)
+        }
         require.Equal(t, contract.EventProductCreated, history[0].Event)
         require.Equal(t, contract.EventProductRejected, history[3].Event)
         require.Equal(t, "Coffee", history[0].Name)
+        require.Equal(t, "Tea", history[3].Name)
     })
 }
 

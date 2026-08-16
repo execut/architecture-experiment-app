@@ -150,14 +150,20 @@ func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProd
 }
 
 func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHistory) ([]contract.ProductHistoryRow, error) {
-    events, err := s.repository.LoadHistory(ctx, params.ProductID)
+    if _, err := domain.NewProduct(params.ProductID); err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    records, err := s.repository.LoadHistory(ctx, params.ProductID)
     if err != nil {
         return nil, s.mapper.Map(err)
     }
 
-    rows := make([]contract.ProductHistoryRow, 0, len(events))
-    for _, event := range events {
-        rows = append(rows, MapEventToHistoryRow(event))
+    rows := make([]contract.ProductHistoryRow, 0, len(records))
+    for _, record := range records {
+        row := MapEventToHistoryRow(record.Event)
+        row.ID = record.ID
+        rows = append(rows, row)
     }
 
     return rows, nil
@@ -180,12 +186,14 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
         return contract.ProductHistoryRow{
             Event:         contract.EventProductApproved,
             ModeratorID:   payload.ModeratorID,
+            Name:          payload.Name,
             ApproveReason: contract.ProductApproveReasonModerator,
         }
     case domain.EventProductRejected:
         return contract.ProductHistoryRow{
             Event:           contract.EventProductRejected,
             ModeratorID:     payload.ModeratorID,
+            Name:            payload.Name,
             RejectionReason: contract.ProductRejectionReasonModerator,
         }
     case domain.EventProductAutoApproved:

@@ -104,12 +104,12 @@ func (p *Product) UpdateName(name string) error {
 
 // Approve одобряет товар модератором.
 func (p *Product) Approve(moderatorID string) {
-    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{ModeratorID: moderatorID}))
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{ModeratorID: moderatorID, Name: p.name}))
 }
 
 // Reject отклоняет товар модератором.
 func (p *Product) Reject(moderatorID string) {
-    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{ModeratorID: moderatorID}))
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{ModeratorID: moderatorID, Name: p.name}))
 }
 
 func (p *Product) EventList() []events.Event {

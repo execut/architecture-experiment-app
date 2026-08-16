@@ -6,9 +6,15 @@ import (
     events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 )
 
+// HistoryRecord — запись истории: идентификатор события и само событие.
+type HistoryRecord struct {
+    ID    string
+    Event events.Event
+}
+
 // ProductRepository — интерфейс хранилища агрегата Product.
 type ProductRepository interface {
     Save(ctx context.Context, product *Product) error
     Load(ctx context.Context, id string) (*Product, error)
-    LoadHistory(ctx context.Context, id string) ([]events.Event, error)
+    LoadHistory(ctx context.Context, id string) ([]HistoryRecord, error)
 }

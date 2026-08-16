@@ -147,9 +147,9 @@ func eventName(event events.Event) string {
     return ""
 }
 
-func (r *Repository) LoadHistory(ctx context.Context, id string) ([]events.Event, error) {
+func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {
     rows, err := r.pool.Query(ctx, `
-        SELECT event, payload
+        SELECT id, event, payload
         FROM event
         WHERE entry_id = $1
         ORDER BY created_at ASC`, id)
@@ -158,14 +158,14 @@ func (r *Repository) LoadHistory(ctx context.Context, id string) ([]events.Event
     }
     defer rows.Close()
 
-    var result []events.Event
+    var result []domain.HistoryRecord
     var version int64
     for rows.Next() {
         version++
 
-        var eventType string
+        var eventID, eventType string
         var payload []byte
-        if err := rows.Scan(&eventType, &payload); err != nil {
+        if err := rows.Scan(&eventID, &eventType, &payload); err != nil {
             return nil, err
         }
 
@@ -174,7 +174,7 @@ func (r *Repository) LoadHistory(ctx context.Context, id string) ([]events.Event
             return nil, err
         }
 
-        result = append(result, event)
+        result = append(result, domain.HistoryRecord{ID: eventID, Event: event})
     }
     if err := rows.Err(); err != nil {
         return nil, err

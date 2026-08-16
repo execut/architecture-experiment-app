@@ -29,11 +29,13 @@ type EventProductUpdated struct {
 // EventProductApproved — событие одобрения товара модератором.
 type EventProductApproved struct {
     ModeratorID string
+    Name        string
 }
 
 // EventProductRejected — событие отклонения товара модератором.
 type EventProductRejected struct {
     ModeratorID string
+    Name        string
 }
 
 // EventProductAutoApproved — событие автоматического одобрения товара.

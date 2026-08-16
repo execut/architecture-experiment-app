@@ -40,23 +40,25 @@ func TestMapEventToHistoryRow(t *testing.T) {
     t.Run("when_approved_event_then_row", func(t *testing.T) {
         t.Parallel()
 
-        event := events.NewEvent(3, domain.EventProductApproved{ModeratorID: "mod"})
+        event := events.NewEvent(3, domain.EventProductApproved{ModeratorID: "mod", Name: "Tea"})
 
         row := products.MapEventToHistoryRow(event)
 
         require.Equal(t, contract.EventProductApproved, row.Event)
         require.Equal(t, "mod", row.ModeratorID)
+        require.Equal(t, "Tea", row.Name)
         require.Equal(t, contract.ProductApproveReasonModerator, row.ApproveReason)
     })
 
     t.Run("when_rejected_event_then_row", func(t *testing.T) {
         t.Parallel()
 
-        event := events.NewEvent(4, domain.EventProductRejected{ModeratorID: "mod"})
+        event := events.NewEvent(4, domain.EventProductRejected{ModeratorID: "mod", Name: "Tea"})
 
         row := products.MapEventToHistoryRow(event)
 
         require.Equal(t, contract.EventProductRejected, row.Event)
+        require.Equal(t, "Tea", row.Name)
         require.Equal(t, contract.ProductRejectionReasonModerator, row.RejectionReason)
     })
 
