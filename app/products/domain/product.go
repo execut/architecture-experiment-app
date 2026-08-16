@@ -248,23 +248,55 @@ func (p *Product) Version() int {
 
 // ChangeName — изменяет название товара с инкрементом версии (optimistic locking).
 func (p *Product) ChangeName(newName string) error {
-	newName = normalizeName(newName)
-	if newName == p.name {
+	return p.ApplyUpdate(newName, nil, nil, nil, nil)
+}
+
+// ApplyUpdate — применяет расширенное обновление товара (название и опциональные поля).
+func (p *Product) ApplyUpdate(name string, category *string, price *uint64, quantity *uint64, description *string) error {
+	changed := false
+
+	normalizedName := normalizeName(name)
+	if normalizedName != p.name {
+		if err := validateName(normalizedName); err != nil {
+			return err
+		}
+
+		p.name = normalizedName
+		changed = true
+	}
+
+	if category != nil && *category != p.category {
+		p.category = *category
+		changed = true
+	}
+
+	if price != nil && *price != p.price {
+		p.price = *price
+		changed = true
+	}
+
+	if quantity != nil && *quantity != p.quantity {
+		p.quantity = *quantity
+		changed = true
+	}
+
+	if description != nil && *description != p.description {
+		p.description = *description
+		changed = true
+	}
+
+	if !changed {
 		return ErrProductNameNotChanged
 	}
 
-	if err := validateName(newName); err != nil {
-		return err
-	}
-
-	p.name = newName
 	if p.status == statusApproved || p.status == statusRejected {
 		p.status = statusPending
 		p.approveReason = ""
 		p.rejectionReason = ""
 	}
+
 	p.version++
-	p.recordEvent(Event{Type: EventProductUpdated, Name: newName})
+	p.recordEvent(Event{Type: EventProductUpdated, Name: p.name})
 
 	return nil
 }

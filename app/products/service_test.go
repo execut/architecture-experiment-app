@@ -68,10 +68,14 @@ func TestServiceLifecycle(t *testing.T) {
 	})
 
 	t.Run("update_name", func(t *testing.T) {
+		newCategory := "Food"
+		newPrice := uint64(2500)
 		err := application.UpdateProduct(ctx, contract.UpdateProduct{
-			ProductID: productID,
-			UserID:    userID,
-			Name:      "Tea",
+			ProductID:   productID,
+			UserID:      userID,
+			Name:        "Tea",
+			NewCategory: &newCategory,
+			NewPrice:    &newPrice,
 		})
 
 		require.NoError(t, err)
@@ -83,9 +87,9 @@ func TestServiceLifecycle(t *testing.T) {
 			ID:                productID,
 			Name:              "Tea",
 			UserID:            userID,
-			Category:          "Drinks",
+			Category:          "Food",
 			Description:       "Fresh beans",
-			Price:             1500,
+			Price:             2500,
 			Quantity:          10,
 			LowStockThreshold: 5,
 			Status:            contract.ProductStatusPending,

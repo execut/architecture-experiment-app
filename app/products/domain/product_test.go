@@ -412,6 +412,25 @@ func TestChangeName_when_approved_then_returns_to_pending(t *testing.T) {
 	require.Empty(t, product.ApproveReason())
 }
 
+func TestApplyUpdate_when_extended_fields_then_updated(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "Drinks", 1500, 10, 0, "desc", false)
+	require.NoError(t, err)
+
+	category := "Food"
+	price := uint64(2500)
+
+	err = product.ApplyUpdate("Updated", &category, &price, nil, nil)
+
+	require.NoError(t, err)
+	require.Equal(t, "Updated", product.Name())
+	require.Equal(t, "Food", product.Category())
+	require.Equal(t, uint64(2500), product.Price())
+	require.Equal(t, 2, product.Version())
+	require.Equal(t, "product_updated", product.EventList()[1].Type)
+}
+
 func TestChangeName_when_rejected_then_returns_to_pending(t *testing.T) {
 	t.Parallel()
 

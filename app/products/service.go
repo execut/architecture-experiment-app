@@ -52,7 +52,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 		return s.mapper.Map(err)
 	}
 
-	if err := product.ChangeName(params.Name); err != nil {
+	if err := product.ApplyUpdate(params.Name, params.NewCategory, params.NewPrice, params.NewQuantity, params.NewDescription); err != nil {
 		return s.mapper.Map(err)
 	}
 
