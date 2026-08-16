@@ -1555,6 +1555,41 @@ func TestProductLifecycle(t *testing.T) {
         require.Empty(t, product.ApproveReason)
     })
 
+    t.Run("second_reject_reason_too_short", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "RejectAgainShort",
+        })
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   pid,
+            ModeratorID: moderatorID,
+            Reason:      "Первое отклонение с причиной",
+        })
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "RejectAgainShortFixed",
+        })
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   pid,
+            ModeratorID: moderatorID,
+            Reason:      "Второе отклонение коротко",
+        })
+        require.ErrorIs(t, err, contract.ErrSecondRejectReasonTooShort)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
