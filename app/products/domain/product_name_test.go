@@ -28,4 +28,30 @@ func TestProductName(t *testing.T) {
 
         require.ErrorIs(t, err, domain.ErrProductNameRequired)
     })
+
+    t.Run("when_only_spaces_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        _, err := domain.NewProductName("   ")
+
+        require.ErrorIs(t, err, domain.ErrProductNameRequired)
+    })
+
+    t.Run("when_extra_outer_spaces_then_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("  Coffee  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Coffee", name.Value())
+    })
+
+    t.Run("when_extra_inner_spaces_then_normalized", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("  Green   Tea  ")
+
+        require.NoError(t, err)
+        require.Equal(t, "Green Tea", name.Value())
+    })
 }

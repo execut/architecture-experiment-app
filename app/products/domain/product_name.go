@@ -1,15 +1,18 @@
 package domain
 
+import "strings"
+
 type ProductName struct {
     value string
 }
 
 func NewProductName(value string) (ProductName, error) {
-    if value == "" {
+    normalized := strings.Join(strings.Fields(value), " ")
+    if normalized == "" {
         return ProductName{}, ErrProductNameRequired
     }
 
-    return ProductName{value: value}, nil
+    return ProductName{value: normalized}, nil
 }
 
 func (n ProductName) Value() string {
