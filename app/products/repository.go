@@ -142,12 +142,19 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
 	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) ListEvents(ctx context.Context, productID string) ([]domain.Event, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *ProductRepository) ListEvents(ctx context.Context, productID string, eventType string) ([]domain.Event, error) {
+	query := `
 		SELECT id, event, payload
 		FROM event
-		WHERE entry_id = $1
-		ORDER BY created_at`, productID)
+		WHERE entry_id = $1`
+	args := []interface{}{productID}
+	if eventType != "" {
+		args = append(args, eventType)
+		query += fmt.Sprintf(" AND event = $%d", len(args))
+	}
+	query += " ORDER BY created_at"
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

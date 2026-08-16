@@ -830,3 +830,34 @@ func TestSearchProducts_when_case_insensitive_then_matching_returned(t *testing.
 	require.Len(t, products, 1)
 	require.Equal(t, pid, products[0].ID)
 }
+
+func TestProductHistory_when_filter_by_event_type_then_filtered(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, pid)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM event WHERE entry_id = $1`, pid)
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "EventFilter"})
+	require.NoError(t, err)
+
+	err = application.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+	require.NoError(t, err)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: pid, EventType: contract.EventProductCreated})
+	require.NoError(t, err)
+
+	require.Len(t, history, 1)
+	require.Equal(t, contract.EventProductCreated, history[0].Event)
+}
