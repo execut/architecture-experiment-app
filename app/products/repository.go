@@ -234,6 +234,54 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
     return products, nil
 }
 
+func (r *Repository) ListByStatus(ctx context.Context, status domain.ProductStatus) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, version
+        FROM product
+        WHERE status = $1
+        ORDER BY created_at ASC`, string(status))
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]*domain.Product, 0)
+    for rows.Next() {
+        var id, name, userID string
+        var version int64
+        if err := rows.Scan(&id, &name, &userID, &version); err != nil {
+            return nil, err
+        }
+
+        product, err := domain.NewProduct(id)
+        if err != nil {
+            return nil, err
+        }
+
+        product.AddAndApplyEvent(events.NewEvent(version, domain.EventProductCreated{
+            UserID: userID,
+            Name:   name,
+        }))
+        switch status {
+        case domain.ProductStatusApproved:
+            product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductApproved{Name: name}))
+        case domain.ProductStatusRejected:
+            product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductRejected{Name: name}))
+        case domain.ProductStatusDeleted:
+            product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductDeleted{}))
+        }
+        product.CleanEventList()
+        product.MarkExists()
+
+        products = append(products, product)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
 func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, event, payload

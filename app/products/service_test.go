@@ -172,9 +172,7 @@ func TestProductStubMethodsSmoke(t *testing.T) {
         ProductID: productID, ModeratorID: userID,
     }))
 
-    _, err := application.ListProducts(ctx, contract.ListProducts{})
-    require.NoError(t, err)
-    _, err = application.SearchProducts(ctx, contract.SearchProducts{Query: "x"})
+    _, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "x"})
     require.NoError(t, err)
     _, err = application.ModerationStatistics(ctx, contract.ModerationStatistics{})
     require.NoError(t, err)
@@ -244,4 +242,42 @@ func TestProductRejectedProducts(t *testing.T) {
     require.NoError(t, err)
     require.Contains(t, products, contract.Product{ID: rejectedID, Name: "Coffee", UserID: userID, Status: contract.ProductStatusRejected, RejectionReason: contract.ProductRejectionReasonModerator})
     require.NotContains(t, products, contract.Product{ID: approvedID, Name: "Tea", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+}
+
+// TestProductListProducts — интеграционный тест фильтрации товаров по статусу.
+func TestProductListProducts(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pendingID := uuid.NewString()
+    approvedID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProducts(t, ctx, databaseURL, []string{pendingID, approvedID})
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pendingID, UserID: userID, Name: "Coffee"})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: approvedID, UserID: userID, Name: "Tea"})
+    require.NoError(t, err)
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{ProductID: approvedID, ModeratorID: uuid.NewString()})
+    require.NoError(t, err)
+
+    pending, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+
+    require.NoError(t, err)
+    require.Contains(t, pending, contract.Product{ID: pendingID, Name: "Coffee", UserID: userID, Status: contract.ProductStatusPending})
+    require.NotContains(t, pending, contract.Product{ID: approvedID, Name: "Tea", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+
+    approved, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+
+    require.NoError(t, err)
+    require.Contains(t, approved, contract.Product{ID: approvedID, Name: "Tea", UserID: userID, Status: contract.ProductStatusApproved, ApproveReason: contract.ProductApproveReasonModerator})
+    require.NotContains(t, approved, contract.Product{ID: pendingID, Name: "Coffee", UserID: userID, Status: contract.ProductStatusPending})
 }
