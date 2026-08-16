@@ -39,6 +39,7 @@ type EventProductApproved struct {
 type EventProductRejected struct {
     ModeratorID string
     Name        string
+    Reason      string
 }
 
 // EventProductAutoApproved — событие автоматического одобрения товара.

@@ -137,12 +137,17 @@ func (p *Product) Approve(moderatorID, reason string) error {
 }
 
 // Reject отклоняет товар модератором. Повторное отклонение уже отклонённого товара запрещено.
-func (p *Product) Reject(moderatorID string) error {
+// Если причина не указана, используется значение по умолчанию "Moderator".
+func (p *Product) Reject(moderatorID, reason string) error {
     if p.status == ProductStatusRejected {
         return ErrProductAlreadyRejected
     }
 
-    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{ModeratorID: moderatorID, Name: p.name}))
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{
+        ModeratorID: moderatorID,
+        Name:        p.name,
+        Reason:      reason,
+    }))
 
     return nil
 }
@@ -187,7 +192,11 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         }
     case EventProductRejected:
         p.status = ProductStatusRejected
-        p.rejectionReason = ProductRejectionReasonModerator
+        if payload.Reason == "" {
+            p.rejectionReason = ProductRejectionReasonModerator
+        } else {
+            p.rejectionReason = ProductRejectionReason(payload.Reason)
+        }
     case EventProductAutoApproved:
         p.status = ProductStatusApproved
         p.approveReason = ProductApproveReasonAuto

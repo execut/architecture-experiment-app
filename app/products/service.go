@@ -94,7 +94,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return s.mapper.Map(err)
     }
 
-    if err := product.Reject(params.ModeratorID); err != nil {
+    if err := product.Reject(params.ModeratorID, params.Reason); err != nil {
         return s.mapper.Map(err)
     }
 
@@ -256,11 +256,15 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
             ApproveReason: reason,
         }
     case domain.EventProductRejected:
+        reason := contract.ProductRejectionReasonModerator
+        if payload.Reason != "" {
+            reason = contract.ProductRejectionReason(payload.Reason)
+        }
         return contract.ProductHistoryRow{
             Event:           contract.EventProductRejected,
             ModeratorID:     payload.ModeratorID,
             Name:            payload.Name,
-            RejectionReason: contract.ProductRejectionReasonModerator,
+            RejectionReason: reason,
         }
     case domain.EventProductAutoApproved:
         return contract.ProductHistoryRow{
