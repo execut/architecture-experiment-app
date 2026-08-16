@@ -692,6 +692,7 @@ func TestSearchProductsByName(t *testing.T) {
 
     productID := uuid.NewString()
     userID := uuid.NewString()
+    uniqueName := "exclusivezz" + uuid.NewString()
 
     t.Cleanup(func() {
         cleanupProduct(t, ctx, productID)
@@ -700,16 +701,16 @@ func TestSearchProductsByName(t *testing.T) {
     err := application.CreateProduct(ctx, contract.CreateProduct{
         ProductID: productID,
         UserID:    userID,
-        Name:      "UniqueSearchName",
+        Name:      uniqueName,
     })
     require.NoError(t, err)
 
-    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "UniqueSearch"})
+    products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "exclusivezz"})
     require.NoError(t, err)
 
     require.Contains(t, products, contract.Product{
         ID:     productID,
-        Name:   "UniqueSearchName",
+        Name:   uniqueName,
         UserID: userID,
         Status: contract.ProductStatusPending,
     })
@@ -1100,6 +1101,7 @@ func TestSearchProductsInDescription(t *testing.T) {
     productID := uuid.NewString()
     otherID := uuid.NewString()
     userID := uuid.NewString()
+    uniqueDesc := "exclusivezz" + uuid.NewString()
 
     t.Cleanup(func() {
         for _, id := range []string{productID, otherID} {
@@ -1110,26 +1112,59 @@ func TestSearchProductsInDescription(t *testing.T) {
     err := application.CreateProduct(ctx, contract.CreateProduct{
         ProductID:   productID,
         UserID:      userID,
-        Name:        "SearchDesc",
-        Description: "zzz exclusive search term zzz",
+        Name:        "excl",
+        Description: uniqueDesc,
     })
     require.NoError(t, err)
 
     err = application.CreateProduct(ctx, contract.CreateProduct{
         ProductID:   otherID,
         UserID:      userID,
-        Name:        "OtherProduct",
-        Description: "some different content",
+        Name:        "excl2",
+        Description: "different content",
     })
     require.NoError(t, err)
 
     products, err := application.SearchProducts(ctx, contract.SearchProducts{
-        Query:    "exclusive",
+        Query:    "exclusivezz",
         SearchIn: "description",
     })
     require.NoError(t, err)
     require.Len(t, products, 1)
     require.Equal(t, productID, products[0].ID)
+}
+
+func TestProductHistoryFilterByEventType(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "EventFilter",
+    })
+    require.NoError(t, err)
+
+    err = application.DeleteProduct(ctx, contract.DeleteProduct{
+        ProductID: productID,
+        UserID:    userID,
+    })
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: productID,
+        EventType: contract.EventProductCreated,
+    })
+    require.NoError(t, err)
+    require.Len(t, history, 1)
+    require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
 
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
