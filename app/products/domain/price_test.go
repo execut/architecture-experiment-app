@@ -25,7 +25,7 @@ func TestProductPriceExceeded(t *testing.T) {
 
         product := domain.NewProduct(id)
 
-        err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(10_000_001), domain.NewProductQuantity(1), domain.NewProductDescription(""), false)
+        err = product.Create(userID, name, domain.NewProductCategory(""), domain.NewProductPrice(10_000_001), domain.NewProductQuantity(1), domain.NewProductDescription(""), false, "")
 
         require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
     })

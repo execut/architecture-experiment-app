@@ -17,13 +17,14 @@ const (
 )
 
 type ProductCreated struct {
-    ID          ProductID
-    UserID      UserID
-    Name        ProductName
-    Category    ProductCategory
-    Price       ProductPrice
-    Quantity    ProductQuantity
-    Description ProductDescription
+    ID             ProductID
+    UserID         UserID
+    Name           ProductName
+    Category       ProductCategory
+    Price          ProductPrice
+    Quantity       ProductQuantity
+    Description    ProductDescription
+    IdempotencyKey string
 }
 
 type ProductUpdated struct {

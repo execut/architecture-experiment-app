@@ -33,7 +33,7 @@ func NewProduct(id ProductID) *Product {
     }
 }
 
-func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price ProductPrice, quantity ProductQuantity, description ProductDescription, requirePriceQuantity bool) error {
+func (p *Product) Create(userID UserID, name ProductName, category ProductCategory, price ProductPrice, quantity ProductQuantity, description ProductDescription, requirePriceQuantity bool, idempotencyKey string) error {
     if requirePriceQuantity {
         if price.Value() == 0 {
             return ErrProductPriceRequired
@@ -47,13 +47,14 @@ func (p *Product) Create(userID UserID, name ProductName, category ProductCatego
     }
 
     p.AddAndApplyEvent(pkgdomain.NewEvent(p.version.Next(), ProductCreated{
-        ID:          p.id,
-        UserID:      userID,
-        Name:        name,
-        Category:    category,
-        Price:       price,
-        Quantity:    quantity,
-        Description: description,
+        ID:             p.id,
+        UserID:         userID,
+        Name:           name,
+        Category:       category,
+        Price:          price,
+        Quantity:       quantity,
+        Description:    description,
+        IdempotencyKey: idempotencyKey,
     }))
 
     if isAutoApprovable(name) {

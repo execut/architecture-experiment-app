@@ -452,11 +452,15 @@ func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreate
     defer func() { _ = tx.Rollback(ctx) }()
 
     if _, err := tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, category, price, quantity, description, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        event.ID.Value(), event.Name.Value(), event.UserID.Value(), event.Category.Value(), event.Price.Value(), event.Quantity.Value(), event.Description.Value(), version,
+        INSERT INTO product (id, name, user_id, category, price, quantity, description, idempotency_key, version)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9)`,
+        event.ID.Value(), event.Name.Value(), event.UserID.Value(), event.Category.Value(), event.Price.Value(), event.Quantity.Value(), event.Description.Value(), event.IdempotencyKey, version,
     ); err != nil {
         if isAlreadyExists(err) {
+            if event.IdempotencyKey != "" {
+                return nil
+            }
+
             return domain.ErrProductAlreadyExists
         }
 
@@ -525,6 +529,7 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
         Price:       domain.NewProductPrice(price),
         Quantity:    domain.NewProductQuantity(quantity),
         Description: domain.NewProductDescription(description),
+        IdempotencyKey: "",
     }))
     if domain.ProductStatus(status) == domain.ProductStatusApproved {
         product.AddAndApplyEvent(pkgdomain.NewEvent(versionVO, domain.ProductApproved{
@@ -976,6 +981,7 @@ func buildProduct(idStr, name, userID, category string, price, quantity uint64, 
         Price:       domain.NewProductPrice(price),
         Quantity:    domain.NewProductQuantity(quantity),
         Description: domain.NewProductDescription(description),
+        IdempotencyKey: "",
     }))
     product.CleanEventList()
 
@@ -1067,6 +1073,15 @@ func isAlreadyExists(err error) bool {
     var pgErr *pgconn.PgError
     if errors.As(err, &pgErr) {
         return pgErr.Code == "23505"
+    }
+
+    return false
+}
+
+func isIdempotencyConflict(err error) bool {
+    var pgErr *pgconn.PgError
+    if errors.As(err, &pgErr) {
+        return pgErr.ConstraintName == "product_idempotency_key_idx"
     }
 
     return false
