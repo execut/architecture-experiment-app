@@ -238,6 +238,10 @@ func (s *Service) UpdateProductPrice(ctx context.Context, params contract.Update
         return contract.ErrInvalidUserID
     }
 
+    if params.Price > 10_000_000 {
+        return contract.ErrProductPriceExceeded
+    }
+
     var version int
     var name string
     var status contract.ProductStatus

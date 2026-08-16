@@ -1113,6 +1113,27 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, uint64(2500), product.Price)
     })
 
+    t.Run("price_exceeds_max", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "PriceCap",
+        })
+        require.NoError(t, err)
+
+        err = service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: pid,
+            UserID:    userID,
+            Price:     10_000_001,
+        })
+        require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
