@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 )
@@ -20,6 +21,8 @@ var (
 	ErrProductAlreadyDeleted  = errors.New("product already deleted")
 	ErrProductPriceRequired   = errors.New("product price is required")
 	ErrProductQuantityRequired = errors.New("product quantity is required")
+	ErrProductNameTooLong      = errors.New("product name too long")
+	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
 )
 
 const (
@@ -68,6 +71,10 @@ func NewProduct(id string, userID string, name string, category string, price ui
 	name = normalizeName(name)
 	if name == "" {
 		return nil, ErrProductNameRequired
+	}
+
+	if err := validateName(name); err != nil {
+		return nil, err
 	}
 
 	if requirePriceQuantity {
@@ -240,6 +247,10 @@ func (p *Product) ChangeName(newName string) error {
 		return ErrProductNameNotChanged
 	}
 
+	if err := validateName(newName); err != nil {
+		return err
+	}
+
 	p.name = newName
 	if p.status == statusApproved || p.status == statusRejected {
 		p.status = statusPending
@@ -340,4 +351,21 @@ func validateID(id string) error {
 // normalizeName — убирает лишние пробелы в названии: обрезает по краям и схлопывает внутренние.
 func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
+}
+
+// validateName — проверяет длину и допустимые символы названия.
+func validateName(name string) error {
+	if len([]rune(name)) > 200 {
+		return ErrProductNameTooLong
+	}
+
+	for _, r := range name {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == ' ' || r == '-' || r == '_' || r == '.' || r == '\'' {
+			continue
+		}
+
+		return ErrProductNameInvalidChars
+	}
+
+	return nil
 }

@@ -152,6 +152,37 @@ func TestNewProduct_when_require_price_and_valid_then_created(t *testing.T) {
 	require.Equal(t, uint64(50), product.Quantity())
 }
 
+func TestNewProduct_when_name_too_long_then_error(t *testing.T) {
+	t.Parallel()
+
+	longName := "A" + string(make([]byte, 200))
+
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), longName, "", 0, 0, 0, false)
+
+	require.ErrorIs(t, err, domain.ErrProductNameTooLong)
+}
+
+func TestNewProduct_when_name_has_invalid_chars_then_error(t *testing.T) {
+	t.Parallel()
+
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coff@ee", "", 0, 0, 0, false)
+
+	require.ErrorIs(t, err, domain.ErrProductNameInvalidChars)
+}
+
+func TestChangeName_when_name_too_long_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, false)
+	require.NoError(t, err)
+
+	longName := "A" + string(make([]byte, 200))
+
+	err = product.ChangeName(longName)
+
+	require.ErrorIs(t, err, domain.ErrProductNameTooLong)
+}
+
 func TestNewProduct_when_whitespace_name_then_error(t *testing.T) {
 	t.Parallel()
 
