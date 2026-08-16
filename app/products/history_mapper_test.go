@@ -93,4 +93,15 @@ func TestMapEventToHistoryRow(t *testing.T) {
 
         require.Equal(t, contract.EventProductRestored, row.Event)
     })
+
+    t.Run("when_price_changed_event_then_row", func(t *testing.T) {
+        t.Parallel()
+
+        event := events.NewEvent(8, domain.EventProductPriceChanged{Price: 2500})
+
+        row := products.MapEventToHistoryRow(event)
+
+        require.Equal(t, contract.EventProductPriceChanged, row.Event)
+        require.Equal(t, uint64(2500), row.Price)
+    })
 }

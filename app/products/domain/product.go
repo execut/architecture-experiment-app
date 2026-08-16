@@ -121,6 +121,11 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
+// UpdatePrice обновляет цену товара.
+func (p *Product) UpdatePrice(price uint64) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductPriceChanged{Price: price}))
+}
+
 // normalizeName убирает лишние пробелы: обрезает по краям и схлопывает внутренние.
 func normalizeName(name string) string {
     return strings.Join(strings.Fields(name), " ")
@@ -192,6 +197,8 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.status = ProductStatusPending
         p.approveReason = ""
         p.rejectionReason = ""
+    case EventProductPriceChanged:
+        p.price = payload.Price
     case EventProductApproved:
         p.status = ProductStatusApproved
         if payload.Reason == "" {

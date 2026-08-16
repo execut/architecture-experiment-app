@@ -119,6 +119,20 @@ func TestEventFromStored(t *testing.T) {
         require.Equal(t, "user", restored.UserID)
     })
 
+    t.Run("when_price_changed_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductPriceChanged{Price: 2500})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductPriceChanged, 8, payload)
+
+        require.NoError(t, err)
+        priceChanged, ok := event.Payload().(domain.EventProductPriceChanged)
+        require.True(t, ok)
+        require.Equal(t, uint64(2500), priceChanged.Price)
+    })
+
     t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
         t.Parallel()
 

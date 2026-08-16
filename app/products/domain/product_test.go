@@ -119,6 +119,21 @@ func TestProductCreate(t *testing.T) {
     })
 }
 
+func TestProductUpdatePrice(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", 100, 0)
+    require.NoError(t, err)
+
+    product.UpdatePrice(2500)
+
+    require.Equal(t, uint64(2500), product.Price())
+    require.Len(t, product.EventList(), 2)
+}
+
 func TestProductUpdateName(t *testing.T) {
     t.Parallel()
 

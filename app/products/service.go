@@ -64,6 +64,17 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 }
 
 func (s *Service) UpdateProductPrice(ctx context.Context, params contract.UpdateProductPrice) error {
+    product, err := s.repository.Load(ctx, params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.UpdatePrice(params.Price)
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 
@@ -282,6 +293,11 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
     case domain.EventProductRestored:
         return contract.ProductHistoryRow{
             Event: contract.EventProductRestored,
+        }
+    case domain.EventProductPriceChanged:
+        return contract.ProductHistoryRow{
+            Event: contract.EventProductPriceChanged,
+            Price: payload.Price,
         }
     }
 
