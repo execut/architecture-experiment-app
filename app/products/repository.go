@@ -239,7 +239,7 @@ func (r *productRepository) ListByStatus(ctx context.Context, status contract.Pr
     return scanProducts(rows)
 }
 
-func (r *productRepository) List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64) ([]Product, error) {
+func (r *productRepository) List(ctx context.Context, status contract.ProductStatus, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string) ([]Product, error) {
     query := `
         SELECT id, name, user_id, status, approve_reason, rejection_reason,
                category, price, quantity, low_stock_threshold, description, version
@@ -277,8 +277,17 @@ func (r *productRepository) List(ctx context.Context, status contract.ProductSta
         WHERE ` + strings.Join(conditions, " AND ")
     }
 
-    query += `
-        ORDER BY created_at`
+    orderColumn := "created_at"
+    if sortBy == "price" {
+        orderColumn = "price"
+    }
+    direction := "ASC"
+    if strings.ToLower(sortOrder) == "desc" {
+        direction = "DESC"
+    }
+
+    query += fmt.Sprintf(`
+        ORDER BY %s %s`, orderColumn, direction)
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {
