@@ -12,6 +12,8 @@ import (
 const (
     autoApproveNameCat = "Кот"
     autoApproveNameDog = "Собака"
+
+    maxNameLength = 200
 )
 
 var (
@@ -27,6 +29,7 @@ var (
     ErrProductAlreadyDeleted  = errors.New("product already deleted")
     ErrProductPriceRequired   = errors.New("product price is required")
     ErrProductQuantityRequired = errors.New("product quantity is required")
+    ErrProductNameTooLong     = errors.New("product name too long")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -94,6 +97,10 @@ func (p *Product) Create(userID, name, category string, price, quantity, lowStoc
         return ErrProductNameRequired
     }
 
+    if len(name) > maxNameLength {
+        return ErrProductNameTooLong
+    }
+
     if requirePriceQuantity && price == 0 {
         return ErrProductPriceRequired
     }
@@ -123,6 +130,10 @@ func (p *Product) UpdateName(name string) error {
 
     if name == "" {
         return ErrProductNameRequired
+    }
+
+    if len(name) > maxNameLength {
+        return ErrProductNameTooLong
     }
 
     if name == p.name {

@@ -112,6 +112,14 @@ func TestMapper(t *testing.T) {
         require.ErrorIs(t, mapped, contract.ErrProductQuantityRequired)
     })
 
+    t.Run("when_product_name_too_long_then_mapped", func(t *testing.T) {
+        t.Parallel()
+
+        mapped := mapper.Map(domain.ErrProductNameTooLong)
+
+        require.ErrorIs(t, mapped, contract.ErrProductNameTooLong)
+    })
+
     t.Run("when_unknown_error_then_returned_as_is", func(t *testing.T) {
         t.Parallel()
 
