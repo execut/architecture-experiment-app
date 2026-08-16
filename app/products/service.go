@@ -528,7 +528,7 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
         return contract.ErrProductAlreadyChanged
     }
 
-    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductDeleted, productEventPayload{Name: name}, time.Now()); err != nil {
+    if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductDeleted, productEventPayload{Name: name, Reason: params.Reason}, time.Now()); err != nil {
         return err
     }
 

@@ -1394,6 +1394,37 @@ func TestProductLifecycle(t *testing.T) {
         require.Error(t, err)
     })
 
+    t.Run("delete_with_reason", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "DeleteReason",
+        })
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(ctx, contract.DeleteProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Reason:    "No longer needed",
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusDeleted, product.Status)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: pid})
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductDeleted, history[1].Event)
+        require.Equal(t, "No longer needed", history[1].Reason)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
