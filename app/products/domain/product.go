@@ -56,7 +56,7 @@ func NewProduct(id string, userID string, name string) (*Product, error) {
 		return nil, ErrInvalidUserID
 	}
 
-	name = strings.TrimSpace(name)
+	name = normalizeName(name)
 	if name == "" {
 		return nil, ErrProductNameRequired
 	}
@@ -128,7 +128,7 @@ func (p *Product) Version() int {
 
 // ChangeName — изменяет название товара с инкрементом версии (optimistic locking).
 func (p *Product) ChangeName(newName string) error {
-	newName = strings.TrimSpace(newName)
+	newName = normalizeName(newName)
 	if newName == p.name {
 		return ErrProductNameNotChanged
 	}
@@ -216,4 +216,9 @@ func validateID(id string) error {
 	_, err := uuid.Parse(id)
 
 	return err
+}
+
+// normalizeName — убирает лишние пробелы в названии: обрезает по краям и схлопывает внутренние.
+func normalizeName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
 }

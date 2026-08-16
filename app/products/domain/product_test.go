@@ -98,6 +98,27 @@ func TestNewProduct_when_whitespace_name_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrProductNameRequired)
 }
 
+func TestNewProduct_when_name_has_extra_spaces_then_normalized(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "  Coffee  ")
+
+	require.NoError(t, err)
+	require.Equal(t, "Coffee", product.Name())
+}
+
+func TestChangeName_when_name_has_extra_spaces_then_normalized(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee")
+	require.NoError(t, err)
+
+	err = product.ChangeName("  Green   Tea  ")
+
+	require.NoError(t, err)
+	require.Equal(t, "Green Tea", product.Name())
+}
+
 func TestNewExistingProduct_when_valid_data_then_product_restored(t *testing.T) {
 	t.Parallel()
 
