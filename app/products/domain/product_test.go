@@ -376,6 +376,22 @@ func TestProductRejectCustomReason(t *testing.T) {
     require.Equal(t, domain.ProductRejectionReason("Wrong category"), product.RejectionReason())
 }
 
+func TestProductRejectShortReason(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", "", 0, 0, 0, false)
+    require.NoError(t, err)
+
+    err = product.Reject(uuid.NewString(), "Short")
+
+    require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
+    require.Equal(t, domain.ProductStatusPending, product.Status())
+    require.Len(t, product.EventList(), 1)
+}
+
 func TestProductRejectAgain(t *testing.T) {
     t.Parallel()
 

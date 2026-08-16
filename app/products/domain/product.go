@@ -15,6 +15,8 @@ const (
 
     maxNameLength = 200
     maxPrice      = 10_000_000
+
+    minRejectReasonLength = 10
 )
 
 var (
@@ -33,6 +35,7 @@ var (
     ErrProductNameTooLong     = errors.New("product name too long")
     ErrProductPriceExceeded   = errors.New("product price exceeds maximum")
     ErrSelfModeration         = errors.New("cannot moderate own product")
+    ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -211,6 +214,10 @@ func (p *Product) Approve(moderatorID, reason string) error {
 func (p *Product) Reject(moderatorID, reason string) error {
     if p.status == ProductStatusRejected {
         return ErrProductAlreadyRejected
+    }
+
+    if reason != "" && len(reason) < minRejectReasonLength {
+        return ErrRejectReasonTooShort
     }
 
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{
