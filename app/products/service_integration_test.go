@@ -34,6 +34,7 @@ func TestProductLifecycle(t *testing.T) {
             Price:             testPrice,
             Quantity:          testQuantity,
             LowStockThreshold: testLowStockThreshold,
+            Description:       testDescription,
         })
 
         require.NoError(t, err)
@@ -61,6 +62,7 @@ func TestProductLifecycle(t *testing.T) {
             Price:             testPrice,
             Quantity:          testQuantity,
             LowStockThreshold: testLowStockThreshold,
+            Description:       testDescription,
         }, product)
     })
 
@@ -85,6 +87,7 @@ func TestProductLifecycle(t *testing.T) {
             Price:             testPrice,
             Quantity:          testQuantity,
             LowStockThreshold: testLowStockThreshold,
+            Description:       testDescription,
         }, product)
     })
 

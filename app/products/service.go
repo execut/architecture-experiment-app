@@ -276,7 +276,8 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         Price:         params.Price,
         Quantity:      params.Quantity,
         LowStockThreshold: params.LowStockThreshold,
-        Version:       1,
+        Description:      params.Description,
+        Version:          1,
     }, events)
     if err != nil {
         return err
