@@ -550,6 +550,34 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductApproveReason(customReason), product.ApproveReason)
     })
 
+    t.Run("reject_with_custom_reason", func(t *testing.T) {
+        customRejectID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: customRejectID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: customRejectID,
+            UserID:    userID,
+            Name:      "CustomReject",
+        })
+        require.NoError(t, err)
+
+        customReason := "Wrong category"
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   customRejectID,
+            ModeratorID: moderatorID,
+            Reason:      customReason,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: customRejectID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReason(customReason), product.RejectionReason)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

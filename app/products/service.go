@@ -278,6 +278,11 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
         return contract.ErrProductAlreadyRejected
     }
 
+    rejectionReason := string(contract.ProductRejectionReasonModerator)
+    if params.Reason != "" {
+        rejectionReason = params.Reason
+    }
+
     tx, err := s.db.Begin(ctx)
     if err != nil {
         return err
@@ -286,7 +291,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     tag, err := tx.Exec(ctx,
         `UPDATE product SET status = $1, rejection_reason = $2, version = version + 1 WHERE id = $3 AND version = $4`,
-        contract.ProductStatusRejected, contract.ProductRejectionReasonModerator, params.ProductID, version,
+        contract.ProductStatusRejected, rejectionReason, params.ProductID, version,
     )
     if err != nil {
         return err
@@ -298,7 +303,7 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
     payload := productEventPayload{
         Name:            name,
         ModeratorID:     params.ModeratorID,
-        RejectionReason: string(contract.ProductRejectionReasonModerator),
+        RejectionReason: rejectionReason,
     }
     if err := s.writeEvent(ctx, tx, params.ProductID, contract.EventProductRejected, payload, time.Now()); err != nil {
         return err
