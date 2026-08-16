@@ -254,7 +254,7 @@ func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error
     return products, nil
 }
 
-func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64) ([]*domain.Product, error) {
+func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*domain.Product, error) {
     query := `
         SELECT id, name, user_id, category, price, quantity, low_stock_threshold, status, version
         FROM product
@@ -277,7 +277,17 @@ func (r *Repository) ListFiltered(ctx context.Context, status domain.ProductStat
         args = append(args, priceTo)
         query += fmt.Sprintf(" AND price <= $%d", len(args))
     }
-    query += " ORDER BY created_at ASC"
+
+    if sortBy == "price" {
+        query += " ORDER BY price"
+    } else {
+        query += " ORDER BY created_at"
+    }
+    if sortOrder == "desc" {
+        query += " DESC"
+    } else {
+        query += " ASC"
+    }
 
     rows, err := r.pool.Query(ctx, query, args...)
     if err != nil {

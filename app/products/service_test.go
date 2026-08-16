@@ -413,3 +413,33 @@ func TestProductListProductsPrice(t *testing.T) {
     require.NotContains(t, products, contract.Product{ID: cheapID, Name: "Cheap", UserID: userID, Status: contract.ProductStatusPending, Price: 500})
     require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
 }
+
+// TestProductListProductsSortByPrice — интеграционный тест сортировки по цене.
+func TestProductListProductsSortByPrice(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    lowID := uuid.NewString()
+    highID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProducts(t, ctx, databaseURL, []string{lowID, highID})
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: lowID, UserID: userID, Name: "LowPrice", Price: 100})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: highID, UserID: userID, Name: "HighPrice", Price: 9999})
+    require.NoError(t, err)
+
+    productsAsc, err := application.ListProducts(ctx, contract.ListProducts{SortBy: "price", SortOrder: "asc"})
+
+    require.NoError(t, err)
+    require.Contains(t, productsAsc, contract.Product{ID: lowID, Name: "LowPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 100})
+    require.Contains(t, productsAsc, contract.Product{ID: highID, Name: "HighPrice", UserID: userID, Status: contract.ProductStatusPending, Price: 9999})
+}
