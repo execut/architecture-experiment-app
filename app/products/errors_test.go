@@ -1,0 +1,32 @@
+package products_test
+
+import (
+	"errors"
+	"testing"
+
+	"architecture-bricks/app/products"
+	"architecture-bricks/app/products/domain"
+	"architecture-bricks/contract"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestMapper_Map_when_domain_errors_then_contract_errors(t *testing.T) {
+	t.Parallel()
+
+	mapper := products.NewMapper()
+
+	require.Equal(t, contract.ErrInvalidProductID, mapper.Map(domain.ErrInvalidProductID))
+	require.Equal(t, contract.ErrInvalidUserID, mapper.Map(domain.ErrInvalidUserID))
+	require.Equal(t, contract.ErrProductNameRequired, mapper.Map(domain.ErrProductNameRequired))
+	require.Equal(t, contract.ErrProductAlreadyExists, mapper.Map(domain.ErrProductAlreadyExists))
+}
+
+func TestMapper_Map_when_unknown_error_then_same_error(t *testing.T) {
+	t.Parallel()
+
+	mapper := products.NewMapper()
+	someErr := errors.New("some error")
+
+	require.Equal(t, someErr, mapper.Map(someErr))
+}

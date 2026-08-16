@@ -1,0 +1,61 @@
+package domain_test
+
+import (
+	"testing"
+
+	"architecture-bricks/app/products/domain"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+// TestProductLifecycle — обязательный unit-live-тест жизненного цикла агрегата.
+func TestProductLifecycle(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.NewString()
+	userID := uuid.NewString()
+
+	// действие: создание товара с uuid и названием
+	product, err := domain.NewProduct(id, userID, "Coffee")
+
+	// проверка
+	require.NoError(t, err)
+	require.Equal(t, id, product.ID())
+	require.Equal(t, userID, product.UserID())
+	require.Equal(t, "Coffee", product.Name())
+	require.Equal(t, "pending", product.Status())
+	require.Equal(t, 1, product.Version())
+}
+
+func TestNewProduct_when_invalid_id_then_error(t *testing.T) {
+	t.Parallel()
+
+	_, err := domain.NewProduct("not-a-uuid", uuid.NewString(), "Coffee")
+
+	require.ErrorIs(t, err, domain.ErrInvalidProductID)
+}
+
+func TestNewProduct_when_invalid_user_id_then_error(t *testing.T) {
+	t.Parallel()
+
+	_, err := domain.NewProduct(uuid.NewString(), "not-a-uuid", "Coffee")
+
+	require.ErrorIs(t, err, domain.ErrInvalidUserID)
+}
+
+func TestNewProduct_when_empty_name_then_error(t *testing.T) {
+	t.Parallel()
+
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "")
+
+	require.ErrorIs(t, err, domain.ErrProductNameRequired)
+}
+
+func TestNewProduct_when_whitespace_name_then_error(t *testing.T) {
+	t.Parallel()
+
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "   ")
+
+	require.ErrorIs(t, err, domain.ErrProductNameRequired)
+}
