@@ -171,7 +171,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 		return s.mapper.Map(err)
 	}
 
-	if err := product.Block(params.ModeratorID); err != nil {
+	if err := product.Block(params.ModeratorID, params.Reason); err != nil {
 		return s.mapper.Map(err)
 	}
 

@@ -184,6 +184,7 @@ func TestServiceLifecycle(t *testing.T) {
 		err := application.BlockProduct(ctx, contract.BlockProduct{
 			ProductID:   productID,
 			ModeratorID: uuid.NewString(),
+			Reason:      "Violates policy",
 		})
 
 		require.NoError(t, err)

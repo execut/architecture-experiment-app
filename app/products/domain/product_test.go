@@ -351,13 +351,14 @@ func TestBlock_then_status_blocked(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
 	require.NoError(t, err)
 
-	err = product.Block(uuid.NewString())
+	err = product.Block(uuid.NewString(), "Violates policy")
 
 	require.NoError(t, err)
 	require.Equal(t, "blocked", product.Status())
 	require.Equal(t, 2, product.Version())
 	require.Len(t, product.EventList(), 2)
 	require.Equal(t, "product_blocked", product.EventList()[1].Type)
+	require.Equal(t, "Violates policy", product.EventList()[1].Reason)
 }
 
 func TestBlock_when_invalid_moderator_id_then_error(t *testing.T) {
@@ -366,7 +367,7 @@ func TestBlock_when_invalid_moderator_id_then_error(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
 	require.NoError(t, err)
 
-	err = product.Block("not-a-uuid")
+	err = product.Block("not-a-uuid", "")
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
@@ -376,7 +377,7 @@ func TestUnblock_then_status_pending(t *testing.T) {
 
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
 	require.NoError(t, err)
-	require.NoError(t, product.Block(uuid.NewString()))
+	require.NoError(t, product.Block(uuid.NewString(), ""))
 
 	err = product.Unblock(uuid.NewString())
 

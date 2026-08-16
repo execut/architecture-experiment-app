@@ -240,15 +240,15 @@ func (p *Product) ChangeQuantity(newQuantity uint64) error {
 	return nil
 }
 
-// Block — блокирует товар модератором.
-func (p *Product) Block(moderatorID string) error {
+// Block — блокирует товар модератором с указанием причины.
+func (p *Product) Block(moderatorID string, reason string) error {
 	if err := validateID(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}
 
 	p.status = statusBlocked
 	p.version++
-	p.recordEvent(Event{Type: EventProductBlocked, Name: p.name})
+	p.recordEvent(Event{Type: EventProductBlocked, Name: p.name, Reason: reason})
 
 	return nil
 }
