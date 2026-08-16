@@ -18,7 +18,7 @@ func TestProductLifecycle(t *testing.T) {
     require.NoError(t, err)
 
     t.Run("create", func(t *testing.T) {
-        err := product.Create(userID, "Coffee", "")
+        err := product.Create(userID, "Coffee", "", 0)
 
         require.NoError(t, err)
         require.Equal(t, id, product.ID())
@@ -102,7 +102,7 @@ func TestProductCreate(t *testing.T) {
         product, err := domain.NewProduct(id)
         require.NoError(t, err)
 
-        err = product.Create("not-a-uuid", "Coffee", "")
+        err = product.Create("not-a-uuid", "Coffee", "", 0)
 
         require.ErrorIs(t, err, domain.ErrInvalidUserID)
     })
@@ -113,7 +113,7 @@ func TestProductCreate(t *testing.T) {
         product, err := domain.NewProduct(id)
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "", "")
+        err = product.Create(uuid.NewString(), "", "", 0)
 
         require.ErrorIs(t, err, domain.ErrProductNameRequired)
     })
@@ -128,7 +128,7 @@ func TestProductUpdateName(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "Coffee", "")
+        err = product.Create(uuid.NewString(), "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.UpdateName("Coffee")
@@ -143,7 +143,7 @@ func TestProductUpdateName(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "Coffee", "")
+        err = product.Create(uuid.NewString(), "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.UpdateName("Tea")
@@ -159,7 +159,7 @@ func TestProductUpdateApprovedName(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Old approved", "")
+    err = product.Create(uuid.NewString(), "Old approved", "", 0)
     require.NoError(t, err)
 
     err = product.Approve(uuid.NewString(), "")
@@ -180,7 +180,7 @@ func TestProductUpdateRejectedName(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Old rejected", "")
+    err = product.Create(uuid.NewString(), "Old rejected", "", 0)
     require.NoError(t, err)
 
     err = product.Reject(uuid.NewString(), "")
@@ -201,7 +201,7 @@ func TestProductApprove(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Approve(uuid.NewString(), "")
@@ -218,7 +218,7 @@ func TestProductApproveAgain(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Approve(uuid.NewString(), "")
@@ -238,7 +238,7 @@ func TestProductApproveCustomReason(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Approve(uuid.NewString(), "All looks good")
@@ -254,7 +254,7 @@ func TestProductReject(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Reject(uuid.NewString(), "")
@@ -271,7 +271,7 @@ func TestProductRejectCustomReason(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Reject(uuid.NewString(), "Wrong category")
@@ -287,7 +287,7 @@ func TestProductRejectAgain(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Reject(uuid.NewString(), "")
@@ -310,7 +310,7 @@ func TestProductCreateAutoApprove(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "Кот", "")
+        err = product.Create(uuid.NewString(), "Кот", "", 0)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -324,7 +324,7 @@ func TestProductCreateAutoApprove(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "Собака", "")
+        err = product.Create(uuid.NewString(), "Собака", "", 0)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusApproved, product.Status())
@@ -338,7 +338,7 @@ func TestProductCreateAutoApprove(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "Coffee", "")
+        err = product.Create(uuid.NewString(), "Coffee", "", 0)
 
         require.NoError(t, err)
         require.Equal(t, domain.ProductStatusPending, product.Status())
@@ -353,7 +353,7 @@ func TestProductEventList(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     require.Len(t, product.EventList(), 1)
@@ -369,7 +369,7 @@ func TestProductDelete(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Delete(uuid.NewString())
@@ -385,7 +385,7 @@ func TestProductDeleteAgain(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Delete(uuid.NewString())
@@ -405,7 +405,7 @@ func TestProductRestore(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "")
+    err = product.Create(uuid.NewString(), "Coffee", "", 0)
     require.NoError(t, err)
 
     err = product.Delete(uuid.NewString())
@@ -440,7 +440,7 @@ func TestProductNameNormalization(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "  Coffee  ", "")
+        err = product.Create(uuid.NewString(), "  Coffee  ", "", 0)
 
         require.NoError(t, err)
         require.Equal(t, "Coffee", product.Name())
@@ -452,7 +452,7 @@ func TestProductNameNormalization(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "Coffee", "")
+        err = product.Create(uuid.NewString(), "Coffee", "", 0)
         require.NoError(t, err)
 
         err = product.UpdateName("  Green   Tea  ")
@@ -467,7 +467,7 @@ func TestProductNameNormalization(t *testing.T) {
         product, err := domain.NewProduct(uuid.NewString())
         require.NoError(t, err)
 
-        err = product.Create(uuid.NewString(), "   ", "")
+        err = product.Create(uuid.NewString(), "   ", "", 0)
 
         require.ErrorIs(t, err, domain.ErrProductNameRequired)
     })
@@ -479,8 +479,20 @@ func TestProductCreateCategory(t *testing.T) {
     product, err := domain.NewProduct(uuid.NewString())
     require.NoError(t, err)
 
-    err = product.Create(uuid.NewString(), "Coffee", "Beverages")
+    err = product.Create(uuid.NewString(), "Coffee", "Beverages", 0)
     require.NoError(t, err)
 
     require.Equal(t, "Beverages", product.Category())
+}
+
+func TestProductCreatePrice(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", 199)
+    require.NoError(t, err)
+
+    require.Equal(t, uint64(199), product.Price())
 }
