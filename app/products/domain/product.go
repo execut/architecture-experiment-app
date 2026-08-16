@@ -194,15 +194,15 @@ func (p *Product) recordEvent(event Event) {
 	p.events = append(p.events, event)
 }
 
-// MarkDeleted — помечает товар удалённым.
-func (p *Product) MarkDeleted() error {
+// MarkDeleted — помечает товар удалённым с указанием причины.
+func (p *Product) MarkDeleted(reason string) error {
 	if p.status == statusDeleted {
 		return ErrProductAlreadyDeleted
 	}
 
 	p.status = statusDeleted
 	p.version++
-	p.recordEvent(Event{Type: EventProductDeleted, Name: p.name})
+	p.recordEvent(Event{Type: EventProductDeleted, Name: p.name, Reason: reason})
 
 	return nil
 }

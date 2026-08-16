@@ -273,13 +273,14 @@ func TestMarkDeleted_then_status_deleted(t *testing.T) {
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
 	require.NoError(t, err)
 
-	err = product.MarkDeleted()
+	err = product.MarkDeleted("No longer needed")
 
 	require.NoError(t, err)
 	require.Equal(t, "deleted", product.Status())
 	require.Equal(t, 2, product.Version())
 	require.Len(t, product.EventList(), 2)
 	require.Equal(t, "product_deleted", product.EventList()[1].Type)
+	require.Equal(t, "No longer needed", product.EventList()[1].Reason)
 }
 
 func TestMarkDeleted_when_already_deleted_then_error_and_history_not_changed(t *testing.T) {
@@ -287,10 +288,10 @@ func TestMarkDeleted_when_already_deleted_then_error_and_history_not_changed(t *
 
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
 	require.NoError(t, err)
-	require.NoError(t, product.MarkDeleted())
+	require.NoError(t, product.MarkDeleted(""))
 	historyBefore := len(product.EventList())
 
-	err = product.MarkDeleted()
+	err = product.MarkDeleted("")
 
 	require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
 	require.Len(t, product.EventList(), historyBefore)
@@ -302,7 +303,7 @@ func TestRestore_then_status_pending(t *testing.T) {
 
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
 	require.NoError(t, err)
-	require.NoError(t, product.MarkDeleted())
+	require.NoError(t, product.MarkDeleted(""))
 
 	err = product.Restore()
 
@@ -377,7 +378,7 @@ func TestBlock_when_deleted_then_error(t *testing.T) {
 
 	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
 	require.NoError(t, err)
-	require.NoError(t, product.MarkDeleted())
+	require.NoError(t, product.MarkDeleted(""))
 
 	err = product.Block(uuid.NewString(), "")
 
