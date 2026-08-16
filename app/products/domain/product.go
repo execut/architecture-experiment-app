@@ -17,6 +17,7 @@ const (
     maxPrice      = 10_000_000
 
     minRejectReasonLength = 10
+    autoApproveMaxPrice   = 5000
 )
 
 var (
@@ -133,7 +134,7 @@ func (p *Product) Create(userID, name, category, description string, price, quan
         IdempotencyKey:    idempotencyKey,
     }))
 
-    if name == autoApproveNameCat || name == autoApproveNameDog {
+    if (name == autoApproveNameCat || name == autoApproveNameDog) && price <= autoApproveMaxPrice {
         p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductAutoApproved{Name: name}))
     }
 
