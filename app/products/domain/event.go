@@ -1,5 +1,12 @@
 package domain
 
+type ProductEvent string
+
+const (
+    ProductEventCreated      ProductEvent = "product_created"
+    ProductEventAutoApproved ProductEvent = "product_auto_approved"
+)
+
 type ProductCreated struct {
     ID     ProductID
     UserID UserID
@@ -21,4 +28,10 @@ type ProductRejected struct {
     ID              ProductID
     ModeratorID     string
     RejectionReason ProductRejectionReason
+}
+
+type ProductAutoApproved struct {
+    ID            ProductID
+    Name          ProductName
+    ApproveReason ProductApproveReason
 }

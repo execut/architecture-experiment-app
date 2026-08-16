@@ -112,6 +112,43 @@ func TestProductLifecycle(t *testing.T) {
     })
 }
 
+func TestProductAutoApproveLifecycle(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    t.Run("create_auto_approved", func(t *testing.T) {
+        err := application.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Кот",
+        })
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusApproved, product.Status)
+        require.Equal(t, contract.ProductApproveReasonAuto, product.ApproveReason)
+    })
+
+    t.Run("history", func(t *testing.T) {
+        history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: productID})
+        require.NoError(t, err)
+        require.Len(t, history, 2)
+        require.Equal(t, contract.EventProductCreated, history[0].Event)
+        require.Equal(t, "Кот", history[0].Name)
+        require.Equal(t, contract.EventProductAutoApproved, history[1].Event)
+        require.Equal(t, "Кот", history[1].Name)
+        require.Equal(t, contract.ProductApproveReasonAuto, history[1].ApproveReason)
+    })
+}
+
 func TestProductCreateAlreadyExists(t *testing.T) {
     ctx := context.Background()
     application := testApplication(t, ctx)

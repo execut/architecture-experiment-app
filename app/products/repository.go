@@ -2,6 +2,7 @@ package products
 
 import (
     "context"
+    "encoding/json"
     "errors"
 
     "architecture-bricks/app/products/domain"
@@ -44,6 +45,10 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
             }
         case domain.ProductRejected:
             if err := r.saveRejected(ctx, pl, event.Version().Value()); err != nil {
+                return err
+            }
+        case domain.ProductAutoApproved:
+            if err := r.saveAutoApproved(ctx, pl, event.Version().Value()); err != nil {
                 return err
             }
         }
@@ -161,6 +166,42 @@ func (r *Repository) saveRejected(ctx context.Context, event domain.ProductRejec
     return tx.Commit(ctx)
 }
 
+func (r *Repository) saveAutoApproved(ctx context.Context, event domain.ProductAutoApproved, version int) error {
+    tx, err := r.pool.Begin(ctx)
+    if err != nil {
+        return err
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+
+    tag, err := tx.Exec(ctx, `
+        UPDATE product
+        SET version = version + 1, status = 'approved', approve_reason = $1
+        WHERE id = $2 AND version = $3`,
+        string(event.ApproveReason), event.ID.Value(), version-1,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return domain.ErrProductAlreadyChanged
+    }
+
+    if _, err := tx.Exec(ctx, `
+        INSERT INTO event (id, entry_id, event, payload)
+        VALUES ($1, $2, $3, $4)`,
+        uuid.New(), event.ID.Value(), "product_auto_approved",
+        map[string]interface{}{
+            "id":             event.ID.Value(),
+            "name":           event.Name.Value(),
+            "approve_reason": string(event.ApproveReason),
+        },
+    ); err != nil {
+        return err
+    }
+
+    return tx.Commit(ctx)
+}
+
 func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreated, version int) error {
     tx, err := r.pool.Begin(ctx)
     if err != nil {
@@ -249,6 +290,64 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
     product.CleanEventList()
 
     return product, nil
+}
+
+func (r *Repository) History(ctx context.Context, id domain.ProductID) ([]domain.ProductHistoryRow, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at, id`,
+        id.Value(),
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    history := []domain.ProductHistoryRow{}
+    for rows.Next() {
+        var eventID, eventType string
+        var payload []byte
+        if err := rows.Scan(&eventID, &eventType, &payload); err != nil {
+            return nil, err
+        }
+
+        switch domain.ProductEvent(eventType) {
+        case domain.ProductEventCreated:
+            var p struct {
+                Name string `json:"name"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                ID:    eventID,
+                Event: domain.ProductEventCreated,
+                Name:  p.Name,
+            })
+        case domain.ProductEventAutoApproved:
+            var p struct {
+                Name          string `json:"name"`
+                ApproveReason string `json:"approve_reason"`
+            }
+            if err := json.Unmarshal(payload, &p); err != nil {
+                return nil, err
+            }
+            history = append(history, domain.ProductHistoryRow{
+                ID:            eventID,
+                Event:         domain.ProductEventAutoApproved,
+                Name:          p.Name,
+                ApproveReason: domain.ProductApproveReason(p.ApproveReason),
+            })
+        }
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return history, nil
 }
 
 func isAlreadyExists(err error) bool {

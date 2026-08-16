@@ -10,6 +10,57 @@ import (
     "github.com/stretchr/testify/require"
 )
 
+func TestProductAutoApprove(t *testing.T) {
+    t.Parallel()
+
+    id, err := domain.NewProductID(uuid.NewString())
+    require.NoError(t, err)
+
+    userID, err := domain.NewUserID(uuid.NewString())
+    require.NoError(t, err)
+
+    t.Run("when_cat_name_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("Кот")
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
+        product.Create(userID, name)
+
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+        require.Len(t, product.EventList(), 2)
+    })
+
+    t.Run("when_dog_name_then_auto_approved", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName("Собака")
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
+        product.Create(userID, name)
+
+        require.Equal(t, domain.ProductStatusApproved, product.Status())
+        require.Equal(t, domain.ProductApproveReasonAuto, product.ApproveReason())
+        require.Len(t, product.EventList(), 2)
+    })
+
+    t.Run("when_other_name_then_pending", func(t *testing.T) {
+        t.Parallel()
+
+        name, err := domain.NewProductName(testhelper.TestProductName)
+        require.NoError(t, err)
+
+        product := domain.NewProduct(id)
+        product.Create(userID, name)
+
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+        require.Len(t, product.EventList(), 1)
+    })
+}
+
 func TestProductLifecycle(t *testing.T) {
     id, err := domain.NewProductID(uuid.NewString())
     require.NoError(t, err)
@@ -32,7 +83,6 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, 1, product.Version().Value())
         require.Len(t, product.EventList(), 1)
     })
-
     t.Run("clean_events", func(t *testing.T) {
         product.CleanEventList()
 
