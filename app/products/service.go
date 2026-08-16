@@ -754,10 +754,19 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    rows, err := s.db.Query(ctx,
-        `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price FROM product WHERE status = $1`,
-        contract.ProductStatusPending,
-    )
+    query := `SELECT id, name, user_id, status, approve_reason, rejection_reason, category, price FROM product WHERE status = $1`
+    args := []any{contract.ProductStatusPending}
+
+    if params.Limit > 0 {
+        args = append(args, params.Limit)
+        query += ` LIMIT $` + strconv.Itoa(len(args))
+        if params.Page > 1 {
+            args = append(args, (params.Page-1)*params.Limit)
+            query += ` OFFSET $` + strconv.Itoa(len(args))
+        }
+    }
+
+    rows, err := s.db.Query(ctx, query, args...)
     if err != nil {
         return nil, err
     }

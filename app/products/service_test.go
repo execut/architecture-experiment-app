@@ -1198,6 +1198,36 @@ func TestProductLifecycle(t *testing.T) {
         require.NotEmpty(t, product.UpdatedAt)
     })
 
+    t.Run("pending_pagination", func(t *testing.T) {
+        pid1 := uuid.NewString()
+        pid2 := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid1, UserID: userID})
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid2, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid1,
+            UserID:    userID,
+            Name:      "Pagination1",
+        })
+        require.NoError(t, err)
+
+        err = service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid2,
+            UserID:    userID,
+            Name:      "Pagination2",
+        })
+        require.NoError(t, err)
+
+        products, err := service.PendingProducts(ctx, contract.PendingProducts{
+            Page:  1,
+            Limit: 1,
+        })
+        require.NoError(t, err)
+        require.Len(t, products, 1)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
