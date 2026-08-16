@@ -719,6 +719,34 @@ func TestProductLifecycle(t *testing.T) {
         })
     })
 
+    t.Run("price_change_history", func(t *testing.T) {
+        priceHistoryID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: priceHistoryID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: priceHistoryID,
+            UserID:    userID,
+            Name:      "PriceHistory",
+        })
+        require.NoError(t, err)
+
+        err = service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
+            ProductID: priceHistoryID,
+            UserID:    userID,
+            Price:     2000,
+        })
+        require.NoError(t, err)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{ProductID: priceHistoryID})
+        require.NoError(t, err)
+        require.Contains(t, history, contract.ProductHistoryRow{
+            Event: contract.EventProductPriceChanged,
+            Price: 2000,
+        })
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
