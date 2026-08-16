@@ -49,6 +49,7 @@ type Product struct {
 	userID            string
 	name              string
 	category          string
+	description       string
 	price             uint64
 	quantity          uint64
 	lowStockThreshold uint64
@@ -59,7 +60,7 @@ type Product struct {
 	events            []Event
 }
 
-func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64, requirePriceQuantity bool) (*Product, error) {
+func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64, description string, requirePriceQuantity bool) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -92,6 +93,7 @@ func NewProduct(id string, userID string, name string, category string, price ui
 		userID:            userID,
 		name:              name,
 		category:          category,
+		description:       description,
 		price:             price,
 		quantity:          quantity,
 		lowStockThreshold: lowStockThreshold,
@@ -118,6 +120,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Category() string {
 	return p.category
+}
+
+func (p *Product) Description() string {
+	return p.description
 }
 
 func (p *Product) Price() uint64 {
@@ -318,7 +324,7 @@ func (p *Product) Reject(moderatorID string, reason string) error {
 }
 
 // NewExistingProduct — восстановление агрегата из данных хранилища.
-func NewExistingProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
+func NewExistingProduct(id string, userID string, name string, category string, description string, price uint64, quantity uint64, lowStockThreshold uint64, status string, approveReason string, rejectionReason string, version int) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -332,6 +338,7 @@ func NewExistingProduct(id string, userID string, name string, category string, 
 		userID:            userID,
 		name:              name,
 		category:          category,
+		description:       description,
 		price:             price,
 		quantity:          quantity,
 		lowStockThreshold: lowStockThreshold,

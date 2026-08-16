@@ -32,7 +32,7 @@ func NewService(ctx context.Context, databaseURL string) (*Service, error) {
 }
 
 func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProduct) error {
-	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.RequirePriceQuantity)
+	product, err := domain.NewProduct(params.ProductID, params.UserID, params.Name, params.Category, params.Price, params.Quantity, params.LowStockThreshold, params.Description, params.RequirePriceQuantity)
 	if err != nil {
 		return s.mapper.Map(err)
 	}
@@ -214,6 +214,7 @@ func mapProduct(product *domain.Product) contract.Product {
 		Name:              product.Name(),
 		UserID:            product.UserID(),
 		Category:          product.Category(),
+		Description:       product.Description(),
 		Price:             product.Price(),
 		Quantity:          product.Quantity(),
 		LowStockThreshold: product.LowStockThreshold(),
