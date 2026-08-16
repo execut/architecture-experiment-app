@@ -166,6 +166,8 @@ func eventName(event events.Event) string {
         return domain.EventTypeProductCategoryChanged
     case domain.EventProductDescriptionChanged:
         return domain.EventTypeProductDescriptionChanged
+    case domain.EventProductAutoRejected:
+        return domain.EventTypeProductAutoRejected
     }
 
     return ""

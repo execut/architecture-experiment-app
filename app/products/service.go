@@ -62,8 +62,21 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return s.mapper.Map(err)
     }
 
-    if err := product.UpdateName(params.Name); err != nil {
-        return s.mapper.Map(err)
+    hasOtherUpdates := params.NewCategory != nil || params.NewDescription != nil ||
+        params.NewPrice != nil || params.NewQuantity != nil
+
+    if params.Name != "" {
+        if params.Name == product.Name() {
+            if !hasOtherUpdates {
+                if err := product.UpdateName(params.Name); err != nil {
+                    return s.mapper.Map(err)
+                }
+            }
+        } else {
+            if err := product.UpdateName(params.Name); err != nil {
+                return s.mapper.Map(err)
+            }
+        }
     }
 
     if params.NewCategory != nil {
@@ -398,6 +411,11 @@ func MapEventToHistoryRow(event events.Event) contract.ProductHistoryRow {
             ModeratorID:     payload.ModeratorID,
             Name:            payload.Name,
             RejectionReason: reason,
+        }
+    case domain.EventProductAutoRejected:
+        return contract.ProductHistoryRow{
+            Event:           contract.EventProductRejected,
+            RejectionReason: contract.ProductRejectionReasonAuto,
         }
     case domain.EventProductAutoApproved:
         return contract.ProductHistoryRow{

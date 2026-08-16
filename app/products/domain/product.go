@@ -22,6 +22,8 @@ const (
     minSecondRejectReasonLength = 50
 )
 
+var fraudKeywords = []string{"бесплатно", "гарантия"}
+
 var (
     ErrInvalidProductID       = errors.New("invalid product id")
     ErrInvalidUserID          = errors.New("invalid user id")
@@ -41,6 +43,7 @@ var (
     ErrRejectReasonTooShort   = errors.New("reject reason must be at least 10 characters")
     ErrProductBlocked         = errors.New("product blocked")
     ErrSecondRejectReasonTooShort = errors.New("reject reason must be at least 50 characters for repeated rejection")
+    ErrProductCannotBeApproved = errors.New("product cannot be approved")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -66,6 +69,7 @@ type ProductRejectionReason string
 
 const (
     ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+    ProductRejectionReasonAuto      ProductRejectionReason = "Auto"
 )
 
 // Product — агрегат товара.
@@ -85,6 +89,7 @@ type Product struct {
     version         int64
     loadedVersion   int64
     wasRejected     bool
+    autoRejected    bool
     events          []events.Event
     exists          bool
 }
@@ -142,6 +147,10 @@ func (p *Product) Create(userID, name, category, description string, price, quan
         p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductAutoApproved{Name: name}))
     }
 
+    if hasFraudKeyword(description) {
+        p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductAutoRejected{Description: description}))
+    }
+
     return nil
 }
 
@@ -193,9 +202,26 @@ func (p *Product) UpdateCategory(category string) {
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductCategoryChanged{Category: category}))
 }
 
-// UpdateDescription обновляет описание товара.
+// UpdateDescription обновляет описание товара. Описание с ключевыми словами автоотклоняется.
 func (p *Product) UpdateDescription(description string) {
+    if hasFraudKeyword(description) {
+        p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductAutoRejected{Description: description}))
+        return
+    }
+
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductDescriptionChanged{Description: description}))
+}
+
+// hasFraudKeyword определяет, содержит ли описание запрещённые ключевые слова (регистронезависимо).
+func hasFraudKeyword(description string) bool {
+    lower := strings.ToLower(description)
+    for _, keyword := range fraudKeywords {
+        if strings.Contains(lower, keyword) {
+            return true
+        }
+    }
+
+    return false
 }
 
 // normalizeName убирает лишние пробелы: обрезает по краям и схлопывает внутренние.
@@ -208,6 +234,10 @@ func normalizeName(name string) string {
 func (p *Product) Approve(moderatorID, reason string) error {
     if p.status == ProductStatusApproved {
         return ErrProductAlreadyApproved
+    }
+
+    if p.autoRejected {
+        return ErrProductCannotBeApproved
     }
 
     if moderatorID == p.userID {
@@ -335,6 +365,10 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
     case EventProductAutoApproved:
         p.status = ProductStatusApproved
         p.approveReason = ProductApproveReasonAuto
+    case EventProductAutoRejected:
+        p.status = ProductStatusRejected
+        p.rejectionReason = ProductRejectionReasonAuto
+        p.autoRejected = true
     case EventProductDeleted:
         p.status = ProductStatusDeleted
     case EventProductRestored:

@@ -867,6 +867,63 @@ func TestProductCreateIdempotencyKey(t *testing.T) {
     require.Equal(t, "key-42", product.IdempotencyKey())
 }
 
+func TestProductFraudKeywordAutoReject(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_free_keyword_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Free", "", "Получите подарок бесплатно при покупке", 0, 0, 0, false, "")
+        require.NoError(t, err)
+
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReasonAuto, product.RejectionReason())
+    })
+
+    t.Run("when_guarantee_keyword_then_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Guarantee", "", "Гарантия 100% на все товары", 0, 0, 0, false, "")
+        require.NoError(t, err)
+
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReasonAuto, product.RejectionReason())
+    })
+
+    t.Run("when_no_keyword_then_not_auto_rejected", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Clean", "", "Обычное описание", 0, 0, 0, false, "")
+        require.NoError(t, err)
+
+        require.Equal(t, domain.ProductStatusPending, product.Status())
+    })
+}
+
+func TestProductFraudAutoRejectedCannotApprove(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "NoManual", "", "Товар бесплатно", 0, 0, 0, false, "")
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusRejected, product.Status())
+
+    err = product.Approve(uuid.NewString(), "")
+
+    require.ErrorIs(t, err, domain.ErrProductCannotBeApproved)
+}
+
 func TestProductCreateRequirePriceQuantity(t *testing.T) {
     t.Parallel()
 

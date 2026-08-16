@@ -208,6 +208,20 @@ func TestEventFromStored(t *testing.T) {
         require.Equal(t, "desc", descChanged.Description)
     })
 
+    t.Run("when_auto_rejected_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductAutoRejected{Description: "desc"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductAutoRejected, 14, payload)
+
+        require.NoError(t, err)
+        autoRejected, ok := event.Payload().(domain.EventProductAutoRejected)
+        require.True(t, ok)
+        require.Equal(t, "desc", autoRejected.Description)
+    })
+
     t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
         t.Parallel()
 

@@ -21,6 +21,7 @@ const (
     EventTypeProductUnblocked    = "product_unblocked"
     EventTypeProductCategoryChanged = "product_category_changed"
     EventTypeProductDescriptionChanged = "product_description_changed"
+    EventTypeProductAutoRejected  = "product_auto_rejected"
 )
 
 // EventProductCreated — событие создания товара.
@@ -99,6 +100,11 @@ type EventProductCategoryChanged struct {
 
 // EventProductDescriptionChanged — событие изменения описания товара.
 type EventProductDescriptionChanged struct {
+    Description string
+}
+
+// EventProductAutoRejected — событие автоматического отклонения товара.
+type EventProductAutoRejected struct {
     Description string
 }
 
@@ -191,6 +197,13 @@ func EventFromStored(eventType string, version int64, payload []byte) (events.Ev
         return events.NewEvent(version, p), nil
     case EventTypeProductDescriptionChanged:
         var p EventProductDescriptionChanged
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return events.Event{}, err
+        }
+
+        return events.NewEvent(version, p), nil
+    case EventTypeProductAutoRejected:
+        var p EventProductAutoRejected
         if err := json.Unmarshal(payload, &p); err != nil {
             return events.Event{}, err
         }
