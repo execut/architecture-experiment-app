@@ -28,16 +28,32 @@ func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
 }
 
 func (r *ProductRepository) Create(ctx context.Context, product *domain.Product, events []domain.Event) error {
+	if key := product.IdempotencyKey(); key != "" {
+		existingID, err := r.idByKey(ctx, key)
+		if err == nil {
+			if existingID == product.ID() {
+				return nil
+			}
+
+			return domain.ErrProductAlreadyExists
+		}
+	}
+
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	var idempotencyKey interface{}
+	if product.IdempotencyKey() != "" {
+		idempotencyKey = product.IdempotencyKey()
+	}
+
 	_, err = tx.Exec(ctx, `
-		INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
-		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.Version(),
+		INSERT INTO product (id, name, user_id, category, description, price, quantity, low_stock_threshold, status, approve_reason, version, updated_at, idempotency_key)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12)`,
+		product.ID(), product.Name(), product.UserID(), product.Category(), product.Description(), product.Price(), product.Quantity(), product.LowStockThreshold(), product.Status(), product.ApproveReason(), product.Version(), idempotencyKey,
 	)
 	if err != nil {
 		return r.mapError(err)
@@ -51,6 +67,16 @@ func (r *ProductRepository) Create(ctx context.Context, product *domain.Product,
 	}
 
 	return tx.Commit(ctx)
+}
+
+func (r *ProductRepository) idByKey(ctx context.Context, key string) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx, `SELECT id FROM product WHERE idempotency_key = $1`, key).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", domain.ErrProductNotFound
+	}
+
+	return id, err
 }
 
 func (r *ProductRepository) insertEvent(ctx context.Context, tx pgx.Tx, productID string, event domain.Event, createdAt time.Time) error {

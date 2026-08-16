@@ -16,7 +16,7 @@ func TestProductLifecycle(t *testing.T) {
 	id := uuid.NewString()
 	userID := uuid.NewString()
 
-	product, err := domain.NewProduct(id, userID, "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(id, userID, "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	t.Run("create", func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestProductLifecycle(t *testing.T) {
 func TestNewProduct_when_invalid_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewProduct("not-a-uuid", uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	_, err := domain.NewProduct("not-a-uuid", uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 
 	require.ErrorIs(t, err, domain.ErrInvalidProductID)
 }
@@ -77,7 +77,7 @@ func TestNewProduct_when_invalid_id_then_error(t *testing.T) {
 func TestNewProduct_when_invalid_user_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewProduct(uuid.NewString(), "not-a-uuid", "Coffee", "", 0, 0, 0, "", false)
+	_, err := domain.NewProduct(uuid.NewString(), "not-a-uuid", "Coffee", "", 0, 0, 0, "", false, "")
 
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
@@ -85,7 +85,7 @@ func TestNewProduct_when_invalid_user_id_then_error(t *testing.T) {
 func TestNewProduct_when_empty_name_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "", "", 0, 0, 0, "", false)
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "", "", 0, 0, 0, "", false, "")
 
 	require.ErrorIs(t, err, domain.ErrProductNameRequired)
 }
@@ -93,7 +93,7 @@ func TestNewProduct_when_empty_name_then_error(t *testing.T) {
 func TestNewProduct_when_category_then_category_saved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "Drinks", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "Drinks", 0, 0, 0, "", false, "")
 
 	require.NoError(t, err)
 	require.Equal(t, "Drinks", product.Category())
@@ -102,7 +102,7 @@ func TestNewProduct_when_category_then_category_saved(t *testing.T) {
 func TestNewProduct_when_price_then_price_saved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1500, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1500, 0, 0, "", false, "")
 
 	require.NoError(t, err)
 	require.Equal(t, uint64(1500), product.Price())
@@ -111,7 +111,7 @@ func TestNewProduct_when_price_then_price_saved(t *testing.T) {
 func TestNewProduct_when_quantity_then_quantity_saved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 10, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 10, 0, "", false, "")
 
 	require.NoError(t, err)
 	require.Equal(t, uint64(10), product.Quantity())
@@ -120,7 +120,7 @@ func TestNewProduct_when_quantity_then_quantity_saved(t *testing.T) {
 func TestNewProduct_when_low_stock_threshold_then_threshold_saved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 5, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 5, "", false, "")
 
 	require.NoError(t, err)
 	require.Equal(t, uint64(5), product.LowStockThreshold())
@@ -129,7 +129,7 @@ func TestNewProduct_when_low_stock_threshold_then_threshold_saved(t *testing.T) 
 func TestNewProduct_when_require_price_and_zero_price_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 100, 0, "", true)
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 100, 0, "", true, "")
 
 	require.ErrorIs(t, err, domain.ErrProductPriceRequired)
 }
@@ -137,7 +137,7 @@ func TestNewProduct_when_require_price_and_zero_price_then_error(t *testing.T) {
 func TestNewProduct_when_require_quantity_and_zero_quantity_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 100, 0, 0, "", true)
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 100, 0, 0, "", true, "")
 
 	require.ErrorIs(t, err, domain.ErrProductQuantityRequired)
 }
@@ -145,7 +145,7 @@ func TestNewProduct_when_require_quantity_and_zero_quantity_then_error(t *testin
 func TestNewProduct_when_require_price_and_valid_then_created(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 100, 50, 0, "", true)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 100, 50, 0, "", true, "")
 
 	require.NoError(t, err)
 	require.Equal(t, uint64(100), product.Price())
@@ -155,7 +155,7 @@ func TestNewProduct_when_require_price_and_valid_then_created(t *testing.T) {
 func TestNewProduct_when_description_then_description_saved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "Fresh beans", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "Fresh beans", false, "")
 
 	require.NoError(t, err)
 	require.Equal(t, "Fresh beans", product.Description())
@@ -164,7 +164,7 @@ func TestNewProduct_when_description_then_description_saved(t *testing.T) {
 func TestChangePrice_when_price_exceeds_max_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.ChangePrice(10_000_001)
@@ -176,7 +176,7 @@ func TestApprove_when_moderator_owns_product_then_error(t *testing.T) {
 	t.Parallel()
 
 	ownerID := uuid.NewString()
-	product, err := domain.NewProduct(uuid.NewString(), ownerID, "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), ownerID, "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Approve(ownerID, "")
@@ -188,7 +188,7 @@ func TestReject_when_moderator_owns_product_then_error(t *testing.T) {
 	t.Parallel()
 
 	ownerID := uuid.NewString()
-	product, err := domain.NewProduct(uuid.NewString(), ownerID, "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), ownerID, "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Reject(ownerID, "")
@@ -199,7 +199,7 @@ func TestReject_when_moderator_owns_product_then_error(t *testing.T) {
 func TestReject_when_reason_too_short_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Reject(uuid.NewString(), "Short")
@@ -207,12 +207,21 @@ func TestReject_when_reason_too_short_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrRejectReasonTooShort)
 }
 
+func TestNewProduct_when_idempotency_key_then_key_saved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "key-42")
+
+	require.NoError(t, err)
+	require.Equal(t, "key-42", product.IdempotencyKey())
+}
+
 func TestNewProduct_when_name_too_long_then_error(t *testing.T) {
 	t.Parallel()
 
 	longName := "A" + string(make([]byte, 200))
 
-	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), longName, "", 0, 0, 0, "", false)
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), longName, "", 0, 0, 0, "", false, "")
 
 	require.ErrorIs(t, err, domain.ErrProductNameTooLong)
 }
@@ -220,7 +229,7 @@ func TestNewProduct_when_name_too_long_then_error(t *testing.T) {
 func TestNewProduct_when_name_has_invalid_chars_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coff@ee", "", 0, 0, 0, "", false)
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coff@ee", "", 0, 0, 0, "", false, "")
 
 	require.ErrorIs(t, err, domain.ErrProductNameInvalidChars)
 }
@@ -228,7 +237,7 @@ func TestNewProduct_when_name_has_invalid_chars_then_error(t *testing.T) {
 func TestChangeName_when_name_too_long_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	longName := "A" + string(make([]byte, 200))
@@ -241,7 +250,7 @@ func TestChangeName_when_name_too_long_then_error(t *testing.T) {
 func TestNewProduct_when_whitespace_name_then_error(t *testing.T) {
 	t.Parallel()
 
-	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "   ", "", 0, 0, 0, "", false)
+	_, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "   ", "", 0, 0, 0, "", false, "")
 
 	require.ErrorIs(t, err, domain.ErrProductNameRequired)
 }
@@ -249,7 +258,7 @@ func TestNewProduct_when_whitespace_name_then_error(t *testing.T) {
 func TestNewProduct_when_name_has_extra_spaces_then_normalized(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "  Coffee  ", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "  Coffee  ", "", 0, 0, 0, "", false, "")
 
 	require.NoError(t, err)
 	require.Equal(t, "Coffee", product.Name())
@@ -258,7 +267,7 @@ func TestNewProduct_when_name_has_extra_spaces_then_normalized(t *testing.T) {
 func TestChangeName_when_name_has_extra_spaces_then_normalized(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.ChangeName("  Green   Tea  ")
@@ -270,7 +279,7 @@ func TestChangeName_when_name_has_extra_spaces_then_normalized(t *testing.T) {
 func TestMarkDeleted_then_status_deleted(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.MarkDeleted("No longer needed")
@@ -286,7 +295,7 @@ func TestMarkDeleted_then_status_deleted(t *testing.T) {
 func TestMarkDeleted_when_already_deleted_then_error_and_history_not_changed(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 	require.NoError(t, product.MarkDeleted(""))
 	historyBefore := len(product.EventList())
@@ -301,7 +310,7 @@ func TestMarkDeleted_when_already_deleted_then_error_and_history_not_changed(t *
 func TestMarkDeleted_when_blocked_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 	require.NoError(t, product.Block(uuid.NewString(), ""))
 
@@ -313,7 +322,7 @@ func TestMarkDeleted_when_blocked_then_error(t *testing.T) {
 func TestRestore_then_status_pending(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 	require.NoError(t, product.MarkDeleted(""))
 
@@ -329,7 +338,7 @@ func TestRestore_then_status_pending(t *testing.T) {
 func TestChangePrice_then_price_changed(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1000, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1000, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.ChangePrice(2500)
@@ -345,7 +354,7 @@ func TestChangePrice_then_price_changed(t *testing.T) {
 func TestChangeQuantity_then_quantity_changed(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 10, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 10, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.ChangeQuantity(50)
@@ -361,7 +370,7 @@ func TestChangeQuantity_then_quantity_changed(t *testing.T) {
 func TestBlock_then_status_blocked(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Block(uuid.NewString(), "Violates policy")
@@ -377,7 +386,7 @@ func TestBlock_then_status_blocked(t *testing.T) {
 func TestBlock_when_invalid_moderator_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Block("not-a-uuid", "")
@@ -388,7 +397,7 @@ func TestBlock_when_invalid_moderator_id_then_error(t *testing.T) {
 func TestBlock_when_deleted_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 	require.NoError(t, product.MarkDeleted(""))
 
@@ -400,7 +409,7 @@ func TestBlock_when_deleted_then_error(t *testing.T) {
 func TestUnblock_then_status_pending(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 	require.NoError(t, product.Block(uuid.NewString(), ""))
 
@@ -416,7 +425,7 @@ func TestUnblock_then_status_pending(t *testing.T) {
 func TestUnblock_when_invalid_moderator_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Unblock("not-a-uuid")
@@ -469,7 +478,7 @@ func TestNewExistingProduct_when_invalid_user_id_then_error(t *testing.T) {
 func TestChangeName_when_name_unchanged_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.ChangeName("Coffee")
@@ -482,7 +491,7 @@ func TestChangeName_when_name_unchanged_then_error(t *testing.T) {
 func TestChangeName_when_approved_then_returns_to_pending(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 	require.NoError(t, product.Approve(uuid.NewString(), ""))
 
@@ -497,7 +506,7 @@ func TestChangeName_when_approved_then_returns_to_pending(t *testing.T) {
 func TestApplyUpdate_when_extended_fields_then_updated(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "Drinks", 1500, 10, 0, "desc", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "Drinks", 1500, 10, 0, "desc", false, "")
 	require.NoError(t, err)
 
 	category := "Food"
@@ -516,7 +525,7 @@ func TestApplyUpdate_when_extended_fields_then_updated(t *testing.T) {
 func TestChangeName_when_rejected_then_returns_to_pending(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 	require.NoError(t, product.Reject(uuid.NewString(), ""))
 
@@ -531,7 +540,7 @@ func TestChangeName_when_rejected_then_returns_to_pending(t *testing.T) {
 func TestApprove_when_invalid_moderator_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Approve("not-a-uuid", "")
@@ -542,7 +551,7 @@ func TestApprove_when_invalid_moderator_id_then_error(t *testing.T) {
 func TestApprove_when_custom_reason_then_reason_saved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Approve(uuid.NewString(), "All looks good")
@@ -556,7 +565,7 @@ func TestApprove_when_custom_reason_then_reason_saved(t *testing.T) {
 func TestApprove_when_already_approved_then_error_and_history_not_changed(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Approve(uuid.NewString(), "")
@@ -573,7 +582,7 @@ func TestApprove_when_already_approved_then_error_and_history_not_changed(t *tes
 func TestReject_when_invalid_moderator_id_then_error(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Reject("not-a-uuid", "")
@@ -584,7 +593,7 @@ func TestReject_when_invalid_moderator_id_then_error(t *testing.T) {
 func TestReject_when_custom_reason_then_reason_saved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Reject(uuid.NewString(), "Wrong category")
@@ -598,7 +607,7 @@ func TestReject_when_custom_reason_then_reason_saved(t *testing.T) {
 func TestReject_when_already_rejected_then_error_and_history_not_changed(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	err = product.Reject(uuid.NewString(), "")
@@ -615,7 +624,7 @@ func TestReject_when_already_rejected_then_error_and_history_not_changed(t *test
 func TestAutoApproveIfMatches_when_cat_name_then_auto_approved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Кот", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Кот", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	product.AutoApproveIfMatches()
@@ -632,7 +641,7 @@ func TestAutoApproveIfMatches_when_cat_name_then_auto_approved(t *testing.T) {
 func TestAutoApproveIfMatches_when_dog_name_then_auto_approved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Собака", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Собака", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	product.AutoApproveIfMatches()
@@ -644,7 +653,7 @@ func TestAutoApproveIfMatches_when_dog_name_then_auto_approved(t *testing.T) {
 func TestAutoApproveIfMatches_when_other_name_then_not_approved(t *testing.T) {
 	t.Parallel()
 
-	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false, "")
 	require.NoError(t, err)
 
 	product.AutoApproveIfMatches()

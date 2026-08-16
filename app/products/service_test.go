@@ -890,3 +890,33 @@ func TestProductHistory_when_filter_by_date_range_then_filtered(t *testing.T) {
 
 	require.Empty(t, history)
 }
+
+func TestCreateProduct_when_idempotency_key_reused_then_no_duplicate(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, pid)
+		pool.Close()
+	})
+
+	params := contract.CreateProduct{ProductID: pid, UserID: userID, Name: "Idempotent", IdempotencyKey: uuid.NewString()}
+
+	err = application.CreateProduct(ctx, params)
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, params)
+	require.NoError(t, err)
+
+	product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+	require.NoError(t, err)
+	require.Equal(t, "Idempotent", product.Name)
+}

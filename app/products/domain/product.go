@@ -63,13 +63,14 @@ type Product struct {
 	status            string
 	approveReason     string
 	rejectionReason   string
+	idempotencyKey    string
 	createdAt         string
 	updatedAt         string
 	version           int
 	events            []Event
 }
 
-func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64, description string, requirePriceQuantity bool) (*Product, error) {
+func NewProduct(id string, userID string, name string, category string, price uint64, quantity uint64, lowStockThreshold uint64, description string, requirePriceQuantity bool, idempotencyKey string) (*Product, error) {
 	if err := validateID(id); err != nil {
 		return nil, ErrInvalidProductID
 	}
@@ -111,6 +112,7 @@ func NewProduct(id string, userID string, name string, category string, price ui
 		quantity:          quantity,
 		lowStockThreshold: lowStockThreshold,
 		status:            statusPending,
+		idempotencyKey:    idempotencyKey,
 		version:           initialVersion,
 	}
 
@@ -145,6 +147,10 @@ func (p *Product) CreatedAt() string {
 
 func (p *Product) UpdatedAt() string {
 	return p.updatedAt
+}
+
+func (p *Product) IdempotencyKey() string {
+	return p.idempotencyKey
 }
 
 func (p *Product) Price() uint64 {
