@@ -85,6 +85,21 @@ func (mr *MockProductRepositoryMockRecorder) GetHistory(ctx, productID any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetHistory", reflect.TypeOf((*MockProductRepository)(nil).GetHistory), ctx, productID)
 }
 
+// ListPending mocks base method.
+func (m *MockProductRepository) ListPending(ctx context.Context) ([]products.Product, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPending", ctx)
+	ret0, _ := ret[0].([]products.Product)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPending indicates an expected call of ListPending.
+func (mr *MockProductRepositoryMockRecorder) ListPending(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPending", reflect.TypeOf((*MockProductRepository)(nil).ListPending), ctx)
+}
+
 // Update mocks base method.
 func (m *MockProductRepository) Update(ctx context.Context, product products.Product, events []products.Event) error {
 	m.ctrl.T.Helper()

@@ -220,3 +220,56 @@ func (r *productRepository) GetHistory(ctx context.Context, productID string) ([
 
     return events, nil
 }
+
+func (r *productRepository) ListPending(ctx context.Context) ([]Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason,
+               category, price, quantity, low_stock_threshold, description, version
+        FROM product
+        WHERE status = $1
+        ORDER BY created_at`,
+        contract.ProductStatusPending)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := []Product{}
+    for rows.Next() {
+        var product Product
+        var approveReason *string
+        var rejectionReason *string
+        if err := rows.Scan(
+            &product.ID,
+            &product.Name,
+            &product.UserID,
+            &product.Status,
+            &approveReason,
+            &rejectionReason,
+            &product.Category,
+            &product.Price,
+            &product.Quantity,
+            &product.LowStockThreshold,
+            &product.Description,
+            &product.Version,
+        ); err != nil {
+            return nil, err
+        }
+
+        if approveReason != nil {
+            product.ApproveReason = contract.ProductApproveReason(*approveReason)
+        }
+
+        if rejectionReason != nil {
+            product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}

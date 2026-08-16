@@ -95,6 +95,23 @@ type ProductRepository interface {
     Get(ctx context.Context, productID string) (Product, error)
     Update(ctx context.Context, product Product, events []Event) error
     GetHistory(ctx context.Context, productID string) ([]Event, error)
+    ListPending(ctx context.Context) ([]Product, error)
+}
+
+func toContractProduct(product Product) contract.Product {
+    return contract.Product{
+        ID:                product.ID,
+        Name:              product.Name,
+        UserID:            product.UserID,
+        Status:            product.Status,
+        ApproveReason:     product.ApproveReason,
+        RejectionReason:   product.RejectionReason,
+        Category:          product.Category,
+        Price:             product.Price,
+        Quantity:          product.Quantity,
+        LowStockThreshold: product.LowStockThreshold,
+        Description:       product.Description,
+    }
 }
 
 type Service struct {
@@ -268,23 +285,21 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, err
     }
 
-    return contract.Product{
-        ID:                product.ID,
-        Name:              product.Name,
-        UserID:            product.UserID,
-        Status:            product.Status,
-        ApproveReason:     product.ApproveReason,
-        RejectionReason:   product.RejectionReason,
-        Category:          product.Category,
-        Price:             product.Price,
-        Quantity:          product.Quantity,
-        LowStockThreshold: product.LowStockThreshold,
-        Description:       product.Description,
-    }, nil
+    return toContractProduct(product), nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.productRepository.ListPending(ctx)
+    if err != nil {
+        return nil, err
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, toContractProduct(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {

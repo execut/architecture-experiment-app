@@ -197,6 +197,43 @@ func TestProductHistory(t *testing.T) {
     })
 }
 
+func TestPendingProducts(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_pending_products_exist_then_list_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().ListPending(gomock.Any()).Return([]products.Product{
+            {
+                ID:     productID,
+                UserID: userID,
+                Name:   testProductName,
+                Status: contract.ProductStatusPending,
+            },
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.PendingProducts(context.Background(), contract.PendingProducts{})
+
+        require.NoError(t, err)
+        require.Equal(t, []contract.Product{
+            {
+                ID:     productID,
+                UserID: userID,
+                Name:   testProductName,
+                Status: contract.ProductStatusPending,
+            },
+        }, result)
+    })
+}
+
 func TestGetProduct(t *testing.T) {
     t.Parallel()
 
