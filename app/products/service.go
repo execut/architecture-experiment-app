@@ -95,12 +95,13 @@ func newRejectedEvent(entryID string, moderatorID string, name string, reason co
     }
 }
 
-func newDeletedEvent(entryID string, name string) Event {
+func newDeletedEvent(entryID string, name string, reason string) Event {
     return Event{
         ID:      uuid.NewString(),
         EntryID: entryID,
         Event:   contract.EventProductDeleted,
         Name:    name,
+        Reason:  reason,
     }
 }
 
@@ -465,7 +466,7 @@ func (s *Service) DeleteProduct(ctx context.Context, params contract.DeleteProdu
 
     product.Status = contract.ProductStatusDeleted
 
-    err = s.productRepository.Update(ctx, product, []Event{newDeletedEvent(product.ID, product.Name)})
+    err = s.productRepository.Update(ctx, product, []Event{newDeletedEvent(product.ID, product.Name, params.Reason)})
     if err != nil {
         return err
     }
