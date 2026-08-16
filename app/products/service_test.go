@@ -771,3 +771,35 @@ func TestListProducts_when_filter_by_created_date_then_filtered(t *testing.T) {
 
 	require.Empty(t, products)
 }
+
+func TestSearchProducts_when_search_in_description_then_matching_returned(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	otherPid := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = ANY($1::uuid[])`,
+			[]string{pid, otherPid})
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "SearchDesc", Description: "This is a unique description"})
+	require.NoError(t, err)
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: otherPid, UserID: userID, Name: "OtherProduct", Description: "Some other description"})
+	require.NoError(t, err)
+
+	products, err := application.SearchProducts(ctx, contract.SearchProducts{Query: "unique", SearchIn: "description"})
+	require.NoError(t, err)
+
+	require.Len(t, products, 1)
+	require.Equal(t, pid, products[0].ID)
+}
