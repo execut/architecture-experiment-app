@@ -23,18 +23,26 @@ var _ events.Entity = (*Product)(nil)
 type ProductStatus string
 
 const (
-    ProductStatusPending ProductStatus = "pending"
+    ProductStatusPending  ProductStatus = "pending"
+    ProductStatusApproved ProductStatus = "approved"
+)
+
+type ProductApproveReason string
+
+const (
+    ProductApproveReasonModerator ProductApproveReason = "Moderator"
 )
 
 // Product — агрегат товара.
 type Product struct {
-    id      string
-    userID  string
-    name    string
-    status  ProductStatus
-    version int64
-    events  []events.Event
-    exists  bool
+    id            string
+    userID        string
+    name          string
+    status        ProductStatus
+    approveReason ProductApproveReason
+    version       int64
+    events        []events.Event
+    exists        bool
 }
 
 // NewProduct создаёт агрегат по идентификатору. Идентификатор обязан быть UUID.
@@ -75,6 +83,11 @@ func (p *Product) UpdateName(name string) error {
     return nil
 }
 
+// Approve одобряет товар модератором.
+func (p *Product) Approve(moderatorID string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{ModeratorID: moderatorID}))
+}
+
 func (p *Product) EventList() []events.Event {
     return p.events
 }
@@ -87,6 +100,9 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.status = ProductStatusPending
     case EventProductUpdated:
         p.name = payload.Name
+    case EventProductApproved:
+        p.status = ProductStatusApproved
+        p.approveReason = ProductApproveReasonModerator
     }
 
     p.version = event.Version()
@@ -120,6 +136,10 @@ func (p *Product) Name() string {
 
 func (p *Product) Status() ProductStatus {
     return p.status
+}
+
+func (p *Product) ApproveReason() ProductApproveReason {
+    return p.approveReason
 }
 
 func (p *Product) Version() int64 {

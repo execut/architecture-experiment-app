@@ -10,7 +10,6 @@ import (
     events "architecture-bricks/pkg/optimistic-locking/business-events/domain"
 
     "github.com/google/uuid"
-    "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -34,9 +33,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 
     if product.Exists() {
         result, err := tx.Exec(ctx, `
-            UPDATE product SET name = $1, version = version + 1
-            WHERE id = $2 AND version = $3`,
-            product.Name(), product.ID(), product.Version()-1)
+            UPDATE product SET name = $1, status = $2, approve_reason = $3, version = version + 1
+            WHERE id = $4 AND version = $5`,
+            product.Name(), string(product.Status()), string(product.ApproveReason()), product.ID(), product.Version()-1)
         if err != nil {
             return err
         }
@@ -89,26 +88,42 @@ func (r *Repository) Load(ctx context.Context, id string) (*domain.Product, erro
         return nil, err
     }
 
-    var name, userID string
-    var status string
-    var version int64
-
-    err = r.pool.QueryRow(ctx, `
-        SELECT name, user_id, status, version
-        FROM product
-        WHERE id = $1`, id).Scan(&name, &userID, &status, &version)
+    rows, err := r.pool.Query(ctx, `
+        SELECT event, payload
+        FROM event
+        WHERE entry_id = $1
+        ORDER BY created_at ASC`, id)
     if err != nil {
-        if errors.Is(err, pgx.ErrNoRows) {
-            return nil, domain.ErrProductNotFound
-        }
-
         return nil, err
     }
+    defer rows.Close()
 
-    product.AddAndApplyEvent(events.NewEvent(version, domain.EventProductCreated{
-        UserID: userID,
-        Name:   name,
-    }))
+    var version int64
+    found := false
+    for rows.Next() {
+        found = true
+        version++
+
+        var eventType string
+        var payload []byte
+        if err := rows.Scan(&eventType, &payload); err != nil {
+            return nil, err
+        }
+
+        event, err := domain.EventFromStored(eventType, version, payload)
+        if err != nil {
+            return nil, err
+        }
+
+        product.AddAndApplyEvent(event)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+    if !found {
+        return nil, domain.ErrProductNotFound
+    }
+
     product.CleanEventList()
     product.MarkExists()
 
@@ -118,9 +133,11 @@ func (r *Repository) Load(ctx context.Context, id string) (*domain.Product, erro
 func eventName(event events.Event) string {
     switch event.Payload().(type) {
     case domain.EventProductCreated:
-        return "product_created"
+        return domain.EventTypeProductCreated
     case domain.EventProductUpdated:
-        return "product_updated"
+        return domain.EventTypeProductUpdated
+    case domain.EventProductApproved:
+        return domain.EventTypeProductApproved
     }
 
     return ""

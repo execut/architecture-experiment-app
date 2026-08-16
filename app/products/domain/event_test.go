@@ -1,0 +1,66 @@
+package domain_test
+
+import (
+    "encoding/json"
+    "testing"
+
+    "architecture-bricks/app/products/domain"
+
+    "github.com/stretchr/testify/require"
+)
+
+func TestEventFromStored(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_created_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductCreated{UserID: "user", Name: "Coffee"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductCreated, 1, payload)
+
+        require.NoError(t, err)
+        require.Equal(t, int64(1), event.Version())
+        created, ok := event.Payload().(domain.EventProductCreated)
+        require.True(t, ok)
+        require.Equal(t, "user", created.UserID)
+        require.Equal(t, "Coffee", created.Name)
+    })
+
+    t.Run("when_updated_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductUpdated{Name: "Tea"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductUpdated, 2, payload)
+
+        require.NoError(t, err)
+        updated, ok := event.Payload().(domain.EventProductUpdated)
+        require.True(t, ok)
+        require.Equal(t, "Tea", updated.Name)
+    })
+
+    t.Run("when_approved_event_then_reconstructed", func(t *testing.T) {
+        t.Parallel()
+
+        payload, err := json.Marshal(domain.EventProductApproved{ModeratorID: "mod"})
+        require.NoError(t, err)
+
+        event, err := domain.EventFromStored(domain.EventTypeProductApproved, 3, payload)
+
+        require.NoError(t, err)
+        approved, ok := event.Payload().(domain.EventProductApproved)
+        require.True(t, ok)
+        require.Equal(t, "mod", approved.ModeratorID)
+    })
+
+    t.Run("when_unknown_event_type_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        _, err := domain.EventFromStored("unknown", 1, []byte("{}"))
+
+        require.Error(t, err)
+    })
+}
