@@ -115,6 +115,7 @@ type ProductRepository interface {
     Update(ctx context.Context, product Product, events []Event) error
     GetHistory(ctx context.Context, productID string) ([]Event, error)
     ListByStatus(ctx context.Context, status contract.ProductStatus) ([]Product, error)
+    List(ctx context.Context, status contract.ProductStatus) ([]Product, error)
 }
 
 func normalizeName(name string) string {
@@ -369,7 +370,17 @@ func (s *Service) RejectedProducts(ctx context.Context, params contract.Rejected
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.productRepository.List(ctx, params.Status)
+    if err != nil {
+        return nil, err
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, toContractProduct(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) SearchProducts(ctx context.Context, params contract.SearchProducts) ([]contract.Product, error) {

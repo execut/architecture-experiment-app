@@ -505,6 +505,47 @@ func TestRestoreProduct(t *testing.T) {
     })
 }
 
+func TestListProducts(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_filter_by_status_then_filtered_products_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        userID := uuid.NewString()
+
+        repository.EXPECT().List(gomock.Any(), contract.ProductStatusApproved).Return([]products.Product{
+            {
+                ID:            productID,
+                UserID:        userID,
+                Name:          "ApprovedFilter",
+                Status:        contract.ProductStatusApproved,
+                ApproveReason: contract.ProductApproveReasonModerator,
+            },
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        result, err := service.ListProducts(context.Background(), contract.ListProducts{
+            Status: contract.ProductStatusApproved,
+        })
+
+        require.NoError(t, err)
+        require.Equal(t, []contract.Product{
+            {
+                ID:            productID,
+                UserID:        userID,
+                Name:          "ApprovedFilter",
+                Status:        contract.ProductStatusApproved,
+                ApproveReason: contract.ProductApproveReasonModerator,
+            },
+        }, result)
+    })
+}
+
 func TestGetProduct(t *testing.T) {
     t.Parallel()
 

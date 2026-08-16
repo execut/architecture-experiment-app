@@ -234,6 +234,35 @@ func (r *productRepository) ListByStatus(ctx context.Context, status contract.Pr
     }
     defer rows.Close()
 
+    return scanProducts(rows)
+}
+
+func (r *productRepository) List(ctx context.Context, status contract.ProductStatus) ([]Product, error) {
+    query := `
+        SELECT id, name, user_id, status, approve_reason, rejection_reason,
+               category, price, quantity, low_stock_threshold, description, version
+        FROM product`
+    args := []any{}
+
+    if status != "" {
+        query += `
+        WHERE status = $1`
+        args = append(args, status)
+    }
+
+    query += `
+        ORDER BY created_at`
+
+    rows, err := r.pool.Query(ctx, query, args...)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    return scanProducts(rows)
+}
+
+func scanProducts(rows pgx.Rows) ([]Product, error) {
     products := []Product{}
     for rows.Next() {
         var product Product
