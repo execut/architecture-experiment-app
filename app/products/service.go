@@ -85,6 +85,17 @@ func (s *Service) ApproveProduct(ctx context.Context, params contract.ApprovePro
 }
 
 func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProduct) error {
+    product, err := s.repository.Load(ctx, params.ProductID)
+    if err != nil {
+        return s.mapper.Map(err)
+    }
+
+    product.Reject(params.ModeratorID)
+
+    if err := s.repository.Save(ctx, product); err != nil {
+        return s.mapper.Map(err)
+    }
+
     return nil
 }
 
@@ -111,11 +122,12 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
     }
 
     return contract.Product{
-        ID:            product.ID(),
-        Name:          product.Name(),
-        UserID:        product.UserID(),
-        Status:        contract.ProductStatus(product.Status()),
-        ApproveReason: contract.ProductApproveReason(product.ApproveReason()),
+        ID:              product.ID(),
+        Name:            product.Name(),
+        UserID:          product.UserID(),
+        Status:          contract.ProductStatus(product.Status()),
+        ApproveReason:   contract.ProductApproveReason(product.ApproveReason()),
+        RejectionReason: contract.ProductRejectionReason(product.RejectionReason()),
     }, nil
 }
 

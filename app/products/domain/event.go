@@ -11,6 +11,7 @@ const (
     EventTypeProductCreated  = "product_created"
     EventTypeProductUpdated  = "product_updated"
     EventTypeProductApproved = "product_approved"
+    EventTypeProductRejected = "product_rejected"
 )
 
 // EventProductCreated — событие создания товара.
@@ -26,6 +27,11 @@ type EventProductUpdated struct {
 
 // EventProductApproved — событие одобрения товара модератором.
 type EventProductApproved struct {
+    ModeratorID string
+}
+
+// EventProductRejected — событие отклонения товара модератором.
+type EventProductRejected struct {
     ModeratorID string
 }
 
@@ -48,6 +54,13 @@ func EventFromStored(eventType string, version int64, payload []byte) (events.Ev
         return events.NewEvent(version, p), nil
     case EventTypeProductApproved:
         var p EventProductApproved
+        if err := json.Unmarshal(payload, &p); err != nil {
+            return events.Event{}, err
+        }
+
+        return events.NewEvent(version, p), nil
+    case EventTypeProductRejected:
+        var p EventProductRejected
         if err := json.Unmarshal(payload, &p); err != nil {
             return events.Event{}, err
         }

@@ -33,9 +33,9 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
 
     if product.Exists() {
         result, err := tx.Exec(ctx, `
-            UPDATE product SET name = $1, status = $2, approve_reason = $3, version = version + 1
-            WHERE id = $4 AND version = $5`,
-            product.Name(), string(product.Status()), string(product.ApproveReason()), product.ID(), product.Version()-1)
+            UPDATE product SET name = $1, status = $2, approve_reason = $3, rejection_reason = $4, version = version + 1
+            WHERE id = $5 AND version = $6`,
+            product.Name(), string(product.Status()), string(product.ApproveReason()), string(product.RejectionReason()), product.ID(), product.Version()-1)
         if err != nil {
             return err
         }
@@ -138,6 +138,8 @@ func eventName(event events.Event) string {
         return domain.EventTypeProductUpdated
     case domain.EventProductApproved:
         return domain.EventTypeProductApproved
+    case domain.EventProductRejected:
+        return domain.EventTypeProductRejected
     }
 
     return ""

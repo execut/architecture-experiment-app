@@ -86,6 +86,21 @@ func TestProductServiceLifecycle(t *testing.T) {
         require.Equal(t, contract.ProductStatusApproved, product.Status)
         require.Equal(t, contract.ProductApproveReasonModerator, product.ApproveReason)
     })
+
+    t.Run("reject", func(t *testing.T) {
+        err := application.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   productID,
+            ModeratorID: uuid.NewString(),
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.ProductStatusRejected, product.Status)
+        require.Equal(t, contract.ProductRejectionReasonModerator, product.RejectionReason)
+    })
 }
 
 // TestProductStubMethodsSmoke — smoke-тесты нереализованных (stub) методов сервиса.
@@ -106,9 +121,6 @@ func TestProductStubMethodsSmoke(t *testing.T) {
     }))
     require.NoError(t, application.UpdateProductQuantity(ctx, contract.UpdateProductQuantity{
         ProductID: productID, UserID: userID, Quantity: 1,
-    }))
-    require.NoError(t, application.RejectProduct(ctx, contract.RejectProduct{
-        ProductID: productID, ModeratorID: userID, Reason: "x",
     }))
     require.NoError(t, application.DeleteProduct(ctx, contract.DeleteProduct{
         ProductID: productID, UserID: userID, Reason: "x",

@@ -25,6 +25,7 @@ type ProductStatus string
 const (
     ProductStatusPending  ProductStatus = "pending"
     ProductStatusApproved ProductStatus = "approved"
+    ProductStatusRejected ProductStatus = "rejected"
 )
 
 type ProductApproveReason string
@@ -33,16 +34,23 @@ const (
     ProductApproveReasonModerator ProductApproveReason = "Moderator"
 )
 
+type ProductRejectionReason string
+
+const (
+    ProductRejectionReasonModerator ProductRejectionReason = "Moderator"
+)
+
 // Product — агрегат товара.
 type Product struct {
-    id            string
-    userID        string
-    name          string
-    status        ProductStatus
-    approveReason ProductApproveReason
-    version       int64
-    events        []events.Event
-    exists        bool
+    id              string
+    userID          string
+    name            string
+    status          ProductStatus
+    approveReason   ProductApproveReason
+    rejectionReason ProductRejectionReason
+    version         int64
+    events          []events.Event
+    exists          bool
 }
 
 // NewProduct создаёт агрегат по идентификатору. Идентификатор обязан быть UUID.
@@ -88,6 +96,11 @@ func (p *Product) Approve(moderatorID string) {
     p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductApproved{ModeratorID: moderatorID}))
 }
 
+// Reject отклоняет товар модератором.
+func (p *Product) Reject(moderatorID string) {
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductRejected{ModeratorID: moderatorID}))
+}
+
 func (p *Product) EventList() []events.Event {
     return p.events
 }
@@ -103,6 +116,9 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
     case EventProductApproved:
         p.status = ProductStatusApproved
         p.approveReason = ProductApproveReasonModerator
+    case EventProductRejected:
+        p.status = ProductStatusRejected
+        p.rejectionReason = ProductRejectionReasonModerator
     }
 
     p.version = event.Version()
@@ -140,6 +156,10 @@ func (p *Product) Status() ProductStatus {
 
 func (p *Product) ApproveReason() ProductApproveReason {
     return p.approveReason
+}
+
+func (p *Product) RejectionReason() ProductRejectionReason {
+    return p.rejectionReason
 }
 
 func (p *Product) Version() int64 {

@@ -43,6 +43,14 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
         require.Equal(t, int64(3), product.Version())
     })
+
+    t.Run("reject", func(t *testing.T) {
+        product.Reject(uuid.NewString())
+
+        require.Equal(t, domain.ProductStatusRejected, product.Status())
+        require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
+        require.Equal(t, int64(4), product.Version())
+    })
 }
 
 func TestNewProduct(t *testing.T) {
@@ -141,6 +149,22 @@ func TestProductApprove(t *testing.T) {
 
     require.Equal(t, domain.ProductStatusApproved, product.Status())
     require.Equal(t, domain.ProductApproveReasonModerator, product.ApproveReason())
+    require.Len(t, product.EventList(), 2)
+}
+
+func TestProductReject(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee")
+    require.NoError(t, err)
+
+    product.Reject(uuid.NewString())
+
+    require.Equal(t, domain.ProductStatusRejected, product.Status())
+    require.Equal(t, domain.ProductRejectionReasonModerator, product.RejectionReason())
     require.Len(t, product.EventList(), 2)
 }
 
