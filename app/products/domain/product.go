@@ -242,6 +242,10 @@ func (p *Product) ChangeQuantity(newQuantity uint64) error {
 
 // Block — блокирует товар модератором с указанием причины.
 func (p *Product) Block(moderatorID string, reason string) error {
+	if p.status == statusDeleted {
+		return ErrProductAlreadyDeleted
+	}
+
 	if err := validateID(moderatorID); err != nil {
 		return ErrInvalidUserID
 	}

@@ -372,6 +372,18 @@ func TestBlock_when_invalid_moderator_id_then_error(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrInvalidUserID)
 }
 
+func TestBlock_when_deleted_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	require.NoError(t, err)
+	require.NoError(t, product.MarkDeleted())
+
+	err = product.Block(uuid.NewString(), "")
+
+	require.ErrorIs(t, err, domain.ErrProductAlreadyDeleted)
+}
+
 func TestUnblock_then_status_pending(t *testing.T) {
 	t.Parallel()
 
