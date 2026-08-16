@@ -1081,6 +1081,38 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, desc, product.Description)
     })
 
+    t.Run("extended_update", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "ExtendedUpdate",
+        })
+        require.NoError(t, err)
+
+        newCategory := "Food"
+        newPrice := uint64(2500)
+
+        err = service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID:   pid,
+            UserID:      userID,
+            Name:        "Updated",
+            NewCategory: &newCategory,
+            NewPrice:    &newPrice,
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+        require.NoError(t, err)
+        require.Equal(t, "Updated", product.Name)
+        require.Equal(t, "Food", product.Category)
+        require.Equal(t, uint64(2500), product.Price)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

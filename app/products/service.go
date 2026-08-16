@@ -162,9 +162,47 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
         return err
     }
 
-    if currentName == params.Name {
+    hasChanges := false
+    sets := make([]string, 0, 5)
+    args := make([]any, 0, 5)
+
+    args = append(args, params.Name)
+    sets = append(sets, `name = $`+strconv.Itoa(len(args)))
+    if params.Name != currentName {
+        hasChanges = true
+    }
+
+    if params.NewCategory != nil {
+        args = append(args, *params.NewCategory)
+        sets = append(sets, `category = $`+strconv.Itoa(len(args)))
+        hasChanges = true
+    }
+    if params.NewPrice != nil {
+        args = append(args, *params.NewPrice)
+        sets = append(sets, `price = $`+strconv.Itoa(len(args)))
+        hasChanges = true
+    }
+    if params.NewQuantity != nil {
+        args = append(args, *params.NewQuantity)
+        sets = append(sets, `quantity = $`+strconv.Itoa(len(args)))
+        hasChanges = true
+    }
+    if params.NewDescription != nil {
+        args = append(args, *params.NewDescription)
+        sets = append(sets, `description = $`+strconv.Itoa(len(args)))
+        hasChanges = true
+    }
+
+    if !hasChanges {
         return contract.ErrProductNameNotChanged
     }
+
+    args = append(args, contract.ProductStatusPending, params.ProductID, version)
+    sets = append(sets, `status = $`+strconv.Itoa(len(args)-2))
+    sets = append(sets, `approve_reason = NULL`)
+    sets = append(sets, `rejection_reason = NULL`)
+
+    query := `UPDATE product SET ` + strings.Join(sets, ", ") + `, version = version + 1 WHERE id = $` + strconv.Itoa(len(args)-1) + ` AND version = $` + strconv.Itoa(len(args))
 
     tx, err := s.db.Begin(ctx)
     if err != nil {
@@ -172,10 +210,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     }
     defer func() { _ = tx.Rollback(ctx) }()
 
-    tag, err := tx.Exec(ctx,
-        `UPDATE product SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $3 AND version = $4`,
-        params.Name, contract.ProductStatusPending, params.ProductID, version,
-    )
+    tag, err := tx.Exec(ctx, query, args...)
     if err != nil {
         return err
     }
