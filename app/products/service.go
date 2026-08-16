@@ -200,6 +200,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         Status:        status,
         ApproveReason: approveReason,
         Category:      params.Category,
+        Price:         params.Price,
         Version:       1,
     }, events)
     if err != nil {
