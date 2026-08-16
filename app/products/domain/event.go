@@ -32,6 +32,7 @@ type EventProductCreated struct {
     Price             uint64
     Quantity          uint64
     LowStockThreshold uint64
+    IdempotencyKey    string
 }
 
 // EventProductUpdated — событие обновления названия товара.

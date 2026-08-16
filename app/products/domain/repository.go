@@ -35,6 +35,7 @@ type ProductRepository interface {
     Save(ctx context.Context, product *Product) error
     Load(ctx context.Context, id string) (*Product, error)
     LoadTimestamps(ctx context.Context, id string) (createdAt, updatedAt string, err error)
+    ExistsByKey(ctx context.Context, key string) (bool, error)
     LoadHistory(ctx context.Context, id, dateFrom, dateTo string) ([]HistoryRecord, error)
     ListPending(ctx context.Context, page, limit uint64) ([]*Product, error)
     ListRejected(ctx context.Context) ([]*Product, error)

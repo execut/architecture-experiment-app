@@ -670,3 +670,31 @@ func TestProductHistoryDateRange(t *testing.T) {
     require.NoError(t, err)
     require.Empty(t, history)
 }
+
+// TestProductCreateIdempotency — интеграционный тест идемпотентности создания.
+func TestProductCreateIdempotency(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    pid := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProduct(t, ctx, databaseURL, pid)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "Idempotent", IdempotencyKey: "key-42"})
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "Idempotent", IdempotencyKey: "key-42"})
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: pid})
+    require.NoError(t, err)
+    require.Equal(t, "Idempotent", product.Name)
+}

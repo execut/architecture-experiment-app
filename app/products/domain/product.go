@@ -74,6 +74,7 @@ type Product struct {
     price           uint64
     quantity        uint64
     lowStockThreshold uint64
+    idempotencyKey  string
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
@@ -95,7 +96,7 @@ func NewProduct(id string) (*Product, error) {
 // Create создаёт товар с указанием пользователя, названия, категории, цены, количества и порога остатков.
 // При requirePriceQuantity=true цена и количество обязаны быть больше нуля.
 // Товары с названием «Кот» или «Собака» автоматически одобряются с причиной "Auto".
-func (p *Product) Create(userID, name, category, description string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool) error {
+func (p *Product) Create(userID, name, category, description string, price, quantity, lowStockThreshold uint64, requirePriceQuantity bool, idempotencyKey string) error {
     if _, err := uuid.Parse(userID); err != nil {
         return ErrInvalidUserID
     }
@@ -129,6 +130,7 @@ func (p *Product) Create(userID, name, category, description string, price, quan
         Price:             price,
         Quantity:          quantity,
         LowStockThreshold: lowStockThreshold,
+        IdempotencyKey:    idempotencyKey,
     }))
 
     if name == autoApproveNameCat || name == autoApproveNameDog {
@@ -280,6 +282,7 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.price = payload.Price
         p.quantity = payload.Quantity
         p.lowStockThreshold = payload.LowStockThreshold
+        p.idempotencyKey = payload.IdempotencyKey
         p.status = ProductStatusPending
     case EventProductUpdated:
         p.name = payload.Name
@@ -373,6 +376,10 @@ func (p *Product) Quantity() uint64 {
 
 func (p *Product) LowStockThreshold() uint64 {
     return p.lowStockThreshold
+}
+
+func (p *Product) IdempotencyKey() string {
+    return p.idempotencyKey
 }
 
 func (p *Product) Status() ProductStatus {
