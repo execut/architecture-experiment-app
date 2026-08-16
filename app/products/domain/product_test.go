@@ -362,6 +362,47 @@ func TestChangePrice_then_price_changed(t *testing.T) {
 	require.Equal(t, uint64(2500), product.EventList()[1].Price)
 }
 
+func TestChangePrice_when_increase_over_30_percent_then_returns_to_moderation(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1000, 0, 0, "", false, "")
+	require.NoError(t, err)
+	require.NoError(t, product.Approve(uuid.NewString(), ""))
+
+	err = product.ChangePrice(1310)
+
+	require.NoError(t, err)
+	require.Equal(t, "pending", product.Status())
+	require.Empty(t, product.ApproveReason())
+}
+
+func TestChangePrice_when_increase_exactly_30_percent_then_stays_approved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1000, 0, 0, "", false, "")
+	require.NoError(t, err)
+	require.NoError(t, product.Approve(uuid.NewString(), ""))
+
+	err = product.ChangePrice(1300)
+
+	require.NoError(t, err)
+	require.Equal(t, "approved", product.Status())
+}
+
+func TestChangePrice_when_decrease_over_30_percent_then_returns_to_moderation(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 1000, 0, 0, "", false, "")
+	require.NoError(t, err)
+	require.NoError(t, product.Approve(uuid.NewString(), ""))
+
+	err = product.ChangePrice(690)
+
+	require.NoError(t, err)
+	require.Equal(t, "pending", product.Status())
+	require.Empty(t, product.ApproveReason())
+}
+
 func TestChangeQuantity_then_quantity_changed(t *testing.T) {
 	t.Parallel()
 

@@ -236,17 +236,33 @@ func (p *Product) Restore() error {
 	return nil
 }
 
-// ChangePrice — изменяет цену товара.
+// ChangePrice — изменяет цену товара; при скачке более чем на 30% товар уходит на модерацию.
 func (p *Product) ChangePrice(newPrice uint64) error {
 	if newPrice > maxPrice {
 		return ErrProductPriceExceeded
 	}
 
+	oldPrice := p.price
 	p.price = newPrice
 	p.version++
 	p.recordEvent(Event{Type: EventProductPriceChanged, Price: newPrice})
 
+	if oldPrice > 0 && isLargePriceChange(oldPrice, newPrice) {
+		p.status = statusPending
+		p.approveReason = ""
+		p.rejectionReason = ""
+	}
+
 	return nil
+}
+
+func isLargePriceChange(oldPrice uint64, newPrice uint64) bool {
+	diff := float64(newPrice) - float64(oldPrice)
+	if diff < 0 {
+		diff = -diff
+	}
+
+	return diff/float64(oldPrice) > 0.3
 }
 
 // ChangeQuantity — изменяет количество товара на складе.
