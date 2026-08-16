@@ -342,7 +342,46 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {
-    return nil, nil
+    rows, err := s.db.Query(ctx,
+        `SELECT id, name, user_id, status, approve_reason, rejection_reason FROM product WHERE status = $1`,
+        contract.ProductStatusPending,
+    )
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products, err := s.scanProducts(rows)
+    if err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
+func (s *Service) scanProducts(rows pgx.Rows) ([]contract.Product, error) {
+    products := make([]contract.Product, 0)
+    for rows.Next() {
+        var product contract.Product
+        var approveReason *string
+        var rejectionReason *string
+        if err := rows.Scan(&product.ID, &product.Name, &product.UserID, &product.Status, &approveReason, &rejectionReason); err != nil {
+            return nil, err
+        }
+        if approveReason != nil {
+            product.ApproveReason = contract.ProductApproveReason(*approveReason)
+        }
+        if rejectionReason != nil {
+            product.RejectionReason = contract.ProductRejectionReason(*rejectionReason)
+        }
+
+        products = append(products, product)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
