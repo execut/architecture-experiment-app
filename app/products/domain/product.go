@@ -175,6 +175,15 @@ func (p *Product) ChangePrice(newPrice uint64) error {
 	return nil
 }
 
+// ChangeQuantity — изменяет количество товара на складе.
+func (p *Product) ChangeQuantity(newQuantity uint64) error {
+	p.quantity = newQuantity
+	p.version++
+	p.recordEvent(Event{Type: EventProductQuantityChanged, Name: p.name, Quantity: newQuantity})
+
+	return nil
+}
+
 func (p *Product) Version() int {
 	return p.version
 }

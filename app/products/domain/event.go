@@ -8,7 +8,8 @@ const (
 	EventProductAutoApproved = "product_auto_approved"
 	EventProductDeleted      = "product_deleted"
 	EventProductRestored     = "product_restored"
-	EventProductPriceChanged = "product_price_changed"
+	EventProductPriceChanged   = "product_price_changed"
+	EventProductQuantityChanged = "product_quantity_changed"
 )
 
 // Event — бизнес-событие товара для истории.
