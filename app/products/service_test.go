@@ -379,3 +379,37 @@ func TestProductListProductsCategory(t *testing.T) {
     require.Contains(t, products, contract.Product{ID: catID, Name: "Coffee", UserID: userID, Status: contract.ProductStatusPending, Category: "Beverages"})
     require.NotContains(t, products, contract.Product{ID: otherCatID, Name: "Tea", UserID: userID, Status: contract.ProductStatusPending, Category: "Snacks"})
 }
+
+// TestProductListProductsPrice — интеграционный тест фильтрации товаров по диапазону цен.
+func TestProductListProductsPrice(t *testing.T) {
+    t.Parallel()
+
+    databaseURL := testhelper.TestDatabaseURL(t)
+    ctx := context.Background()
+    testhelper.WaitDB(t, ctx, databaseURL)
+
+    application := testhelper.NewTestApplication(t, ctx)
+
+    cheapID := uuid.NewString()
+    inRangeID := uuid.NewString()
+    expensiveID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        testhelper.CleanupProducts(t, ctx, databaseURL, []string{cheapID, inRangeID, expensiveID})
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{ProductID: cheapID, UserID: userID, Name: "Cheap", Price: 500})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: inRangeID, UserID: userID, Name: "Mid", Price: 2000})
+    require.NoError(t, err)
+    err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: expensiveID, UserID: userID, Name: "Expensive", Price: 5000})
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{PriceFrom: 1000, PriceTo: 3000})
+
+    require.NoError(t, err)
+    require.Contains(t, products, contract.Product{ID: inRangeID, Name: "Mid", UserID: userID, Status: contract.ProductStatusPending, Price: 2000})
+    require.NotContains(t, products, contract.Product{ID: cheapID, Name: "Cheap", UserID: userID, Status: contract.ProductStatusPending, Price: 500})
+    require.NotContains(t, products, contract.Product{ID: expensiveID, Name: "Expensive", UserID: userID, Status: contract.ProductStatusPending, Price: 5000})
+}
