@@ -12,6 +12,15 @@ type HistoryRecord struct {
     Event events.Event
 }
 
+// Stats — статистика модерации за период.
+type Stats struct {
+    PeriodStart   string
+    PeriodEnd     string
+    TotalCreated  uint64
+    TotalApproved uint64
+    TotalRejected uint64
+}
+
 // ProductRepository — интерфейс хранилища агрегата Product.
 type ProductRepository interface {
     Save(ctx context.Context, product *Product) error
@@ -21,4 +30,5 @@ type ProductRepository interface {
     ListRejected(ctx context.Context) ([]*Product, error)
     ListFiltered(ctx context.Context, status ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*Product, error)
     SearchByName(ctx context.Context, query string) ([]*Product, error)
+    Statistics(ctx context.Context, dateFrom, dateTo string) (Stats, error)
 }

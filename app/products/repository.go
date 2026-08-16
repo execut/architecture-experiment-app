@@ -5,6 +5,7 @@ import (
     "encoding/json"
     "errors"
     "fmt"
+    "strings"
 
     "architecture-bricks/app/products/domain"
 
@@ -374,6 +375,46 @@ func (r *Repository) scanAndBuildProduct(row pgx.Row) (*domain.Product, error) {
     product.MarkExists()
 
     return product, nil
+}
+
+func (r *Repository) Statistics(ctx context.Context, dateFrom, dateTo string) (domain.Stats, error) {
+    query := `
+        SELECT
+            COUNT(*) FILTER (WHERE event = $1),
+            COUNT(*) FILTER (WHERE event = $2),
+            COUNT(*) FILTER (WHERE event = $3)
+        FROM event`
+    args := []interface{}{
+        domain.EventTypeProductCreated,
+        domain.EventTypeProductApproved,
+        domain.EventTypeProductRejected,
+    }
+
+    var conds []string
+    if dateFrom != "" {
+        args = append(args, dateFrom)
+        conds = append(conds, fmt.Sprintf("created_at >= $%d", len(args)))
+    }
+    if dateTo != "" {
+        args = append(args, dateTo)
+        conds = append(conds, fmt.Sprintf("created_at <= $%d", len(args)))
+    }
+    if len(conds) > 0 {
+        query += " WHERE " + strings.Join(conds, " AND ")
+    }
+
+    var created, approved, rejected uint64
+    if err := r.pool.QueryRow(ctx, query, args...).Scan(&created, &approved, &rejected); err != nil {
+        return domain.Stats{}, err
+    }
+
+    return domain.Stats{
+        PeriodStart:   dateFrom,
+        PeriodEnd:     dateTo,
+        TotalCreated:  created,
+        TotalApproved: approved,
+        TotalRejected: rejected,
+    }, nil
 }
 
 func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {
