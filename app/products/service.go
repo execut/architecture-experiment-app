@@ -26,6 +26,7 @@ type Product struct {
     Quantity          uint64
     LowStockThreshold uint64
     Description       string
+    IdempotencyKey    string
     Version           int
     CreatedAt         time.Time
     UpdatedAt         *time.Time
@@ -302,6 +303,7 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
         Quantity:      params.Quantity,
         LowStockThreshold: params.LowStockThreshold,
         Description:      params.Description,
+        IdempotencyKey:   params.IdempotencyKey,
         Version:          1,
     }, events)
     if err != nil {

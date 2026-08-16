@@ -1409,6 +1409,39 @@ func TestProductHistoryDateRangeIntegration(t *testing.T) {
     require.Empty(t, history)
 }
 
+func TestCreateProductIdempotencyIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "Idempotent",
+        IdempotencyKey: "key-42",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID:      productID,
+        UserID:         userID,
+        Name:           "Idempotent",
+        IdempotencyKey: "key-42",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Equal(t, "Idempotent", product.Name)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 
