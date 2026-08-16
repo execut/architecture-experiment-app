@@ -57,6 +57,46 @@ func (s *Service) CreateProduct(ctx context.Context, params contract.CreateProdu
 }
 
 func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProduct) error {
+    if _, err := uuid.Parse(params.ProductID); err != nil {
+        return contract.ErrInvalidProductID
+    }
+
+    if _, err := uuid.Parse(params.UserID); err != nil {
+        return contract.ErrInvalidUserID
+    }
+
+    if params.Name == "" {
+        return contract.ErrProductNameRequired
+    }
+
+    var currentName string
+    var version int
+    err := s.db.QueryRow(ctx,
+        `SELECT name, version FROM product WHERE id = $1`,
+        params.ProductID,
+    ).Scan(&currentName, &version)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return contract.ErrProductNotFound
+    }
+    if err != nil {
+        return err
+    }
+
+    if currentName == params.Name {
+        return contract.ErrProductNameNotChanged
+    }
+
+    tag, err := s.db.Exec(ctx,
+        `UPDATE product SET name = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+        params.Name, params.ProductID, version,
+    )
+    if err != nil {
+        return err
+    }
+    if tag.RowsAffected() == 0 {
+        return contract.ErrProductAlreadyChanged
+    }
+
     return nil
 }
 

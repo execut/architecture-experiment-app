@@ -72,6 +72,36 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 
+    t.Run("update_name", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   "Tea",
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
+
+    t.Run("update_name_not_changed", func(t *testing.T) {
+        err := service.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductNameNotChanged)
+    })
+
     t.Run("create_duplicate", func(t *testing.T) {
         err := service.CreateProduct(ctx, contract.CreateProduct{
             ProductID: productID,
@@ -143,11 +173,6 @@ func TestStubMethods(t *testing.T) {
     userID := uuid.NewString()
     moderatorID := uuid.NewString()
 
-    require.NoError(t, service.UpdateProduct(ctx, contract.UpdateProduct{
-        ProductID: productID,
-        UserID:    userID,
-        Name:      "Tea",
-    }))
     require.NoError(t, service.UpdateProductPrice(ctx, contract.UpdateProductPrice{
         ProductID: productID,
         UserID:    userID,
