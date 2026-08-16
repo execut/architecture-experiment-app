@@ -1380,6 +1380,35 @@ func TestDeleteProductWithReasonIntegration(t *testing.T) {
     require.Equal(t, "No longer needed", history[1].Reason)
 }
 
+func TestProductHistoryDateRangeIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "DateRange",
+    })
+    require.NoError(t, err)
+
+    history, err := application.ProductHistory(ctx, contract.ProductHistory{
+        ProductID: productID,
+        DateFrom:  "2020-01-01",
+        DateTo:    "2020-12-31",
+    })
+
+    require.NoError(t, err)
+    require.Empty(t, history)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 

@@ -182,17 +182,33 @@ func (r *productRepository) Update(ctx context.Context, product Product, events 
     return nil
 }
 
-func (r *productRepository) GetHistory(ctx context.Context, productID string, eventType contract.ProductEvent) ([]Event, error) {
+func (r *productRepository) GetHistory(ctx context.Context, productID string, eventType contract.ProductEvent, dateFrom string, dateTo string) ([]Event, error) {
     query := `
         SELECT id, entry_id, event, payload
         FROM event
         WHERE entry_id = $1`
     args := []any{productID}
+    argNum := 2
 
     if eventType != "" {
-        query += `
-        AND event = $2`
+        query += fmt.Sprintf(`
+        AND event = $%d`, argNum)
         args = append(args, eventType)
+        argNum++
+    }
+
+    if dateFrom != "" {
+        query += fmt.Sprintf(`
+        AND created_at >= $%d`, argNum)
+        args = append(args, dateFrom)
+        argNum++
+    }
+
+    if dateTo != "" {
+        query += fmt.Sprintf(`
+        AND created_at <= $%d`, argNum)
+        args = append(args, dateTo)
+        argNum++
     }
 
     query += `

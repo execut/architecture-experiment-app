@@ -350,7 +350,7 @@ func TestProductHistory(t *testing.T) {
         repository := mocks.NewMockProductRepository(ctrl)
         productID := uuid.NewString()
 
-        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.ProductEvent("")).Return([]products.Event{
+        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.ProductEvent(""), "", "").Return([]products.Event{
             {
                 ID:            uuid.NewString(),
                 EntryID:       productID,
@@ -385,7 +385,7 @@ func TestProductHistory(t *testing.T) {
         repository := mocks.NewMockProductRepository(ctrl)
         productID := uuid.NewString()
 
-        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.EventProductCreated).Return([]products.Event{
+        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.EventProductCreated, "", "").Return([]products.Event{
             {
                 ID:      uuid.NewString(),
                 EntryID: productID,
@@ -405,6 +405,28 @@ func TestProductHistory(t *testing.T) {
         require.NoError(t, err)
         require.Len(t, rows, 1)
         require.Equal(t, contract.EventProductCreated, rows[0].Event)
+    })
+
+    t.Run("when_filter_by_date_range_then_filtered_rows_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().GetHistory(gomock.Any(), productID, contract.ProductEvent(""), "2020-01-01", "2020-12-31").Return([]products.Event{}, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        rows, err := service.ProductHistory(context.Background(), contract.ProductHistory{
+            ProductID: productID,
+            DateFrom:  "2020-01-01",
+            DateTo:    "2020-12-31",
+        })
+
+        require.NoError(t, err)
+        require.Empty(t, rows)
     })
 }
 
