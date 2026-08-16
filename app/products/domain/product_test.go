@@ -159,6 +159,27 @@ func TestProductUpdateApprovedName(t *testing.T) {
     require.Empty(t, product.ApproveReason())
 }
 
+func TestProductUpdateRejectedName(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Old rejected")
+    require.NoError(t, err)
+
+    err = product.Reject(uuid.NewString())
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusRejected, product.Status())
+
+    err = product.UpdateName("New rejected")
+
+    require.NoError(t, err)
+    require.Equal(t, "New rejected", product.Name())
+    require.Equal(t, domain.ProductStatusPending, product.Status(), "товар возвращается на модерацию")
+    require.Empty(t, product.RejectionReason())
+}
+
 func TestProductApprove(t *testing.T) {
     t.Parallel()
 
