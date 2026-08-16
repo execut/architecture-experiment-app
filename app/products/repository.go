@@ -482,16 +482,16 @@ func (r *Repository) saveCreated(ctx context.Context, event domain.ProductCreate
 }
 
 func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Product, error) {
-    var name, userID, category, description, status, approveReason, rejectionReason string
+    var name, userID, category, description, status, approveReason, rejectionReason, createdAt, updatedAt string
     var price, quantity uint64
     var version int
 
     err := r.pool.QueryRow(ctx, `
-        SELECT name, user_id, category, price, quantity, description, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, '')
+        SELECT name, user_id, category, price, quantity, description, version, status, COALESCE(approve_reason, ''), COALESCE(rejection_reason, ''), created_at::text, COALESCE(updated_at, created_at)::text
         FROM product
         WHERE id = $1`,
         id.Value(),
-    ).Scan(&name, &userID, &category, &price, &quantity, &description, &version, &status, &approveReason, &rejectionReason)
+    ).Scan(&name, &userID, &category, &price, &quantity, &description, &version, &status, &approveReason, &rejectionReason, &createdAt, &updatedAt)
     if errors.Is(err, pgx.ErrNoRows) {
         return nil, domain.ErrProductNotFound
     }
@@ -547,6 +547,8 @@ func (r *Repository) Load(ctx context.Context, id domain.ProductID) (*domain.Pro
         }))
     }
     product.CleanEventList()
+
+    product.SetTimestamps(createdAt, updatedAt)
 
     return product, nil
 }

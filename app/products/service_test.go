@@ -1000,6 +1000,37 @@ func TestProductExtendedUpdate(t *testing.T) {
     require.Equal(t, "Desc", product.Description)
 }
 
+func TestProductGetTimestamps(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Timestamps",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{
+        ProductID:         productID,
+        IncludeTimestamps: true,
+    })
+    require.NoError(t, err)
+    require.NotEmpty(t, product.CreatedAt)
+    require.NotEmpty(t, product.UpdatedAt)
+
+    without, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+    require.NoError(t, err)
+    require.Empty(t, without.CreatedAt)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

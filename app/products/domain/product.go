@@ -18,6 +18,8 @@ type Product struct {
     status          ProductStatus
     approveReason   ProductApproveReason
     rejectionReason ProductRejectionReason
+    createdAt       string
+    updatedAt       string
     version         pkgversion.Version
     events          []pkgdomain.Event
 }
@@ -272,6 +274,19 @@ func (p *Product) Quantity() ProductQuantity {
 
 func (p *Product) Description() ProductDescription {
     return p.description
+}
+
+func (p *Product) SetTimestamps(createdAt, updatedAt string) {
+    p.createdAt = createdAt
+    p.updatedAt = updatedAt
+}
+
+func (p *Product) CreatedAt() string {
+    return p.createdAt
+}
+
+func (p *Product) UpdatedAt() string {
+    return p.updatedAt
 }
 
 func (p *Product) Version() pkgversion.Version {
