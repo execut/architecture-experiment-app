@@ -148,7 +148,7 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
     defer func() { _ = tx.Rollback(ctx) }()
 
     tag, err := tx.Exec(ctx,
-        `UPDATE product SET name = $1, status = $2, approve_reason = NULL, version = version + 1 WHERE id = $3 AND version = $4`,
+        `UPDATE product SET name = $1, status = $2, approve_reason = NULL, rejection_reason = NULL, version = version + 1 WHERE id = $3 AND version = $4`,
         params.Name, contract.ProductStatusPending, params.ProductID, version,
     )
     if err != nil {
