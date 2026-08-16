@@ -1091,6 +1091,35 @@ func TestUpdateProductPriceExceededIntegration(t *testing.T) {
     require.ErrorIs(t, err, contract.ErrProductPriceExceeded)
 }
 
+func TestGetProductTimestampsIntegration(t *testing.T) {
+    t.Parallel()
+
+    ctx := context.Background()
+    waitDB(t, ctx)
+    application := newTestApplication(t, ctx)
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "Timestamps",
+    })
+    require.NoError(t, err)
+
+    product, err := application.GetProduct(ctx, contract.GetProduct{
+        ProductID:         productID,
+        IncludeTimestamps: true,
+    })
+
+    require.NoError(t, err)
+    require.NotEmpty(t, product.CreatedAt)
+    require.NotEmpty(t, product.UpdatedAt)
+}
+
 func TestRejectProductNotFound(t *testing.T) {
     t.Parallel()
 

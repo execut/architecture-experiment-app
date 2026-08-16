@@ -3,6 +3,7 @@ package products
 import (
     "context"
     "strings"
+    "time"
     "unicode"
     "unicode/utf8"
 
@@ -26,6 +27,8 @@ type Product struct {
     LowStockThreshold uint64
     Description       string
     Version           int
+    CreatedAt         time.Time
+    UpdatedAt         *time.Time
 }
 
 type Event struct {
@@ -523,7 +526,15 @@ func (s *Service) GetProduct(ctx context.Context, params contract.GetProduct) (c
         return contract.Product{}, err
     }
 
-    return toContractProduct(product), nil
+    result := toContractProduct(product)
+    if params.IncludeTimestamps {
+        result.CreatedAt = product.CreatedAt.Format(time.RFC3339)
+        if product.UpdatedAt != nil {
+            result.UpdatedAt = product.UpdatedAt.Format(time.RFC3339)
+        }
+    }
+
+    return result, nil
 }
 
 func (s *Service) PendingProducts(ctx context.Context, params contract.PendingProducts) ([]contract.Product, error) {

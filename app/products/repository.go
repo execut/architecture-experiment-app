@@ -48,8 +48,8 @@ func (r *productRepository) Create(ctx context.Context, product Product, events 
     }()
 
     _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, version)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        INSERT INTO product (id, name, user_id, status, approve_reason, category, price, quantity, low_stock_threshold, description, version, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
         product.ID, product.Name, product.UserID, product.Status, product.ApproveReason, product.Category, product.Price, product.Quantity, product.LowStockThreshold, product.Description, product.Version)
     if err != nil {
         var pgErr *pgconn.PgError
@@ -105,7 +105,8 @@ func (r *productRepository) Get(ctx context.Context, productID string) (Product,
     var rejectionReason *string
     err := r.pool.QueryRow(ctx, `
         SELECT id, name, user_id, status, approve_reason, rejection_reason,
-               category, price, quantity, low_stock_threshold, description, version
+               category, price, quantity, low_stock_threshold, description, version,
+               created_at, updated_at
         FROM product
         WHERE id = $1`,
         productID,
@@ -122,6 +123,8 @@ func (r *productRepository) Get(ctx context.Context, productID string) (Product,
         &product.LowStockThreshold,
         &product.Description,
         &product.Version,
+        &product.CreatedAt,
+        &product.UpdatedAt,
     )
     if err != nil {
         if errors.Is(err, pgx.ErrNoRows) {
@@ -155,7 +158,7 @@ func (r *productRepository) Update(ctx context.Context, product Product, events 
         UPDATE product
         SET name = $2, status = $3, approve_reason = $4, rejection_reason = $5,
             category = $6, price = $7, quantity = $8, low_stock_threshold = $9,
-            description = $10, version = version + 1
+            description = $10, version = version + 1, updated_at = NOW()
         WHERE id = $1 AND version = $11`,
         product.ID, product.Name, product.Status, product.ApproveReason, product.RejectionReason,
         product.Category, product.Price, product.Quantity, product.LowStockThreshold,

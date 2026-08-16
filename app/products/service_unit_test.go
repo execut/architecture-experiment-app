@@ -6,6 +6,7 @@ import (
     "context"
     "strings"
     "testing"
+    "time"
 
     "architecture-bricks/app/products"
     "architecture-bricks/app/products/tests_common/mocks"
@@ -1400,6 +1401,35 @@ func TestGetProduct(t *testing.T) {
             Name:   testProductName,
             Status: contract.ProductStatusPending,
         }, product)
+    })
+
+    t.Run("when_include_timestamps_then_dates_returned", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        now := time.Now()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:        productID,
+            Name:      testProductName,
+            Status:    contract.ProductStatusPending,
+            CreatedAt: now,
+            UpdatedAt: &now,
+        }, nil)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(context.Background(), contract.GetProduct{
+            ProductID:         productID,
+            IncludeTimestamps: true,
+        })
+
+        require.NoError(t, err)
+        require.NotEmpty(t, product.CreatedAt)
+        require.NotEmpty(t, product.UpdatedAt)
     })
 
     t.Run("when_product_not_found_then_err_product_not_found", func(t *testing.T) {
