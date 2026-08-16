@@ -23,6 +23,7 @@ var (
 	ErrProductQuantityRequired = errors.New("product quantity is required")
 	ErrProductNameTooLong      = errors.New("product name too long")
 	ErrProductNameInvalidChars = errors.New("product name contains invalid characters")
+	ErrProductPriceExceeded    = errors.New("product price exceeds maximum")
 )
 
 const (
@@ -39,6 +40,8 @@ const (
 
 	autoApproveCat = "Кот"
 	autoApproveDog = "Собака"
+
+	maxPrice = 10_000_000
 
 	initialVersion = 1
 )
@@ -76,6 +79,10 @@ func NewProduct(id string, userID string, name string, category string, price ui
 
 	if err := validateName(name); err != nil {
 		return nil, err
+	}
+
+	if price > maxPrice {
+		return nil, ErrProductPriceExceeded
 	}
 
 	if requirePriceQuantity {
@@ -200,6 +207,10 @@ func (p *Product) Restore() error {
 
 // ChangePrice — изменяет цену товара.
 func (p *Product) ChangePrice(newPrice uint64) error {
+	if newPrice > maxPrice {
+		return ErrProductPriceExceeded
+	}
+
 	p.price = newPrice
 	p.version++
 	p.recordEvent(Event{Type: EventProductPriceChanged, Price: newPrice})
@@ -271,6 +282,10 @@ func (p *Product) ApplyUpdate(name string, category *string, price *uint64, quan
 	}
 
 	if price != nil && *price != p.price {
+		if *price > maxPrice {
+			return ErrProductPriceExceeded
+		}
+
 		p.price = *price
 		changed = true
 	}

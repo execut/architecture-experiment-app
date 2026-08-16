@@ -161,6 +161,17 @@ func TestNewProduct_when_description_then_description_saved(t *testing.T) {
 	require.Equal(t, "Fresh beans", product.Description())
 }
 
+func TestChangePrice_when_price_exceeds_max_then_error(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Coffee", "", 0, 0, 0, "", false)
+	require.NoError(t, err)
+
+	err = product.ChangePrice(10_000_001)
+
+	require.ErrorIs(t, err, domain.ErrProductPriceExceeded)
+}
+
 func TestNewProduct_when_name_too_long_then_error(t *testing.T) {
 	t.Parallel()
 
