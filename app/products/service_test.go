@@ -1067,6 +1067,32 @@ func TestPendingProductsPagination(t *testing.T) {
     require.Len(t, products, 1)
 }
 
+func TestListProductsByCreatedDate(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    productID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        cleanupProduct(t, ctx, productID)
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: productID,
+        UserID:    userID,
+        Name:      "DateFilter",
+    })
+    require.NoError(t, err)
+
+    products, err := application.ListProducts(ctx, contract.ListProducts{
+        CreatedFrom: "2099-01-01",
+        CreatedTo:   "2099-12-31",
+    })
+    require.NoError(t, err)
+    require.Empty(t, products)
+}
+
 func TestProductApproveCustomReason(t *testing.T) {    ctx := context.Background()
     application := testApplication(t, ctx)
 

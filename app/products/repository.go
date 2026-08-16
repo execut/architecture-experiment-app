@@ -773,7 +773,7 @@ func (r *Repository) RejectedProducts(ctx context.Context) ([]*domain.Product, e
     return products, nil
 }
 
-func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder string) ([]*domain.Product, error) {
+func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStatus, category string, priceFrom, priceTo uint64, sortBy, sortOrder, createdFrom, createdTo string) ([]*domain.Product, error) {
     orderBy := "created_at"
     if sortBy == "price" {
         orderBy = "price"
@@ -789,9 +789,11 @@ func (r *Repository) ListProducts(ctx context.Context, status domain.ProductStat
         FROM product
         WHERE ($1 = '' OR status = $1) AND ($2 = '' OR category = $2)
           AND ($3 = 0 OR price >= $3) AND ($4 = 0 OR price <= $4)
+          AND (NULLIF($5, '') IS NULL OR created_at >= NULLIF($5, '')::timestamptz)
+          AND (NULLIF($6, '') IS NULL OR created_at <= NULLIF($6, '')::timestamptz)
         ORDER BY %s %s`, orderBy, direction)
 
-    rows, err := r.pool.Query(ctx, query, string(status), category, priceFrom, priceTo)
+    rows, err := r.pool.Query(ctx, query, string(status), category, priceFrom, priceTo, createdFrom, createdTo)
     if err != nil {
         return nil, err
     }
