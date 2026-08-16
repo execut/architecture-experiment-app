@@ -14,6 +14,8 @@ var (
     ErrProductNameRequired  = errors.New("product name is required")
     ErrProductAlreadyExists = errors.New("product already exists")
     ErrProductNotFound      = errors.New("product not found")
+    ErrProductNameNotChanged = errors.New("product name has not changed")
+    ErrProductAlreadyChanged = errors.New("product already changed by other request")
 )
 
 var _ events.Entity = (*Product)(nil)
@@ -32,6 +34,7 @@ type Product struct {
     status  ProductStatus
     version int64
     events  []events.Event
+    exists  bool
 }
 
 // NewProduct создаёт агрегат по идентификатору. Идентификатор обязан быть UUID.
@@ -61,6 +64,17 @@ func (p *Product) Create(userID, name string) error {
     return nil
 }
 
+// UpdateName обновляет название товара. Если название не изменилось, возвращает ошибку.
+func (p *Product) UpdateName(name string) error {
+    if name == p.name {
+        return ErrProductNameNotChanged
+    }
+
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductUpdated{Name: name}))
+
+    return nil
+}
+
 func (p *Product) EventList() []events.Event {
     return p.events
 }
@@ -71,6 +85,8 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.userID = payload.UserID
         p.name = payload.Name
         p.status = ProductStatusPending
+    case EventProductUpdated:
+        p.name = payload.Name
     }
 
     p.version = event.Version()
@@ -79,6 +95,15 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
 
 func (p *Product) CleanEventList() {
     p.events = nil
+}
+
+// MarkExists отмечает, что агрегат уже сохранён в хранилище (загружен из него).
+func (p *Product) MarkExists() {
+    p.exists = true
+}
+
+func (p *Product) Exists() bool {
+    return p.exists
 }
 
 func (p *Product) ID() string {

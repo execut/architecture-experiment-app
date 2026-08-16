@@ -32,17 +32,31 @@ func (r *Repository) Save(ctx context.Context, product *domain.Product) error {
     }
     defer func() { _ = tx.Rollback(ctx) }()
 
-    _, err = tx.Exec(ctx, `
-        INSERT INTO product (id, name, user_id, status, version)
-        VALUES ($1, $2, $3, $4, $5)`,
-        product.ID(), product.Name(), product.UserID(), string(product.Status()), product.Version())
-    if err != nil {
-        var pgErr *pgconn.PgError
-        if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-            return domain.ErrProductAlreadyExists
+    if product.Exists() {
+        result, err := tx.Exec(ctx, `
+            UPDATE product SET name = $1, version = version + 1
+            WHERE id = $2 AND version = $3`,
+            product.Name(), product.ID(), product.Version()-1)
+        if err != nil {
+            return err
         }
 
-        return err
+        if result.RowsAffected() == 0 {
+            return domain.ErrProductAlreadyChanged
+        }
+    } else {
+        _, err = tx.Exec(ctx, `
+            INSERT INTO product (id, name, user_id, status, version)
+            VALUES ($1, $2, $3, $4, $5)`,
+            product.ID(), product.Name(), product.UserID(), string(product.Status()), product.Version())
+        if err != nil {
+            var pgErr *pgconn.PgError
+            if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+                return domain.ErrProductAlreadyExists
+            }
+
+            return err
+        }
     }
 
     for _, event := range product.EventList() {
@@ -96,6 +110,7 @@ func (r *Repository) Load(ctx context.Context, id string) (*domain.Product, erro
         Name:   name,
     }))
     product.CleanEventList()
+    product.MarkExists()
 
     return product, nil
 }
@@ -104,6 +119,8 @@ func eventName(event events.Event) string {
     switch event.Payload().(type) {
     case domain.EventProductCreated:
         return "product_created"
+    case domain.EventProductUpdated:
+        return "product_updated"
     }
 
     return ""

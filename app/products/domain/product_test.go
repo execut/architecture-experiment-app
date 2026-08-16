@@ -27,6 +27,14 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, domain.ProductStatusPending, product.Status())
         require.Equal(t, int64(1), product.Version())
     })
+
+    t.Run("update_name", func(t *testing.T) {
+        err := product.UpdateName("Tea")
+
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name())
+        require.Equal(t, int64(2), product.Version())
+    })
 }
 
 func TestNewProduct(t *testing.T) {
@@ -78,6 +86,40 @@ func TestProductCreate(t *testing.T) {
     })
 }
 
+func TestProductUpdateName(t *testing.T) {
+    t.Parallel()
+
+    t.Run("when_name_not_changed_then_error", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.UpdateName("Coffee")
+
+        require.ErrorIs(t, err, domain.ErrProductNameNotChanged)
+        require.Equal(t, "Coffee", product.Name())
+    })
+
+    t.Run("when_name_changed_then_success", func(t *testing.T) {
+        t.Parallel()
+
+        product, err := domain.NewProduct(uuid.NewString())
+        require.NoError(t, err)
+
+        err = product.Create(uuid.NewString(), "Coffee")
+        require.NoError(t, err)
+
+        err = product.UpdateName("Tea")
+
+        require.NoError(t, err)
+        require.Equal(t, "Tea", product.Name())
+    })
+}
+
 func TestProductEventList(t *testing.T) {
     t.Parallel()
 
@@ -92,4 +134,16 @@ func TestProductEventList(t *testing.T) {
     product.CleanEventList()
 
     require.Empty(t, product.EventList())
+}
+
+func TestProductExists(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+    require.False(t, product.Exists())
+
+    product.MarkExists()
+
+    require.True(t, product.Exists())
 }

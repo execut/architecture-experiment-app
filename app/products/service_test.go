@@ -51,6 +51,26 @@ func TestProductServiceLifecycle(t *testing.T) {
             Status: contract.ProductStatusPending,
         }, product)
     })
+
+    t.Run("update_name", func(t *testing.T) {
+        err := application.UpdateProduct(ctx, contract.UpdateProduct{
+            ProductID: productID,
+            UserID:    userID,
+            Name:      "Tea",
+        })
+
+        require.NoError(t, err)
+
+        product, err := application.GetProduct(ctx, contract.GetProduct{ProductID: productID})
+
+        require.NoError(t, err)
+        require.Equal(t, contract.Product{
+            ID:     productID,
+            Name:   "Tea",
+            UserID: userID,
+            Status: contract.ProductStatusPending,
+        }, product)
+    })
 }
 
 // TestProductStubMethodsSmoke — smoke-тесты нереализованных (stub) методов сервиса.
@@ -66,9 +86,6 @@ func TestProductStubMethodsSmoke(t *testing.T) {
     productID := uuid.NewString()
     userID := uuid.NewString()
 
-    require.NoError(t, application.UpdateProduct(ctx, contract.UpdateProduct{
-        ProductID: productID, UserID: userID, Name: "x",
-    }))
     require.NoError(t, application.UpdateProductPrice(ctx, contract.UpdateProductPrice{
         ProductID: productID, UserID: userID, Price: 1,
     }))
