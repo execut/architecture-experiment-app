@@ -1486,6 +1486,28 @@ func TestProductLifecycle(t *testing.T) {
         require.True(t, found)
     })
 
+    t.Run("history_date_range", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "DateRange",
+        })
+        require.NoError(t, err)
+
+        history, err := service.ProductHistory(ctx, contract.ProductHistory{
+            ProductID: pid,
+            DateFrom:  "2020-01-01",
+            DateTo:    "2020-12-31",
+        })
+        require.NoError(t, err)
+        require.Empty(t, history)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

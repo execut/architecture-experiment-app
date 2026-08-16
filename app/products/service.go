@@ -927,6 +927,14 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
         args = append(args, params.EventType)
         query += ` AND event = $` + strconv.Itoa(len(args))
     }
+    if params.DateFrom != "" {
+        args = append(args, params.DateFrom)
+        query += ` AND created_at >= $` + strconv.Itoa(len(args)) + `::date`
+    }
+    if params.DateTo != "" {
+        args = append(args, params.DateTo)
+        query += ` AND created_at <= $` + strconv.Itoa(len(args)) + `::date + INTERVAL '1 day'`
+    }
     query += ` ORDER BY created_at, id`
 
     rows, err := s.db.Query(ctx, query, args...)
