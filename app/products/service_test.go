@@ -597,6 +597,25 @@ func TestProductLifecycle(t *testing.T) {
         require.Equal(t, "Drinks", product.Category)
     })
 
+    t.Run("create_with_price", func(t *testing.T) {
+        priceProductID := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: priceProductID, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: priceProductID,
+            UserID:    userID,
+            Name:      "Priced",
+            Price:     uint64(1500),
+        })
+        require.NoError(t, err)
+
+        product, err := service.GetProduct(ctx, contract.GetProduct{ProductID: priceProductID})
+        require.NoError(t, err)
+        require.Equal(t, uint64(1500), product.Price)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {
