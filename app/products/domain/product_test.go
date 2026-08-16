@@ -661,3 +661,27 @@ func TestAutoApproveIfMatches_when_other_name_then_not_approved(t *testing.T) {
 	require.Equal(t, "pending", product.Status())
 	require.Len(t, product.EventList(), 1)
 }
+
+func TestAutoApproveIfMatches_when_cat_high_price_then_not_approved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Кот", "", 6000, 0, 0, "", false, "")
+	require.NoError(t, err)
+
+	product.AutoApproveIfMatches()
+
+	require.Equal(t, "pending", product.Status())
+	require.Empty(t, product.ApproveReason())
+}
+
+func TestAutoApproveIfMatches_when_cat_price_at_limit_then_approved(t *testing.T) {
+	t.Parallel()
+
+	product, err := domain.NewProduct(uuid.NewString(), uuid.NewString(), "Кот", "", 5000, 0, 0, "", false, "")
+	require.NoError(t, err)
+
+	product.AutoApproveIfMatches()
+
+	require.Equal(t, "approved", product.Status())
+	require.Equal(t, "Auto", product.ApproveReason())
+}

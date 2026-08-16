@@ -46,6 +46,7 @@ const (
 
 	maxPrice           = 10_000_000
 	minRejectReasonLen = 10
+	maxAutoApprovePrice = 5000
 
 	initialVersion = 1
 )
@@ -185,9 +186,13 @@ func (p *Product) CleanEventList() {
 	p.events = nil
 }
 
-// AutoApproveIfMatches — автоматически одобряет товар, если название подходит под правило.
+// AutoApproveIfMatches — автоматически одобряет товар, если название подходит под правило и цена не слишком высока.
 func (p *Product) AutoApproveIfMatches() {
 	if p.name != autoApproveCat && p.name != autoApproveDog {
+		return
+	}
+
+	if p.price > maxAutoApprovePrice {
 		return
 	}
 
