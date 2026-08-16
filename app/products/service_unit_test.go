@@ -336,6 +336,31 @@ func TestDeleteProduct(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrProductNotFound)
     })
 
+    t.Run("when_already_deleted_then_err_product_already_deleted", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    testProductName,
+            Status:  contract.ProductStatusDeleted,
+            Version: 2,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.DeleteProduct(context.Background(), contract.DeleteProduct{
+            ProductID: productID,
+        })
+
+        require.ErrorIs(t, err, contract.ErrProductAlreadyDeleted)
+    })
+
     t.Run("when_update_conflict_then_err_product_already_changed", func(t *testing.T) {
         t.Parallel()
 
