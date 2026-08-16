@@ -1446,6 +1446,49 @@ func TestUpdateProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("when_extended_fields_then_fields_updated", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+        newCategory := "Food"
+        newPrice := uint64(2500)
+        newQuantity := uint64(30)
+        newDescription := "New desc"
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            Name:    "Old",
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, _ []products.Event) error {
+                require.Equal(t, "Updated", p.Name)
+                require.Equal(t, newCategory, p.Category)
+                require.Equal(t, newPrice, p.Price)
+                require.Equal(t, newQuantity, p.Quantity)
+                require.Equal(t, newDescription, p.Description)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.UpdateProduct(context.Background(), contract.UpdateProduct{
+            ProductID:     productID,
+            Name:          "Updated",
+            NewCategory:   &newCategory,
+            NewPrice:      &newPrice,
+            NewQuantity:   &newQuantity,
+            NewDescription: &newDescription,
+        })
+
+        require.NoError(t, err)
+    })
+
     t.Run("when_name_changed_for_approved_then_product_returns_to_pending", func(t *testing.T) {
         t.Parallel()
 

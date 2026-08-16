@@ -303,6 +303,22 @@ func (s *Service) UpdateProduct(ctx context.Context, params contract.UpdateProdu
 
     product.Name = name
 
+    if params.NewCategory != nil {
+        product.Category = *params.NewCategory
+    }
+
+    if params.NewPrice != nil {
+        product.Price = *params.NewPrice
+    }
+
+    if params.NewQuantity != nil {
+        product.Quantity = *params.NewQuantity
+    }
+
+    if params.NewDescription != nil {
+        product.Description = *params.NewDescription
+    }
+
     switch product.Status {
     case contract.ProductStatusApproved:
         product.Status = contract.ProductStatusPending
