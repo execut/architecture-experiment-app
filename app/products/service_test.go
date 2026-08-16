@@ -1155,6 +1155,27 @@ func TestProductLifecycle(t *testing.T) {
         require.ErrorIs(t, err, contract.ErrSelfModeration)
     })
 
+    t.Run("reject_reason_too_short", func(t *testing.T) {
+        pid := uuid.NewString()
+        t.Cleanup(func() {
+            _ = service.DeleteProduct(ctx, contract.DeleteProduct{ProductID: pid, UserID: userID})
+        })
+
+        err := service.CreateProduct(ctx, contract.CreateProduct{
+            ProductID: pid,
+            UserID:    userID,
+            Name:      "ShortReject",
+        })
+        require.NoError(t, err)
+
+        err = service.RejectProduct(ctx, contract.RejectProduct{
+            ProductID:   pid,
+            ModeratorID: moderatorID,
+            Reason:      "Short",
+        })
+        require.ErrorIs(t, err, contract.ErrRejectReasonTooShort)
+    })
+
     t.Run("create_auto_approved", func(t *testing.T) {
         autoProductID := uuid.NewString()
         t.Cleanup(func() {

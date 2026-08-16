@@ -444,6 +444,9 @@ func (s *Service) RejectProduct(ctx context.Context, params contract.RejectProdu
 
     rejectionReason := string(contract.ProductRejectionReasonModerator)
     if params.Reason != "" {
+        if len([]rune(params.Reason)) < 10 {
+            return contract.ErrRejectReasonTooShort
+        }
         rejectionReason = params.Reason
     }
 
