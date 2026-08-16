@@ -1119,6 +1119,39 @@ func TestBlockProduct(t *testing.T) {
         require.NoError(t, err)
     })
 
+    t.Run("when_block_with_reason_then_reason_saved_in_event", func(t *testing.T) {
+        t.Parallel()
+
+        ctrl := gomock.NewController(t)
+        repository := mocks.NewMockProductRepository(ctrl)
+        productID := uuid.NewString()
+
+        repository.EXPECT().Get(gomock.Any(), productID).Return(products.Product{
+            ID:      productID,
+            UserID:  uuid.NewString(),
+            Name:    testProductName,
+            Status:  contract.ProductStatusPending,
+            Version: 1,
+        }, nil)
+        repository.EXPECT().Update(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+            func(_ context.Context, p products.Product, events []products.Event) error {
+                require.Len(t, events, 1)
+                require.Equal(t, "Violates policy", events[0].Reason)
+                return nil
+            },
+        )
+
+        service, err := products.NewService(context.Background(), "", products.WithProductRepository(repository))
+        require.NoError(t, err)
+
+        err = service.BlockProduct(context.Background(), contract.BlockProduct{
+            ProductID: productID,
+            Reason:    "Violates policy",
+        })
+
+        require.NoError(t, err)
+    })
+
     t.Run("when_product_not_found_then_err_product_not_found", func(t *testing.T) {
         t.Parallel()
 

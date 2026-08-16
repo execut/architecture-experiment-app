@@ -131,13 +131,14 @@ func newQuantityChangedEvent(entryID string, quantity uint64) Event {
     }
 }
 
-func newBlockedEvent(entryID string, moderatorID string, name string) Event {
+func newBlockedEvent(entryID string, moderatorID string, name string, reason string) Event {
     return Event{
         ID:          uuid.NewString(),
         EntryID:     entryID,
         Event:       contract.EventProductBlocked,
         ModeratorID: moderatorID,
         Name:        name,
+        Reason:      reason,
     }
 }
 
@@ -496,7 +497,7 @@ func (s *Service) BlockProduct(ctx context.Context, params contract.BlockProduct
 
     product.Status = contract.ProductStatusBlocked
 
-    err = s.productRepository.Update(ctx, product, []Event{newBlockedEvent(product.ID, params.ModeratorID, product.Name)})
+    err = s.productRepository.Update(ctx, product, []Event{newBlockedEvent(product.ID, params.ModeratorID, product.Name, params.Reason)})
     if err != nil {
         return err
     }
