@@ -152,6 +152,42 @@ func TestProductUpdatePriceExceeded(t *testing.T) {
     require.Len(t, product.EventList(), 1)
 }
 
+func TestProductPriceJumpReturnsToModeration(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", "", 1000, 0, 0, false, "")
+    require.NoError(t, err)
+    err = product.Approve(uuid.NewString(), "")
+    require.NoError(t, err)
+    require.Equal(t, domain.ProductStatusApproved, product.Status())
+
+    err = product.UpdatePrice(1310)
+    require.NoError(t, err)
+
+    require.Equal(t, domain.ProductStatusPending, product.Status(), "изменение >30% отправляет на модерацию")
+    require.Empty(t, product.ApproveReason())
+}
+
+func TestProductPriceExact30PercentStaysApproved(t *testing.T) {
+    t.Parallel()
+
+    product, err := domain.NewProduct(uuid.NewString())
+    require.NoError(t, err)
+
+    err = product.Create(uuid.NewString(), "Coffee", "", "", 1000, 0, 0, false, "")
+    require.NoError(t, err)
+    err = product.Approve(uuid.NewString(), "")
+    require.NoError(t, err)
+
+    err = product.UpdatePrice(1300)
+    require.NoError(t, err)
+
+    require.Equal(t, domain.ProductStatusApproved, product.Status(), "изменение ровно на 30% не отправляет на модерацию")
+}
+
 func TestProductUpdateQuantity(t *testing.T) {
     t.Parallel()
 

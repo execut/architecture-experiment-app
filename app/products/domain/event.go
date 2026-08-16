@@ -72,7 +72,8 @@ type EventProductRestored struct {
 
 // EventProductPriceChanged — событие изменения цены товара.
 type EventProductPriceChanged struct {
-    Price uint64
+    Price              uint64
+    RequiresModeration bool
 }
 
 // EventProductQuantityChanged — событие изменения количества товара.

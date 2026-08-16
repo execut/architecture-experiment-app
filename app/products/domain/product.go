@@ -167,12 +167,18 @@ func (p *Product) UpdateName(name string) error {
 }
 
 // UpdatePrice обновляет цену товара. Цена не должна превышать максимально допустимую.
+// При изменении цены более чем на 30% товар отправляется на модерацию.
 func (p *Product) UpdatePrice(price uint64) error {
     if price > maxPrice {
         return ErrProductPriceExceeded
     }
 
-    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductPriceChanged{Price: price}))
+    requiresModeration := p.price > 0 && (price > p.price*130/100 || price < p.price*70/100)
+
+    p.AddAndApplyEvent(events.NewEvent(p.version+1, EventProductPriceChanged{
+        Price:              price,
+        RequiresModeration: requiresModeration,
+    }))
 
     return nil
 }
@@ -300,6 +306,11 @@ func (p *Product) AddAndApplyEvent(event events.Event) {
         p.rejectionReason = ""
     case EventProductPriceChanged:
         p.price = payload.Price
+        if payload.RequiresModeration {
+            p.status = ProductStatusPending
+            p.approveReason = ""
+            p.rejectionReason = ""
+        }
     case EventProductQuantityChanged:
         p.quantity = payload.Quantity
     case EventProductCategoryChanged:
