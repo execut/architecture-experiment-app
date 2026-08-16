@@ -142,7 +142,7 @@ func (r *ProductRepository) Update(ctx context.Context, product *domain.Product,
 	return tx.Commit(ctx)
 }
 
-func (r *ProductRepository) ListEvents(ctx context.Context, productID string, eventType string) ([]domain.Event, error) {
+func (r *ProductRepository) ListEvents(ctx context.Context, productID string, eventType string, dateFrom string, dateTo string) ([]domain.Event, error) {
 	query := `
 		SELECT id, event, payload
 		FROM event
@@ -151,6 +151,14 @@ func (r *ProductRepository) ListEvents(ctx context.Context, productID string, ev
 	if eventType != "" {
 		args = append(args, eventType)
 		query += fmt.Sprintf(" AND event = $%d", len(args))
+	}
+	if dateFrom != "" {
+		args = append(args, dateFrom)
+		query += fmt.Sprintf(" AND created_at >= $%d::date", len(args))
+	}
+	if dateTo != "" {
+		args = append(args, dateTo)
+		query += fmt.Sprintf(" AND created_at <= $%d::date", len(args))
 	}
 	query += " ORDER BY created_at"
 

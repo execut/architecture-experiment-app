@@ -294,7 +294,7 @@ func (s *Service) ProductHistory(ctx context.Context, params contract.ProductHis
 		return nil, s.mapper.Map(domain.ErrInvalidProductID)
 	}
 
-	events, err := s.productRepository.ListEvents(ctx, params.ProductID, string(params.EventType))
+	events, err := s.productRepository.ListEvents(ctx, params.ProductID, string(params.EventType), params.DateFrom, params.DateTo)
 	if err != nil {
 		return nil, s.mapper.Map(err)
 	}

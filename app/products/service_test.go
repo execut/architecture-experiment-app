@@ -863,3 +863,30 @@ func TestProductHistory_when_filter_by_event_type_then_filtered(t *testing.T) {
 	require.Len(t, history, 1)
 	require.Equal(t, contract.EventProductCreated, history[0].Event)
 }
+
+func TestProductHistory_when_filter_by_date_range_then_filtered(t *testing.T) {
+	ctx := context.Background()
+
+	application, err := app.NewApplication(ctx)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	pid := uuid.NewString()
+	userID := uuid.NewString()
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM product WHERE id = $1`, pid)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM event WHERE entry_id = $1`, pid)
+		pool.Close()
+	})
+
+	err = application.CreateProduct(ctx, contract.CreateProduct{ProductID: pid, UserID: userID, Name: "DateRange"})
+	require.NoError(t, err)
+
+	history, err := application.ProductHistory(ctx, contract.ProductHistory{ProductID: pid, DateFrom: "2020-01-01", DateTo: "2020-12-31"})
+	require.NoError(t, err)
+
+	require.Empty(t, history)
+}

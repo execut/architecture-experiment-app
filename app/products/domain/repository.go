@@ -25,7 +25,7 @@ type ProductRepository interface {
 	Create(ctx context.Context, product *Product, events []Event) error
 	Get(ctx context.Context, id string) (*Product, error)
 	Update(ctx context.Context, product *Product, events []Event) error
-	ListEvents(ctx context.Context, productID string, eventType string) ([]Event, error)
+	ListEvents(ctx context.Context, productID string, eventType string, dateFrom string, dateTo string) ([]Event, error)
 	ListByStatus(ctx context.Context, status string, limit uint64, offset uint64) ([]*Product, error)
 	ListAll(ctx context.Context) ([]*Product, error)
 	List(ctx context.Context, status string, category string, priceFrom uint64, priceTo uint64, sortBy string, sortOrder string, createdFrom string, createdTo string) ([]*Product, error)
