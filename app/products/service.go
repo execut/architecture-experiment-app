@@ -180,7 +180,17 @@ func mapProductToContract(product *domain.Product) contract.Product {
 }
 
 func (s *Service) RejectedProducts(ctx context.Context, params contract.RejectedProducts) ([]contract.Product, error) {
-    return nil, nil
+    products, err := s.repository.ListRejected(ctx)
+    if err != nil {
+        return nil, s.mapper.Map(err)
+    }
+
+    result := make([]contract.Product, 0, len(products))
+    for _, product := range products {
+        result = append(result, mapProductToContract(product))
+    }
+
+    return result, nil
 }
 
 func (s *Service) ListProducts(ctx context.Context, params contract.ListProducts) ([]contract.Product, error) {

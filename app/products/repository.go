@@ -191,6 +191,49 @@ func (r *Repository) ListPending(ctx context.Context) ([]*domain.Product, error)
     return products, nil
 }
 
+func (r *Repository) ListRejected(ctx context.Context) ([]*domain.Product, error) {
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, name, user_id, version
+        FROM product
+        WHERE status = 'rejected'
+        ORDER BY created_at ASC`)
+    if err != nil {
+        return nil, err
+    }
+    defer rows.Close()
+
+    products := make([]*domain.Product, 0)
+    for rows.Next() {
+        var id, name, userID string
+        var version int64
+        if err := rows.Scan(&id, &name, &userID, &version); err != nil {
+            return nil, err
+        }
+
+        product, err := domain.NewProduct(id)
+        if err != nil {
+            return nil, err
+        }
+
+        product.AddAndApplyEvent(events.NewEvent(version, domain.EventProductCreated{
+            UserID: userID,
+            Name:   name,
+        }))
+        product.AddAndApplyEvent(events.NewEvent(version+1, domain.EventProductRejected{
+            Name: name,
+        }))
+        product.CleanEventList()
+        product.MarkExists()
+
+        products = append(products, product)
+    }
+    if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+    return products, nil
+}
+
 func (r *Repository) LoadHistory(ctx context.Context, id string) ([]domain.HistoryRecord, error) {
     rows, err := r.pool.Query(ctx, `
         SELECT id, event, payload
