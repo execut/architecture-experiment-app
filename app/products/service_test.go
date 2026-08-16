@@ -422,3 +422,70 @@ func TestRejectedProducts(t *testing.T) {
         ApproveReason: contract.ProductApproveReasonModerator,
     })
 }
+
+func TestListProductsByStatus(t *testing.T) {
+    ctx := context.Background()
+    application := testApplication(t, ctx)
+
+    pendingProductID := uuid.NewString()
+    approvedProductID := uuid.NewString()
+    userID := uuid.NewString()
+
+    t.Cleanup(func() {
+        for _, id := range []string{pendingProductID, approvedProductID} {
+            cleanupProduct(t, ctx, id)
+        }
+    })
+
+    err := application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: pendingProductID,
+        UserID:    userID,
+        Name:      "PendingFilter",
+    })
+    require.NoError(t, err)
+
+    err = application.CreateProduct(ctx, contract.CreateProduct{
+        ProductID: approvedProductID,
+        UserID:    userID,
+        Name:      "ApprovedFilter",
+    })
+    require.NoError(t, err)
+
+    err = application.ApproveProduct(ctx, contract.ApproveProduct{
+        ProductID:   approvedProductID,
+        ModeratorID: uuid.NewString(),
+    })
+    require.NoError(t, err)
+
+    pending, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusPending})
+    require.NoError(t, err)
+    require.Contains(t, pending, contract.Product{
+        ID:     pendingProductID,
+        Name:   "PendingFilter",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+    })
+    require.NotContains(t, pending, contract.Product{
+        ID:            approvedProductID,
+        Name:          "ApprovedFilter",
+        UserID:        userID,
+        Status:        contract.ProductStatusApproved,
+        ApproveReason: contract.ProductApproveReasonModerator,
+    })
+
+    approved, err := application.ListProducts(ctx, contract.ListProducts{Status: contract.ProductStatusApproved})
+    require.NoError(t, err)
+    require.Contains(t, approved, contract.Product{
+        ID:            approvedProductID,
+        Name:          "ApprovedFilter",
+        UserID:        userID,
+        Status:        contract.ProductStatusApproved,
+        ApproveReason: contract.ProductApproveReasonModerator,
+    })
+    require.NotContains(t, approved, contract.Product{
+        ID:     pendingProductID,
+        Name:   "PendingFilter",
+        UserID: userID,
+        Status: contract.ProductStatusPending,
+    })
+}
